@@ -1,6 +1,6 @@
 // Startseite, Einrichtung und Einstellungen.
 import { S, checkYears, createSet, currentSet, pref, saveRound, setPref, songsOf, wipeAll } from './state.js';
-import { button, confirmSheet, errorCard, h, icon, iconButton, segmented, sheet, toast } from './ui.js';
+import { button, confirmSheet, errorCard, h, icon, iconButton, put, segmented, sheet, toast } from './ui.js';
 import { back, go, screen } from './nav.js';
 import { clientId, finishLogin, login, redirectUri, setClientId, signOut, signedIn, validClientId } from './spotify.js';
 import { devices, forget, usable } from './player.js';
@@ -69,14 +69,14 @@ const firstSet = (set) => h('div', { class: 'home first' }, h('header', { class:
 screen('settings', () => {
   const f = idField(), dev = h('div', { class: 'devs' });
   const conn = h('div', { class: 'stack' });
-  const paint = () => conn.replaceChildren(signedIn() ? h('p', { class: 'ok' }, icon('check', 20), 'Mit Spotify verbunden') : h('p', { class: 'dimtext' }, 'Nicht verbunden'),
+  const paint = () => put(conn, signedIn() ? h('p', { class: 'ok' }, icon('check', 20), 'Mit Spotify verbunden') : h('p', { class: 'dimtext' }, 'Nicht verbunden'),
     signedIn() ? button('Verbindung trennen', () => { signOut(); forget(); paint(); toast('Getrennt'); }, 'quiet') : button('Mit Spotify verbinden', () => { if (f.read()) login(); }, 'main'), !signedIn() && local.get('pkce') && button('Anmeldung hängt?', pasteLogin, 'quiet'));
   const showDevices = async () => {
     dev.replaceChildren(h('p', { class: 'dimtext' }, 'Suche …'));
     try {
       const list = (await devices()).filter(usable), want = local.get('device');
       const pick = (d) => { if (d) local.set('device', { id: d.id, name: d.name }); else local.del('device'); forget(); showDevices(); };
-      dev.replaceChildren(h('ul', { class: 'list' }, [[null, 'Automatisch (dieses Handy)'], ...list.map((d) => [d, d.name])].map(([d, n]) => h('li', {}, h('button', { type: 'button', class: 'row', onclick: () => pick(d) }, h('div', {}, h('b', {}, n)), (d ? want?.name === d.name : !want) && icon('check'))))), !list.length && h('p', { class: 'dimtext' }, 'Gerade ist kein Gerät wach. Spotify dort kurz öffnen und noch einmal suchen.'));
+      put(dev, h('ul', { class: 'list' }, [[null, 'Automatisch (dieses Handy)'], ...list.map((d) => [d, d.name])].map(([d, n]) => h('li', {}, h('button', { type: 'button', class: 'row', onclick: () => pick(d) }, h('div', {}, h('b', {}, n)), (d ? want?.name === d.name : !want) && icon('check'))))), !list.length && h('p', { class: 'dimtext' }, 'Gerade ist kein Gerät wach. Spotify dort kurz öffnen und noch einmal suchen.'));
     } catch (e) { dev.replaceChildren(errorCard(e, { login, retry: showDevices })); }
   };
   dev.append(button(local.get('device') ? `Gerät: ${local.get('device').name}` : 'Gerät: automatisch', showDevices, 'small quiet'));

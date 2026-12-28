@@ -1,6 +1,7 @@
 // Kleine Helfer für die Oberfläche: Elemente bauen, Blätter öffnen, Meldungen, Tastatur.
 import { explain } from './errors.js';
 
+const real = (kids) => kids.flat(Infinity).filter((x) => x != null && x !== false);
 export const h = (tag, props = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props ?? {})) {
@@ -11,9 +12,11 @@ export const h = (tag, props = {}, ...kids) => {
     else if (k in el && !['list', 'type', 'switch'].includes(k) && typeof v !== 'string') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  el.append(...kids.flat(Infinity).filter((x) => x != null && x !== false));
+  el.append(...real(kids));
   return el;
 };
+// Inhalt austauschen. „false“ und „null“ fallen weg, statt als Text zu erscheinen.
+export const put = (el, ...kids) => el.replaceChildren(...real(kids));
 
 const P = {
   back: 'M15 5l-7 7 7 7', close: 'M6 6l12 12M18 6L6 18', next: 'M9 5l7 7-7 7',

@@ -14,19 +14,25 @@ const workers = async () => {
   if (!('serviceWorker' in navigator)) return;
   const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
   let asked = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (asked) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (asked) { sessionStorage.setItem('jahrgang.stay', '1'); location.reload(); } });
   // Neue Version nur übernehmen, wenn gerade niemand spielt.
   const swap = () => { if (reg.waiting && navigator.serviceWorker.controller && here() === 'home') { asked = true; reg.waiting.postMessage('neu'); } };
-  reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', () => setTimeout(swap, 0)));
+  const watch = () => reg.installing?.addEventListener('statechange', () => setTimeout(swap, 0));
+  watch(); reg.addEventListener('updatefound', watch);
   swap();
-  navigator.serviceWorker.ready.then((r) => r.active?.postMessage('auffuellen'));
+  reg.active?.postMessage('auffuellen');
   addEventListener('popstate', () => setTimeout(swap, 300));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { reg.update().catch(() => {}); swap(); } });
+  // Nie direkt im Ereignis nach Updates fragen: Geschieht das beim Verlassen der Seite, bleibt die
+  // Warteschlange von WebKit stehen und es kommt nie wieder ein Update an.
+  let ask = 0;
+  document.addEventListener('visibilitychange', () => { clearTimeout(ask); if (document.visibilityState === 'visible') { swap(); ask = setTimeout(() => reg.update().catch(() => {}), 1000); } });
 };
 
 (async () => {
   watchKeyboard();
   history.replaceState({ name: 'home', depth: 0 }, '');
+  // Nach dem stillen Neuladen für eine neue Version auf der Startseite bleiben.
+  const stay = sessionStorage.getItem('jahrgang.stay'); sessionStorage.removeItem('jahrgang.stay');
   let result = null, error = null;
   await withLimit(boot(), 12000, new Error('Speicher')).catch((e) => console.warn(e));
   if (/[?&](code|error)=/.test(location.search)) {
@@ -38,7 +44,7 @@ const workers = async () => {
   }
   if (S.sets.length && currentSet()) setPref('set', currentSet().id);
   if (result === 'elsewhere') go('elsewhere', null, { replace: true });
-  else { go('home', null, { replace: true }); if (S.round && !error && result !== 'denied') go('play'); }
+  else { go('home', null, { replace: true }); if (S.round && !stay && !error && result !== 'denied') go('play'); }
   if (error) problem(error);
   if (result === 'ok' && currentSet()?.lists.length) toast('Mit Spotify verbunden');
   if (result === 'denied') toast('Spotify wurde nicht verbunden');

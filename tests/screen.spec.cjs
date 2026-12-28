@@ -25,6 +25,7 @@ const problems = (page) => page.evaluate(() => {
     const [a, x] = L[i], [b, y] = L[j]; if (a.contains(b) || b.contains(a) || a.closest('.two') && b.closest('.two') || (a.closest('.bar') !== null) !== (b.closest('.bar') !== null) && (a.closest('.scroll') || b.closest('.scroll')) || a.closest('.find') && b.closest('.find')) continue;
     const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top); if (w > 2 && h > 3) out.push(`überdeckt sich: ${name(a)} / ${name(b)} (${Math.round(w)}×${Math.round(h)})`);
   }
+  for (let t, w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); (t = w.nextNode());) if (/^(false|null|undefined|NaN|\[object.*)$/.test(t.data.trim())) out.push(`Programmtext sichtbar: ${t.data}`);
   const disc = document.querySelector('.disc')?.getBoundingClientRect(); if (disc && (disc.top < safe.t || disc.left < safe.l - 1 || disc.width < 150)) out.push(`Platte: ${JSON.stringify(disc)}`);
   return out;
 });
@@ -39,7 +40,8 @@ for (const [name, { safe, ...size }] of Object.entries(SIZES)) test.describe(nam
     await signIn(page); await check('Erste Playlist'); await addPlaylist(page); await check('Set'); await home(page); await check('Start'); await page.locator('.pickset').tap(); await check('Sets'); await tap(page, 'Schließen'); await page.waitForTimeout(300);
     await tap(page, 'Runde starten'); await check('Bevor es losgeht'); await tap(page, 'Verstanden, los'); await running(page); await check('Hören'); for (const x of ['Jahrzehnt', 'Künstler', 'Titel']) await tap(page, `Hinweis: ${x}`); await check('Hinweise');
     await guess(page, 1950); await tap(page, 'Aufdecken'); await page.waitForTimeout(500); await check('Aufgedeckt'); await page.locator('.fix').first().tap(); await check('Jahr korrigieren'); await tap(page, 'Schließen'); await page.waitForTimeout(300);
-    await tap(page, 'Runde verlassen'); await check('Verlassen'); await tap(page, 'Runde beenden und zurückblicken'); await check('Rückblick'); await tap(page, 'Zur Startseite'); await check('Start mit Bestwert'); await tap(page, 'Verlauf'); await check('Verlauf'); await tap(page, 'Zurück'); await tap(page, 'Einstellungen'); await check('Einstellungen');
+    await tap(page, 'Runde verlassen'); await check('Verlassen'); await tap(page, 'Runde beenden und zurückblicken'); await check('Rückblick'); await tap(page, 'Zur Startseite'); await check('Start mit Bestwert'); await tap(page, 'Verlauf'); await check('Verlauf'); await tap(page, 'Zurück'); await tap(page, 'Einstellungen'); await check('Einstellungen'); await page.getByRole('button', { name: /^Gerät/ }).tap(); await check('Geräte'); await tap(page, 'Zurück');
+    await tap(page, 'Set anpassen'); await page.getByText('Songs ansehen').tap(); await check('Songs'); await tap(page, 'Zurück'); await page.getByText('Jahre prüfen').tap(); await check('Jahre prüfen');
     expect(all).toEqual([]);
   });
   test('Tastatur verdeckt nie ein Eingabefeld', async ({ page, world }) => {
@@ -61,14 +63,30 @@ test('Version ist sichtbar, keine Punkte, nichts von fremden Servern', async ({ 
   const hosts = new Set(); page.on('request', (r) => hosts.add(new URL(r.url()).host)); await ready(page, world); await expect(page.locator('.version')).toHaveText(/^Version \d+$/); await begin(page); await running(page);
   expect([...hosts].sort()).toEqual(['127.0.0.1:4173', 'accounts.spotify.com', 'api.spotify.com', 'musicbrainz.org']);
 });
-raw.describe('Offline', () => {
+raw.describe('Service Worker', () => {
   raw.use({ serviceWorkers: 'allow', ...(({ safe, ...s }) => s)(SIZES.gross) });
+  // Mit Service Worker greifen die Nachbauten von Playwright nicht, deshalb ist das Netz hier ganz zu.
+  // Eigener Server auf eigenem Port, der sich mittendrin abschalten lässt.
+  const servers = new Set(); raw.afterEach(() => { for (const p of servers) p.kill(); servers.clear(); });
+  const serve = async (port, version) => { const p = spawn(process.execPath, [`${__dirname}/server.mjs`, port], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...(version && { VERSION: version }) } }); servers.add(p); await new Promise((ok) => p.stdout.once('data', ok)); return () => new Promise((ok) => { p.once('exit', ok); p.kill(); }); };
+  const open = async (page, url) => { await asApp(page); await page.addInitScript(() => { const real = window.fetch; window.fetch = (u, o) => (new URL(u?.url ?? u, location.href).origin === location.origin ? real(u, o) : Promise.reject(new TypeError('Kein Netz im Test'))); }); await page.goto(url); await page.evaluate(() => navigator.serviceWorker.ready); await expect.poll(() => page.evaluate(async () => (await (await caches.open((await caches.keys()).find((k) => k.startsWith('jahrgang-')))).keys()).length)).toBeGreaterThan(20); };
   raw('Startet ohne Internet, auch wenn der Server weg ist', async ({ page }, info) => {
-    // Eigener Server auf eigenem Port, der mittendrin abgeschaltet wird.
-    const port = 4300 + info.workerIndex, url = `http://127.0.0.1:${port}/musikquiz/`, server = spawn(process.execPath, [`${__dirname}/server.mjs`, port], { stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise((ok) => server.stdout.once('data', ok));
-    const w = new World(); await asApp(page); await w.attach(page); await page.goto(url); await page.evaluate(() => navigator.serviceWorker.ready); await expect.poll(() => page.evaluate(async () => (await (await caches.open((await caches.keys()).find((k) => k.startsWith('jahrgang-')))).keys()).length)).toBeGreaterThan(20);
-    // Der Server ist weg: Alles muss aus dem Zwischenspeicher kommen.
-    const gone = new Promise((ok) => server.once('exit', ok)); server.kill(); await gone; await expect(fetch(url)).rejects.toThrow();
+    const port = 4300 + info.workerIndex, url = `http://127.0.0.1:${port}/musikquiz/`, stop = await serve(port); await open(page, url); await stop(); await expect(fetch(url)).rejects.toThrow();
     await page.reload(); await expect(page.locator('.brand h1')).toHaveText('Jahrgang'); await expect(page.getByLabel('Client ID')).toBeVisible(); expect(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => f.status === 'loaded'); }), 'Schrift ist da').toBe(true); expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'Gestaltung ist da').not.toBe('rgba(0, 0, 0, 0)');
+  });
+  raw('Neue Version kommt von selbst, aber nie mitten im Spiel', async ({ page }, info) => {
+    const port = 4400 + info.workerIndex, url = `http://127.0.0.1:${port}/musikquiz/`; let stop = await serve(port, 7); await open(page, url); await page.reload(); await expect(page.locator('.version')).toHaveText('Version 7');
+    // Eine laufende Runde direkt in den Speicher legen.
+    const t = ALL[13].api, k = 'peterschilling|major tom|original';
+    await page.evaluate(async ({ t, k, id }) => {
+      const put = (n, v) => localStorage.setItem(`jahrgang.${n}`, JSON.stringify(v)); put('client', id); put('signedIn', true); put('pref', { set: 's1', hintSeen: true });
+      put('round', { setId: 's1', size: 10, items: [], phase: 'play', cur: { k, id: t.id, guess: 1984, hints: {}, from: 0, pos: 0, t: Date.now(), until: 0 }, longest: 0 });
+      const d = await new Promise((ok) => { const r = indexedDB.open('jahrgang'); r.onsuccess = () => ok(r.result); }), x = d.transaction(['sets', 'tracks', 'years'], 'readwrite');
+      x.objectStore('sets').put({ id: 's1', at: 1, name: 'Test', lists: [{ id: 'l', name: 'L', ids: [t.id] }], excluded: [], played: [], balance: 100, from: 1950, to: 2026 }); x.objectStore('tracks').put({ id: t.id, uri: t.uri, title: t.name, artists: ['Peter Schilling'], isrc: '', shownYear: 1982, img: '', durationMs: 2e5, url: '' }); x.objectStore('years').put({ k, rules: 1, year: 1982, flag: null });
+      await new Promise((ok) => { x.oncomplete = ok; }); d.close();
+    }, { t, k, id: CLIENT }); await page.reload(); await expect(page.locator('.play .number')).toHaveText('1984');
+    await page.waitForTimeout(1200); await stop(); stop = await serve(port, 8); await page.evaluate(() => { window.__app('hidden'); window.__app('visible'); }); await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting), { timeout: 15000 }).toBe(true);
+    await page.waitForTimeout(500); await expect(page.locator('.play .number')).toHaveText('1984'); await tap(page, 'Runde verlassen'); await tap(page, 'Pause machen, Stand bleibt'); await page.evaluate(() => { window.__app('hidden'); window.__app('visible'); });
+    await expect(page.locator('.version')).toHaveText('Version 8', { timeout: 15000 }); expect(await page.evaluate(() => caches.keys())).toEqual(['jahrgang-v8']); await expect(page.getByRole('button', { name: /^Weiterspielen/ })).toBeVisible();
   });
 });

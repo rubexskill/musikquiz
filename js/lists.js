@@ -188,7 +188,7 @@ screen('history', () => {
     let last = '';
     host.replaceChildren(...longList(items.filter((i) => matches(i, q)), (i) => {
       const d = day(i.at), head = d !== last && h('h2', {}, d); last = d;
-      return h('li', { class: head ? 'first' : '' }, head, h('a', { class: 'row', href: i.url, target: '_blank', rel: 'noopener' }, i.img ? h('img', { src: i.img, alt: '', loading: 'lazy' }) : h('span', { class: 'nocover' }), h('div', {}, h('b', {}, splitTitle(i.title).base), h('span', {}, i.artists.join(', '))), h('b', { class: 'yr' }, String(S.fixes.get(i.k) ?? i.year)), icon('out', 16)));
+      return h('li', { class: head ? 'newday' : '' }, head, h('a', { class: 'row', href: i.url, target: '_blank', rel: 'noopener' }, i.img ? h('img', { src: i.img, alt: '', loading: 'lazy' }) : h('span', { class: 'nocover' }), h('div', {}, h('b', {}, splitTitle(i.title).base), h('span', {}, i.artists.join(', '))), h('b', { class: 'yr' }, String(S.fixes.get(i.k) ?? i.year)), icon('out', 16)));
     }, q ? 'Nichts gefunden.' : 'Noch keine Songs gespielt.'));
   };
   db.all('history').then((l) => { items = l.sort((a, b) => b.at - a.at); show(''); });

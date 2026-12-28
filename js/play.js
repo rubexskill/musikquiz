@@ -2,7 +2,7 @@
 import { decadeName, decadeOf, draw } from './pool.js';
 import { diffOf, isOver, keeps, newRound, position, recap, verdict } from './game.js';
 import { S, candidates, checkYears, currentSet, findSong, job, markPlayed, on, originOf, pref, saveRound, setPref, yearOf } from './state.js';
-import { button, errorCard, h, icon, iconButton, sheet, tick, toast, withLimit } from './ui.js';
+import { button, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
 import { back, go, here, screen } from './nav.js';
 import { AppError } from './errors.js';
 import { calm, confetti } from './fx.js';
@@ -227,7 +227,7 @@ screen('play', () => {
         if (round.cur === c && round.phase === 'play') paintHints();
       } }, h('span', {}, text), open && h('b', {}, open));
     };
-    hints.replaceChildren(h('span', { class: 'bulb', 'aria-hidden': 'true' }, icon('bulb', 20)),
+    put(hints, h('span', { class: 'bulb', 'aria-hidden': 'true' }, icon('bulb', 20)),
       chip('decade', 'Jahrzehnt', () => decadeName(decadeOf(yearOf(song).year))),
       chip('artist', 'Künstler', () => `${initial(song.artists[0], true)} …`), chip('title', 'Titel', () => `${initial(splitTitle(song.title).base)} …`),
       y.mbid && chip('origin', 'Herkunft', () => withLimit(originOf(song), 12000, new AppError('timeout')).then((o) => [o?.genres?.[0] && capital(o.genres[0]), o?.country && LAND(o.country)].filter(Boolean).join(', '))));
