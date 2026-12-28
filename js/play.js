@@ -38,11 +38,11 @@ screen('play', () => {
   const round = S.round;
   const set = S.sets.find((s) => s.id === round?.setId);
   if (!round || !set) { queueMicrotask(() => go('home', null, { replace: true })); return null; }
-  if (!round.cur && isOver(round)) { queueMicrotask(() => go('recap', null, { replace: true })); return null; }
+  if (!round.cur && (round.done || isOver(round))) { queueMicrotask(() => go('recap', null, { replace: true })); return null; }
   checkYears(set);
 
   let song = round.cur ? findSong(round.cur.k, round.cur.id) : null;
-  let playing = false, busy = false, timer = 0, retries = 0, lastCheck = 0, wake = null;
+  let playing = false, busy = false, asleep = false, timer = 0, lastCheck = 0, wake = null;
   const now = new Date().getFullYear();
   const from = Math.min(1950, decadeOf(set.from)), lo = set.from > 1950 ? set.from : from, hi = Math.min(now, set.to);
   const middle = Math.round((Math.max(lo, 1960) + hi) / 2);
@@ -90,7 +90,7 @@ screen('play', () => {
     ring.animate([{ '--p': `${left / (pref('timer') * 10)}%` }, { '--p': '0%' }], { duration: left, fill: 'forwards', easing: `steps(${Math.max(1, Math.round(left / 1000))})` });
   };
   const timeUp = async () => {
-    const c = round.cur; if (!c || !playing) return;
+    const c = round.cur; if (!c?.until) return;
     c.pos = where(); c.t = Date.now(); c.until = 0; saveRound();
     setPlaying(false, 'Zeit ist um'); ring.hidden = true;
     await player.pause().catch(() => {});
@@ -102,7 +102,6 @@ screen('play', () => {
     try {
       await withLimit(player.play(s, ms), 25000, new AppError('timeout'));
       if (round.cur !== c || here() !== 'play') return;
-      retries = 0;
       Object.assign(c, { until: pref('timer') ? Date.now() + pref('timer') * 1000 : 0 }); saveRound();
       if (playing) { status.textContent = ''; arm(); }
     } catch (e) {
@@ -125,16 +124,16 @@ screen('play', () => {
   };
 
   // ---- Meldungen ----
-  const hideNotice = () => { notice.hidden = true; notice.replaceChildren(); el.classList.remove('blocked'); };
+  const hideNotice = () => { asleep = false; notice.hidden = true; notice.replaceChildren(); el.classList.remove('blocked'); };
   const showNotice = (...kids) => { notice.replaceChildren(...kids); notice.hidden = false; el.classList.add('blocked'); };
   const fail = (e) => {
     if (e.code === 'device') return sleepy();
     showNotice(errorCard(e, { retry: () => start(round.cur?.pos ?? 0), login: () => login(), settings: () => go('settings'), skip: () => skip() }));
   };
-  const sleepy = () => showNotice(h('div', { class: 'errcard', role: 'alert' },
+  const sleepy = () => { showNotice(h('div', { class: 'errcard', role: 'alert' },
     h('strong', {}, 'Spotify kurz öffnen, dann zurück'),
     h('p', {}, 'Tippt dort kurz einen Song an, damit Spotify wach wird. Danach geht es hier von selbst weiter.'),
-    h('div', { class: 'pair' }, h('a', { class: 'btn small', href: 'spotify:', onclick: () => { retries = 5; } }, 'Spotify öffnen'), button('Nochmal versuchen', () => { retries = 0; start(round.cur.pos); }, 'small quiet'))));
+    h('div', { class: 'pair' }, h('a', { class: 'btn small', href: 'spotify:' }, 'Spotify öffnen'), button('Nochmal versuchen', () => start(round.cur.pos), 'small quiet')))); asleep = true; };
 
   // ---- Ablauf ----
   const nextSong = () => {
@@ -203,7 +202,7 @@ screen('play', () => {
     if (isOver(round)) return finish();
     nextSong();
   };
-  const finish = () => { round.cur = null; saveRound(); player.finish(); go('recap', null, { replace: true }); };
+  const finish = () => { round.cur = null; round.done = true; saveRound(); player.finish(); go('recap', null, { replace: true }); };
   const leaveSheet = () => sheet('Runde', (close) => h('div', { class: 'stack' },
     button('Weiterspielen', close), button('Pause machen, Stand bleibt', () => { close(); player.pause().catch(() => {}); go('home', null, { replace: true }); }, 'quiet'),
     round.items.some((i) => !i.skipped) || round.phase === 'reveal'
@@ -214,7 +213,8 @@ screen('play', () => {
   const paintStreak = () => {
     const c = round.cur, before = pref('streak');
     const ok = round.phase === 'reveal' && c && keeps({ ...c, year: yearOf(song).year });
-    streak.replaceChildren(flame(ok ? before + 1 : before, ok ? 'up' : ''));
+    // Noch nicht gerettet? Dann bleibt die Zahl stehen, aber die Flamme ist aus, bis ihr „gewusst“ tippt oder weitergeht.
+    streak.replaceChildren(flame(ok ? before + 1 : before, ok ? 'up' : round.phase === 'reveal' ? 'cold' : ''));
   };
   const paintHints = () => {
     const c = round.cur, y = yearOf(song), chip = (key, text, get) => {
@@ -269,17 +269,19 @@ screen('play', () => {
   };
 
   // ---- Zurück aus einer anderen App ----
+  let looking = false;
   const awake = async () => {
     if (document.visibilityState !== 'visible') return;
     keepScreenOn();
     const c = round.cur; if (!c || busy) return;
-    if (!notice.hidden && retries > 0) {
-      for (; retries > 0 && !notice.hidden && here() === 'play'; retries--) {
-        const n = retries; status.textContent = 'Suche Spotify …';
-        await start(c.pos); if (playing) return; retries = n;
+    if (asleep) {
+      // Spotify braucht nach dem Öffnen einen Moment, bis es sich meldet: ein paar Mal leise nachsehen.
+      if (looking) return; looking = true;
+      for (let i = 0; i < 6 && asleep && here() === 'play' && document.visibilityState === 'visible'; i++) {
+        if (await player.ready()) { looking = false; if (asleep && round.cur === c) start(c.pos); return; }
         await new Promise((r) => setTimeout(r, 1200));
       }
-      return;
+      looking = false; return;
     }
     if (c.until && Date.now() >= c.until) return timeUp();
     if (round.phase !== 'play' || Date.now() - lastCheck < 4000 || !signedIn()) return;

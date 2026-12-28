@@ -37,7 +37,7 @@ screen('home', () => {
   const set = currentSet();
   if (!set?.lists.length) return firstSet(set);
   checkYears(set);
-  const r = S.round, live = r && S.sets.some((s) => s.id === r.setId);
+  const r = S.round, live = r && !r.done && S.sets.some((s) => s.id === r.setId);
   const nav = (name, text, to) => h('button', { type: 'button', class: 'tool', onclick: () => go(to) }, icon(name, 26), h('span', {}, text));
   return h('div', { class: 'home' },
     h('div', { class: 'cover-art', 'aria-hidden': 'true' }, h('span', { class: 'vinyl' }, h('i', { class: 'shine' }), h('i', { class: 'label' }))),

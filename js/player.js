@@ -24,6 +24,8 @@ const findDevice = async () => {
   return device;
 };
 
+export const ready = () => findDevice().then(() => true, () => false);
+
 const start = (d, body) => api('PUT', '/me/player/play', { query: { device_id: d.id }, body });
 
 // Spielt genau einen Song. Findet das Gerät selbst und versucht es einmal gründlich neu.

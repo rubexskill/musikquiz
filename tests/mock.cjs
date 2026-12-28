@@ -36,9 +36,9 @@ class World {
   constructor() {
     Object.assign(this, {
       calls: [], tokens: 0, valid: new Set(), refresh: null, fail: {}, mbDelay: 0, mbDown: false, mbCalls: [], unknown: new Set(), deny: false, delay: 0,
-      devices: [{ id: 'phone1', name: 'Rubens iPhone', type: 'Smartphone', is_active: true, is_restricted: false }],
+      devices: [{ id: 'phone1', name: 'Mein iPhone', type: 'Smartphone', is_active: true, is_restricted: false }],
       player: { is_playing: false, item: null, progress_ms: 0, at: Date.now(), repeat_state: 'off' },
-      lists: { '3cEYpjA9oz9GiPac4AsH4n': { name: 'Party für alle', owner: 'ruben', items: ALL.map((t) => t.api) } },
+      lists: { '3cEYpjA9oz9GiPac4AsH4n': { name: 'Party für alle', owner: 'ich', items: ALL.map((t) => t.api) } },
     });
   }
   progress() { return this.player.progress_ms + (this.player.is_playing ? Date.now() - this.player.at : 0); }
