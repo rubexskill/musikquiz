@@ -4,7 +4,7 @@ const dir = process.argv[2] ?? 'test-results/bilder', only = process.argv[3]?.sp
 (async () => {
   const b = await webkit.launch(process.env.WEBKIT ? { executablePath: process.env.WEBKIT } : {});
   await Promise.all(Object.entries(SIZES).filter(([n]) => !only || only.includes(n)).map(async ([name, { safe, ...size }]) => {
-    const c = await b.newContext({ ...size, deviceScaleFactor: 1, locale: 'de-DE', serviceWorkers: 'block' }), p = await c.newPage(), w = new World(); w.unknown.add(8);
+    const c = await b.newContext({ ...size, deviceScaleFactor: +(process.env.SCALE ?? 1), locale: 'de-DE', serviceWorkers: 'block' }), p = await c.newPage(), w = new World(); w.unknown.add(8);
     p.on('pageerror', (e) => console.log(name, 'FEHLER', e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/unsafe-inline|Service Worker|404/.test(m.text()) && console.log(name, m.text()));
     let n = 0; const shot = async (t) => { await p.waitForTimeout(450); await p.screenshot({ path: `${dir}/${name}-${String(++n).padStart(2, '0')}-${t}.png` }); };
     try {

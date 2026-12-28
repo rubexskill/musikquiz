@@ -60,7 +60,7 @@ const welcome = () => {
     h('div', { class: 'cta' }, f.el, connect, button('Woher bekomme ich die Client ID?', helpSheet, 'quiet'), local.get('pkce') && button('Anmeldung hängt?', pasteLogin, 'quiet')), version()));
 };
 const helpSheet = () => sheet('Client ID anlegen', [
-  h('ol', { class: 'steps' }, h('li', {}, 'developer.spotify.com/dashboard öffnen und mit eurem Premium-Konto anmelden.'), h('li', {}, '„Create app“ antippen. Name und Beschreibung sind frei wählbar.'), h('li', {}, 'Bei „Redirect URIs“ die Adresse unten einfügen und „Add“ antippen.'), h('li', {}, '„Web API“ ankreuzen, Bedingungen annehmen, „Save“.'), h('li', {}, 'Die „Client ID“ kopieren und hier eintragen. Das „Client secret“ wird nicht gebraucht.')), uriField(),
+  h('ol', { class: 'steps' }, h('li', {}, 'developer.spotify.com/dashboard öffnen und mit eurem Premium-Konto anmelden.'), h('li', {}, '„Create app“ antippen. Name und Beschreibung sind frei wählbar.'), h('li', {}, 'Bei „Redirect URIs“ die Adresse unten einfügen und „Add“ antippen.'), h('li', {}, 'Falls gefragt „Web API“ ankreuzen. Bedingungen annehmen, „Save“.'), h('li', {}, 'Die „Client ID“ kopieren und hier eintragen. Das „Client secret“ wird nicht gebraucht.')), uriField(),
   h('a', { class: 'btn quiet', href: 'https://developer.spotify.com/dashboard', target: '_blank', rel: 'noopener' }, 'Dashboard öffnen')]);
 
 const firstSet = (set) => h('div', { class: 'home first' }, h('header', { class: 'brand' }, h('h1', {}, 'Jahrgang'), h('p', {}, 'Spotify ist verbunden.')),
