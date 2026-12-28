@@ -58,7 +58,7 @@ export async function finishLogin(href) {
   if (!q.has('code') && !q.has('error')) return 'none';
   const pkce = local.get('pkce');
   if (q.get('error')) throw new SpotifyError(q.get('error') === 'access_denied' ? 'denied' : 'login', q.get('error'));
-  if (!pkce) return 'foreign'; // in Safari gelandet statt in der App
+  if (!pkce) return loggedIn() ? 'ok' : 'foreign'; // in Safari gelandet statt in der App
   if (pkce.state !== q.get('state')) throw new SpotifyError('login', 'state');
   const { res, body } = await timedFetch(TOKEN, {
     method: 'POST',
@@ -112,11 +112,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function api(path, { method = 'GET', body, tries = 0 } = {}) {
   const token = await accessToken();
-  const { res, body: data } = await timedFetch(API + path, {
+  const call = () => timedFetch(API + path, {
     method,
     headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
+  // Direkt nach dem App-Wechsel ist das Netz oft noch kurz weg: einmal still wiederholen
+  const { res, body: data } = await call().catch(async (e) => { if (e.kind !== 'offline') throw e; await sleep(800); return call(); });
   if (res.ok) return data;
   const err = data?.error || {};
   const reason = String(err.reason || data?.reason || '');

@@ -48,6 +48,15 @@ export function versionKind(title, extraText = '') {
   return null;
 }
 
+// Für die Anzeige: „- Remastered 2011“, „- Mono“ und Ähnliches weglassen, Gäste und Live-Hinweise behalten.
+export function niceTitle(title) {
+  const cut = (x) => /\bre-?master(ed)?\b|\bremastert\b|^(mono|stereo)\b|^(single|album|radio|original)\b.*\b(version|edit|mix)\b/i.test(x) && !Object.values(VERSION_WORDS).some((r) => r.test(x));
+  return String(title || '')
+    .replace(/\s*[([]([^)\]]*)[)\]]/g, (all, x) => (cut(x.trim()) ? '' : all))
+    .replace(/\s+[-–—]\s+([^–—]+)$/, (all, x) => (cut(x.trim()) ? '' : all))
+    .trim() || String(title || '');
+}
+
 export const hasRemasterHint = (title) => /\bre-?master(ed)?\b|\bremastert\b/i.test(splitTitle(title).extras.join(' '));
 
 // Schlüssel für „derselbe Song“: Remaster und Original fallen zusammen,
@@ -63,6 +72,12 @@ export function isrcYear(isrc, now = new Date().getFullYear()) {
   const yy = Number(m[1]);
   const y = yy <= (now % 100) + 1 ? 2000 + yy : 1900 + yy;
   return y >= 1986 ? y : null; // ISRC gibt es erst seit 1986
+}
+
+// Alte Aufnahmen tragen oft nachträglich das Aufnahmejahr im Code (SEAYD7601020 -> 1976).
+export function isrcRecorded(isrc) {
+  const yy = Number(/^[A-Z]{2}[A-Z0-9]{3}([4-8]\d)\d{5}$/i.exec(String(isrc || '').replace(/[-\s]/g, ''))?.[1]);
+  return yy >= 40 && yy <= 85 ? 1900 + yy : null;
 }
 
 export const cleanIsrc = (s) => {

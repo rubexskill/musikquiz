@@ -18,6 +18,17 @@ test('Titel: Zusätze abtrennen', () => {
   assert.equal(c('Blue Monday - 2011 Total Version - Remaster'), 'Blue Monday');
 });
 
+test('Titel: Anzeige ohne Remaster-Zusatz', () => {
+  const n = T.niceTitle;
+  assert.equal(n('Bohemian Rhapsody - Remastered 2011'), 'Bohemian Rhapsody');
+  assert.equal(n('Heroes - 2017 Remaster'), 'Heroes');
+  assert.equal(n('Paint It, Black - Mono'), 'Paint It, Black');
+  assert.equal(n('Wake Me Up (Remastered)'), 'Wake Me Up');
+  assert.equal(n('Uptown Funk (feat. Bruno Mars)'), 'Uptown Funk (feat. Bruno Mars)');
+  assert.equal(n('Hurt - Live'), 'Hurt - Live');
+  assert.equal(n('Major Tom - völlig losgelöst'), 'Major Tom - völlig losgelöst');
+});
+
 test('Titel: Versionen erkennen', () => {
   assert.equal(T.versionKind('Hurt - Live at Wembley'), 'live');
   assert.equal(T.versionKind('Live Forever - Remastered'), null);
@@ -36,6 +47,7 @@ test('ISRC-Jahr und Links', () => {
   assert.equal(T.isrcYear('GBUM71029604', 2026), 2010);
   assert.equal(T.isrcYear('USSM18600123', 2026), 1986);
   assert.equal(T.isrcYear('kaputt', 2026), null);
+  assert.equal(T.isrcRecorded('SEAYD7601020'), 1976); assert.equal(T.isrcRecorded('GBUM71029604'), null); assert.equal(T.isrcRecorded('USSM19902991'), null);
   const a = '37i9dQZF1DXcBWIGoYBM5M', b = '5ABHKGoOzxkaa28ttQV9sE';
   assert.deepEqual(T.parsePlaylistLinks(`Hör mal https://open.spotify.com/playlist/${a}?si=xyz\nspotify:playlist:${b} https://open.spotify.com/intl-de/playlist/${a}`).ids, [a, b]);
   assert.deepEqual(T.parsePlaylistLinks('https://spotify.link/AbC').problems, ['short']);

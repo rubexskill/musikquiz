@@ -4,7 +4,7 @@ import { S, years, saveRound, setById, fillQueue, markPlayed, storeHistory, dial
 import { theme, colors, confetti, tick, awake, calm } from './fx.js';
 import { Dial } from './dial.js';
 import { yearPoints, diffText, summary } from './game.js';
-import { decadeOf, decadeLabel, norm } from './text.js';
+import { decadeOf, decadeLabel, norm, niceTitle } from './text.js';
 import { explain } from './errors.js';
 import * as player from './player.js';
 
@@ -253,7 +253,7 @@ export async function onVisible() {
     if (!s.playing) { c.play.pos = s.pos || position(); c.play.stopped = true; saveRound(); stopTimers(); setAudio('paused'); }
     else if (s.uri && s.uri !== track()?.uri && norm(s.title) !== norm(track()?.title)) { c.play.stopped = true; saveRound(); stopTimers(); setAudio('paused', 'In Spotify läuft etwas anderes'); }
     else sync(s.pos);
-  } catch (e) { if (['auth', 'offline'].includes(e.kind)) toast(explain(e).title); }
+  } catch (e) { if (e.kind === 'auth') trouble(e, position()); }
 }
 
 // ---- Bildschirm ----
@@ -345,7 +345,7 @@ function hint(kind) {
 function paintHints() {
   const c = cur(); const t = track(); const d = decadeOf(years.yearFor(t));
   const put = (b, used, done, open) => { b.classList.toggle('used', !!used); const hap = b.querySelector('.hap'); b.replaceChildren(...(used ? done : [icon('bulb', 20), h('span', open), h('i', '−1')])); if (hap && !used) b.append(hap); b.disabled = !!used; };
-  put(ui.hintD, c.hints.decade, [h('span', 'Jahrzehnt'), h('b', decadeLabel(d))], 'Jahrzehnt');
+  put(ui.hintD, c.hints.decade, [h('b', decadeLabel(d)), h('span', 'Jahre')], 'Jahrzehnt');
   put(ui.hintA, c.hints.initial, [h('span', 'Künstler'), h('b', `${initial(t.artists[0])} …`)], 'Anfangsbuchstabe');
   ui.dial.only = c.hints.decade ? d : null;
   for (const b of ui.decades.children) b.classList.toggle('dim', !!c.hints.decade && Number(b.dataset.d) !== d);
@@ -374,7 +374,7 @@ function showCard(animate) {
   const pts = h('div.pts', { role: 'status' });
   const face = h('article.face.res',
     year, h('div.diffrow', diff, tip),
-    h('div.song', cover(t.img, 'cover', ''), h('div.meta', h('h2', t.title), h('p', t.artists.join(', ')), t.album ? h('small', t.album) : '')), sub);
+    h('div.song', cover(t.img, 'cover', ''), h('div.meta', h('h2', niceTitle(t.title)), h('p', t.artists.join(', ')), t.album ? h('small', t.album) : '')), sub);
   const card = h('div.card3d', h('div.face.ask', h('span', 'Euer Tipp'), h('b', String(c.guess))), face);
   const mini = btn('minidisc', [h('span.vinyl', h('span.tint'), h('span.label'))], toggle, { 'aria-label': 'Musik an oder aus' });
   const answer = (field, label) => {
@@ -441,7 +441,7 @@ export function fixYear(t, done) {
   sheet({
     title: 'Welches Jahr stimmt?', cls: 'yearfix',
     body: [
-      h('p.songline', h('b', t.title), ` ${t.artists.join(', ')}`),
+      h('p.songline', h('b', niceTitle(t.title)), ` ${t.artists.join(', ')}`),
       info.why ? h('p.muted', info.why) : '',
       h('div.chips', (info.candidates || []).map((c) => btn('chip', [h('b', String(c.year)), h('small', c.src.map((s) => ({ ISRC: 'MusicBrainz', Suche: 'MusicBrainz' }[s] || s)).filter((x, i, a) => a.indexOf(x) === i).join(' + '))], () => save(c.year)))),
       h('div.stepper', iconBtn('minus', 'Ein Jahr früher', () => step(-1)), num, iconBtn('plus', 'Ein Jahr später', () => step(1))),

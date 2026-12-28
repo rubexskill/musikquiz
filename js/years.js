@@ -4,7 +4,7 @@
 // 2. Durchgang: je Song nach Titel + Künstler suchen, ob es eine ältere Aufnahme gibt.
 //    Das fängt Remaster ab, die eine eigene ISRC und eine eigene Aufnahme haben.
 // Nie mehr als eine Anfrage pro Sekunde. Ergebnisse landen dauerhaft im Cache.
-import { norm, splitTitle, versionKind, hasRemasterHint, isrcYear, yearOf } from './text.js';
+import { norm, splitTitle, versionKind, hasRemasterHint, isrcYear, isrcRecorded, yearOf } from './text.js';
 
 export const MB = 'https://musicbrainz.org/ws/2/';
 export const RULES = 1; // hochzählen, wenn sich die Entscheidungslogik ändert
@@ -81,6 +81,7 @@ export function yearFromSearch(recordings, track) {
 export function decideYear({ track, isrcHit, searchHit, searched = true, now = new Date().getFullYear() }) {
   const spotify = track.albumYear || null;
   const code = isrcYear(track.isrc, now);
+  const recorded = isrcRecorded(track.isrc);
   const kind = versionKind(track.title);
   const remaster = hasRemasterHint(track.title);
   const A = isrcHit?.year || null;
@@ -94,6 +95,7 @@ export function decideYear({ track, isrcHit, searchHit, searched = true, now = n
   };
   add(A, 'ISRC'); add(B, 'Suche'); add(spotify, 'Spotify');
   if (!A && !B && code && !candidates.some((c) => Math.abs(c.year - code) <= 1)) add(code, 'ISRC-Code');
+  if (!A && !B && recorded) add(recorded, 'ISRC-Code');
   candidates.sort((a, b) => a.year - b.year);
 
   const upper = Math.min(...[spotify, code].filter(Boolean), Infinity); // später kann der Song nicht erschienen sein
@@ -121,6 +123,7 @@ export function decideYear({ track, isrcHit, searchHit, searched = true, now = n
     if (!sure) why = 'Nur eine Quelle';
   } else {
     year = Number.isFinite(upper) ? upper : null;
+    if (recorded && (!year || recorded < year)) year = recorded;
     sure = !!(searched && spotify && code && Math.abs(spotify - code) <= 1 && spotify >= 2005 && !remaster);
     why = sure ? '' : 'Bei MusicBrainz nicht gefunden';
   }
@@ -130,6 +133,8 @@ export function decideYear({ track, isrcHit, searchHit, searched = true, now = n
     year = upper;
   }
   if (year && year > now) { year = now; sure = false; }
+  // Aufnahmejahr im ISRC bestätigt das Ergebnis
+  if (!sure && !kind && year && recorded && (A || B) && year - recorded >= 0 && year - recorded <= 1) { sure = true; why = ''; }
   const far = !!(year && spotify && Math.abs(spotify - year) >= 3);
   return { year, sure, why, far, spotify, candidates, done: searched, rules: RULES };
 }

@@ -4,7 +4,7 @@ import { S, years, onYears, saveSettings, activeSet, activate, newSet, saveSet, 
 import { theme, colors, confetti } from './fx.js';
 import * as sp from './spotify.js';
 import { devices } from './player.js';
-import { parsePlaylistLinks, decadeOf, decadeLabel, norm } from './text.js';
+import { parsePlaylistLinks, decadeOf, decadeLabel, norm, niceTitle } from './text.js';
 import { targetShares } from './pool.js';
 import { explain } from './errors.js';
 import { local, db } from './store.js';
@@ -275,7 +275,7 @@ export function history() {
     for (const x of all.filter((e) => !q || norm(`${e.title} ${e.artist}`).includes(q)).slice(0, 300)) {
       const d = day.format(x.ts); if (d !== lastDay) { out.push(h('h3', d)); lastDay = d; }
       out.push(h('a.row.song', { href: `https://open.spotify.com/track/${x.id}`, target: '_blank', rel: 'noopener' }, cover(x.img, 'cover small'),
-        h('span.meta', h('b', x.title), h('small', x.artist), h('small', x.skipped ? 'übersprungen' : `Tipp ${x.guess}, ${plural(x.pts, 'Punkt', 'Punkte')}`)), h('b.histyear', String(x.year ?? '')), icon('out', 20)));
+        h('span.meta', h('b', niceTitle(x.title)), h('small', x.artist), h('small', x.skipped ? 'übersprungen' : `Tipp ${x.guess}, ${plural(x.pts, 'Punkt', 'Punkte')}`)), h('b.histyear', String(x.year ?? '')), icon('out', 20)));
     }
     box.replaceChildren(...(out.length ? out : [h('p.empty', q ? 'Nichts gefunden.' : 'Noch nichts gespielt. Nach dem ersten Aufdecken steht der Song hier.')]));
   };
@@ -352,7 +352,7 @@ export function result({ sum, set, len, songs }) {
   return h('section.page.result', scroll(
     h('div.total', h('small', `„${set.name}“, ${plural(sum.played, 'Song', 'Songs')}`), h('b', String(sum.score)), h('span', `von ${sum.max} Punkten`)),
     h('p.record', sum.record ? (sum.before ? `Neuer Bestwert! Vorher ${sum.before}.` : 'Erster Bestwert für dieses Set!') : sum.before ? `Bestwert bleibt bei ${plural(sum.before, 'Punkt', 'Punkten')}.` : 'Da geht noch was!'),
-    b ? h('div.bestsong', cover(b.img, 'cover'), h('span', h('small', 'Bester Song'), h('b', b.title), h('small', `${b.artists[0]}, ${sum.best.year}, Tipp ${sum.best.guess}`))) : '',
+    b ? h('div.bestsong', cover(b.img, 'cover'), h('span', h('small', 'Bester Song'), h('b', niceTitle(b.title)), h('small', `${b.artists[0]}, ${sum.best.year}, Tipp ${sum.best.guess}`))) : '',
     h('div.facts',
       h('div', h('b', String(sum.exact)), h('small', 'Jahre exakt')),
       h('div', h('b', sum.avgOff.toLocaleString('de-DE', { maximumFractionDigits: 1 })), h('small', 'Jahre daneben im Schnitt')),

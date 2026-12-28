@@ -24,7 +24,7 @@ async function phone(browser, name = 'pro', opts = {}) {
   if (opts.setup !== false) await world.attach(context);
   const page = await context.newPage();
   const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (e) => { if (!/access control checks/.test(String(e))) errors.push(String(e)); }); // Abbruch laufender Anfragen beim Neuladen
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|access control|ERR_|Refused to apply a stylesheet/i.test(m.text())) errors.push(m.text()); });
   return { context, page, world, errors };
 }
@@ -43,7 +43,7 @@ async function addPlaylist(page, id = PL.gute) {
   await page.getByRole('button', { name: /Playlist einfügen/ }).click();
   await page.getByLabel('Playlist-Links').fill(`https://open.spotify.com/playlist/${id}?si=abc123`);
   await page.getByRole('button', { name: 'Playlist laden' }).click();
-  await page.getByText(/Songs geladen/).waitFor();
+  await page.getByText(/Songs? geladen/).waitFor();
 }
 const back = (page) => page.getByRole('button', { name: 'Zurück' }).click();
 // App wechseln und zurückkommen

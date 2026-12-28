@@ -1,6 +1,6 @@
 // Start der App: Navigation, Rückkehr vom Login, Wiederaufnahme, Service Worker.
 import { h, btn, sheet, closeSheet, toast, watchKeyboard } from './ui.js';
-import { S, loadAll, activeSet, checkYears } from './state.js';
+import { S, loadAll, activeSet, checkYears, years } from './state.js';
 import * as sp from './spotify.js';
 import * as play from './play.js';
 import * as screens from './screens.js';
@@ -57,10 +57,23 @@ async function boot() {
   document.body.classList.add('ready');
   if (back) { nav.go('home'); await nav.callback(href); } else if (S.round?.cur) await play.resume(); else nav.go('home');
   checkYears(activeSet());
+  knownLogin = sp.loggedIn();
   navigator.storage?.persist?.().catch(() => {});
 }
 
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (here === 'play') play.onVisible(); if (!S.round) checkYears(activeSet()); } });
+// Zurück in der App: Spiel abgleichen, Jahresprüfung fortsetzen, Login aus einem Extrafenster übernehmen
+let knownLogin = null;
+function comeBack() {
+  if (document.visibilityState !== 'visible') return;
+  if (here === 'play') play.onVisible();
+  if (years.error) years.retry(); else checkYears(activeSet());
+  const now = sp.loggedIn();
+  if (knownLogin !== null && now !== knownLogin && ['home', 'settings'].includes(here)) { closeSheet(); nav.go(here); }
+  knownLogin = now;
+}
+document.addEventListener('visibilitychange', comeBack);
+addEventListener('online', comeBack);
+addEventListener('storage', (e) => { if (e.key === 'zr.auth') comeBack(); });
 addEventListener('pageshow', (e) => { if (e.persisted && here === 'play') play.onVisible(); });
 addEventListener('unhandledrejection', (e) => { console.error(e.reason); toast('Etwas ist schiefgelaufen. Versuch es noch einmal.'); });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
