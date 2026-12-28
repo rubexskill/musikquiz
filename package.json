@@ -1,0 +1,12 @@
+{
+  "name": "jahrgang",
+  "private": true,
+  "type": "module",
+  "description": "Nur für die Tests. Die App selbst braucht weder npm noch einen Build-Schritt.",
+  "scripts": {
+    "start": "node tests/server.mjs",
+    "test": "node --test tests/logic.test.mjs && playwright test -c tests/playwright.config.cjs",
+    "jahre": "node tests/years/measure.mjs"
+  },
+  "devDependencies": { "playwright": "1.63.0" }
+}

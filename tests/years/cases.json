@@ -1,0 +1,740 @@
+[
+ {
+  "group": "remaster",
+  "truth": [
+   1975
+  ],
+  "title": "Bohemian Rhapsody",
+  "artists": [
+   "Queen"
+  ],
+  "isrc": "GBUM71029604",
+  "albumName": "A Night At The Opera",
+  "albumType": "album",
+  "shownYear": 2005,
+  "durationMs": 354000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1983
+  ],
+  "title": "Sweet Dreams (Are Made of This) (2005 Remaster)",
+  "artists": [
+   "Eurythmics"
+  ],
+  "isrc": "GBARL0300589",
+  "albumName": "Sweet Dreams (Are Made Of This)",
+  "albumType": "album",
+  "shownYear": 2003,
+  "durationMs": 216000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1977
+  ],
+  "title": "Dreams (2004 Remaster)",
+  "artists": [
+   "Fleetwood Mac"
+  ],
+  "isrc": "USWB10400046",
+  "albumName": "Rumours",
+  "albumType": "album",
+  "shownYear": 1977,
+  "durationMs": 257000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1969
+  ],
+  "title": "Come Together (Remastered 2009)",
+  "artists": [
+   "The Beatles"
+  ],
+  "isrc": "GBAYE0601690",
+  "albumName": "Abbey Road (Remastered 2009)",
+  "albumType": "album",
+  "shownYear": 2015,
+  "durationMs": 258000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1977
+  ],
+  "title": "\"Heroes\" (2017 Remaster)",
+  "artists": [
+   "David Bowie"
+  ],
+  "isrc": "USJT11700005",
+  "albumName": "\"Heroes\" (2017 Remaster)",
+  "albumType": "album",
+  "shownYear": 2017,
+  "durationMs": 371000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1984,
+   1985
+  ],
+  "title": "Take on Me",
+  "artists": [
+   "a-ha"
+  ],
+  "isrc": "USWB11001072",
+  "albumName": "Hunting High and Low (Deluxe Edition)",
+  "albumType": "album",
+  "shownYear": 2010,
+  "durationMs": 228000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1983
+  ],
+  "title": "99 Luftballons (Remastered 2024)",
+  "artists": [
+   "Nena"
+  ],
+  "isrc": "DELV42400964",
+  "albumName": "NENA (Remastered & Selected Works)",
+  "albumType": "album",
+  "shownYear": 2024,
+  "durationMs": 233000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1982
+  ],
+  "title": "Africa",
+  "artists": [
+   "Toto"
+  ],
+  "isrc": "USSM19801941",
+  "albumName": "Toto IV",
+  "albumType": "album",
+  "shownYear": 1999,
+  "durationMs": 296000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1985
+  ],
+  "title": "Money For Nothing (Single Edit) (2022 Remaster)",
+  "artists": [
+   "Dire Straits"
+  ],
+  "isrc": "USRH12200558",
+  "albumName": "Money For Nothing (2022 Remaster)",
+  "albumType": "album",
+  "shownYear": 1988,
+  "durationMs": 248000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1971
+  ],
+  "title": "Stairway to Heaven (Remaster)",
+  "artists": [
+   "Led Zeppelin"
+  ],
+  "isrc": "USAT21300959",
+  "albumName": "Led Zeppelin IV (Deluxe Edition)",
+  "albumType": "album",
+  "shownYear": 2014,
+  "durationMs": 482000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1975
+  ],
+  "title": "Wish You Were Here",
+  "artists": [
+   "Pink Floyd"
+  ],
+  "isrc": "GBN9Y1100088",
+  "albumName": "Wish You Were Here",
+  "albumType": "album",
+  "shownYear": 2011,
+  "durationMs": 334000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1983
+  ],
+  "title": "Every Breath You Take",
+  "artists": [
+   "The Police"
+  ],
+  "isrc": "GBAAM8300001",
+  "albumName": "The Very Best Of Sting And The Police",
+  "albumType": "album",
+  "shownYear": 2002,
+  "durationMs": 252000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1987
+  ],
+  "title": "Just like Heaven (2006 Remaster)",
+  "artists": [
+   "The Cure"
+  ],
+  "isrc": "USEE10608907",
+  "albumName": "Kiss Me Kiss Me Kiss Me",
+  "albumType": "album",
+  "shownYear": 2006,
+  "durationMs": 212000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1985
+  ],
+  "title": "Everybody Wants To Rule The World",
+  "artists": [
+   "Tears For Fears"
+  ],
+  "isrc": "GBF088590110",
+  "albumName": "Songs From The Big Chair (Deluxe)",
+  "albumType": "album",
+  "shownYear": 2014,
+  "durationMs": 251000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1971
+  ],
+  "title": "Riders on the Storm",
+  "artists": [
+   "The Doors"
+  ],
+  "isrc": "USEE19900773",
+  "albumName": "L.A. Woman",
+  "albumType": "album",
+  "shownYear": 1971,
+  "durationMs": 434000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1978
+  ],
+  "title": "Heart Of Glass (Single Version / Remastered)",
+  "artists": [
+   "Blondie"
+  ],
+  "isrc": "USCH39800018",
+  "albumName": "Heart Of Glass",
+  "albumType": "single",
+  "shownYear": 2005,
+  "durationMs": 251000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1984
+  ],
+  "title": "Purple Rain (2015 Paisley Park Remaster)",
+  "artists": [
+   "Prince"
+  ],
+  "isrc": "USWB11700470",
+  "albumName": "Purple Rain (Deluxe Expanded Edition)",
+  "albumType": "album",
+  "shownYear": 2017,
+  "durationMs": 524000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1972
+  ],
+  "title": "Rocket Man (I Think It's Going To Be A Long, Long Time)",
+  "artists": [
+   "Elton John"
+  ],
+  "isrc": "GBAMB7200006",
+  "albumName": "Honky Chateau",
+  "albumType": "album",
+  "shownYear": 1995,
+  "durationMs": 283000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1985
+  ],
+  "title": "Rock Me Amadeus",
+  "artists": [
+   "Falco"
+  ],
+  "isrc": "ATB158500018",
+  "albumName": "Falco 3",
+  "albumType": "album",
+  "shownYear": 1985,
+  "durationMs": 203000
+ },
+ {
+  "group": "remaster",
+  "truth": [
+   1980
+  ],
+  "title": "Once in a Lifetime (2005 Remaster)",
+  "artists": [
+   "Talking Heads"
+  ],
+  "isrc": "USWB10502869",
+  "albumName": "Remain in Light (Deluxe Version)",
+  "albumType": "album",
+  "shownYear": 1980,
+  "durationMs": 259000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1992
+  ],
+  "title": "I Will Always Love You",
+  "artists": [
+   "Whitney Houston"
+  ],
+  "isrc": "USAR19200110",
+  "albumName": "The Bodyguard - Original Soundtrack Album",
+  "albumType": "album",
+  "shownYear": 2008,
+  "durationMs": 271000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1994
+  ],
+  "title": "Hallelujah",
+  "artists": [
+   "Jeff Buckley"
+  ],
+  "isrc": "USSM19400915",
+  "albumName": "Grace",
+  "albumType": "album",
+  "shownYear": 1994,
+  "durationMs": 414000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   2019
+  ],
+  "title": "Blinding Lights",
+  "artists": [
+   "The Weeknd"
+  ],
+  "isrc": "USUG11904206",
+  "albumName": "After Hours",
+  "albumType": "album",
+  "shownYear": 2020,
+  "durationMs": 200000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   2021
+  ],
+  "title": "Love Story (Taylor’s Version)",
+  "artists": [
+   "Taylor Swift"
+  ],
+  "isrc": "USUG12100342",
+  "albumName": "Fearless (Taylor's Version)",
+  "albumType": "album",
+  "shownYear": 2021,
+  "durationMs": 235000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1976
+  ],
+  "title": "Dancing Queen",
+  "artists": [
+   "ABBA"
+  ],
+  "isrc": "SEAYD7601020",
+  "albumName": "ABBA Gold",
+  "albumType": "album",
+  "shownYear": 2005,
+  "durationMs": 231000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1984
+  ],
+  "title": "Männer",
+  "artists": [
+   "Herbert Grönemeyer"
+  ],
+  "isrc": "DEC610800613",
+  "albumName": "Was Muss Muss - Best Of",
+  "albumType": "album",
+  "shownYear": 2008,
+  "durationMs": 238000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   2008
+  ],
+  "title": "Haus am See",
+  "artists": [
+   "Peter Fox"
+  ],
+  "isrc": "DEA620800624",
+  "albumName": "Stadtaffe",
+  "albumType": "album",
+  "shownYear": 2008,
+  "durationMs": 214000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1978
+  ],
+  "title": "September",
+  "artists": [
+   "Earth, Wind & Fire"
+  ],
+  "isrc": "USSM17800845",
+  "albumName": "September",
+  "albumType": "album",
+  "shownYear": 2018,
+  "durationMs": 215000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1978
+  ],
+  "title": "Rasputin",
+  "artists": [
+   "Boney M."
+  ],
+  "isrc": "DED167800008",
+  "albumName": "Nightflight to Venus",
+  "albumType": "album",
+  "shownYear": 2012,
+  "durationMs": 351000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   2000
+  ],
+  "title": "One More Time",
+  "artists": [
+   "Daft Punk"
+  ],
+  "isrc": "GBDUW0000053",
+  "albumName": "Discovery",
+  "albumType": "album",
+  "shownYear": 2001,
+  "durationMs": 320000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1976,
+   1977
+  ],
+  "title": "Hotel California (2013 Remaster)",
+  "artists": [
+   "Eagles"
+  ],
+  "isrc": "USEE11300353",
+  "albumName": "Hotel California (40th Anniversary Expanded Edition)",
+  "albumType": "album",
+  "shownYear": 2017,
+  "durationMs": 391000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1981
+  ],
+  "title": "Don't Stop Believin'",
+  "artists": [
+   "Journey"
+  ],
+  "isrc": "USSM18100116",
+  "albumName": "The Essential Journey",
+  "albumType": "album",
+  "shownYear": 2014,
+  "durationMs": 249000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1977
+  ],
+  "title": "Stayin Alive",
+  "artists": [
+   "Bee Gees"
+  ],
+  "isrc": "USRH10721057",
+  "albumName": "The Ultimate Bee Gees",
+  "albumType": "album",
+  "shownYear": 2009,
+  "durationMs": 284000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   2012
+  ],
+  "title": "Tage wie diese",
+  "artists": [
+   "Die Toten Hosen"
+  ],
+  "isrc": "DEF241230001",
+  "albumName": "Tage wie diese",
+  "albumType": "single",
+  "shownYear": 2012,
+  "durationMs": 268000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1982,
+   1983
+  ],
+  "title": "Billie Jean",
+  "artists": [
+   "Michael Jackson"
+  ],
+  "isrc": "USSM19902991",
+  "albumName": "Michael Jackson's This Is It",
+  "albumType": "album",
+  "shownYear": 2009,
+  "durationMs": 293000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1991
+  ],
+  "title": "Smells Like Teen Spirit",
+  "artists": [
+   "Nirvana"
+  ],
+  "isrc": "USGF19942501",
+  "albumName": "Nevermind (Deluxe Edition)",
+  "albumType": "album",
+  "shownYear": 1991,
+  "durationMs": 301000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1978
+  ],
+  "title": "I Will Survive (Original 7\" Version)",
+  "artists": [
+   "Gloria Gaynor"
+  ],
+  "isrc": "USUM72110529",
+  "albumName": "I Will Survive (Phil Kelsey Remix)",
+  "albumType": "single",
+  "shownYear": 1993,
+  "durationMs": 198000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1985
+  ],
+  "title": "Running Up That Hill (A Deal With God) (2018 Remaster)",
+  "artists": [
+   "Kate Bush"
+  ],
+  "isrc": "GBAYE1800884",
+  "albumName": "Hounds of Love (2018 Remaster)",
+  "albumType": "album",
+  "shownYear": 2011,
+  "durationMs": 300000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   2013
+  ],
+  "title": "Wake Me Up",
+  "artists": [
+   "Avicii"
+  ],
+  "isrc": "SEUM71301326",
+  "albumName": "True",
+  "albumType": "album",
+  "shownYear": 2013,
+  "durationMs": 249000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1981
+  ],
+  "title": "Tainted Love",
+  "artists": [
+   "Soft Cell"
+  ],
+  "isrc": "GBFO88100017",
+  "albumName": "Coneheads (Music From The Motion Picture Soundtrack)",
+  "albumType": "album",
+  "shownYear": 1993,
+  "durationMs": 162000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1974
+  ],
+  "title": "Griechischer Wein",
+  "artists": [
+   "Udo Jürgens"
+  ],
+  "isrc": "DEA817400019",
+  "albumName": "Vielen Dank für die Blumen",
+  "albumType": "album",
+  "shownYear": 2006,
+  "durationMs": 244000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1986
+  ],
+  "title": "König von Deutschland",
+  "artists": [
+   "Rio Reiser"
+  ],
+  "isrc": "DEE868600120",
+  "albumName": "König von Deutschland - Das Beste von Rio Reiser",
+  "albumType": "album",
+  "shownYear": 2012,
+  "durationMs": 208000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1992
+  ],
+  "title": "Friday I'm in Love",
+  "artists": [
+   "The Cure"
+  ],
+  "isrc": "GBALB9200002",
+  "albumName": "Greatest Hits",
+  "albumType": "album",
+  "shownYear": 2001,
+  "durationMs": 215000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1982
+  ],
+  "title": "Eye of the Tiger",
+  "artists": [
+   "Survivor"
+  ],
+  "isrc": "USVR19600010",
+  "albumName": "Rocky IV",
+  "albumType": "album",
+  "shownYear": 2006,
+  "durationMs": 245000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   2013
+  ],
+  "title": "Atemlos durch die Nacht",
+  "artists": [
+   "Helene Fischer"
+  ],
+  "isrc": "DEUM71303188",
+  "albumName": "Atemlos durch die Nacht (The Radio Mixes)",
+  "albumType": "single",
+  "shownYear": 2013,
+  "durationMs": 218000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1983
+  ],
+  "title": "Total Eclipse of the Heart",
+  "artists": [
+   "Bonnie Tyler"
+  ],
+  "isrc": "GBBBN8300002",
+  "albumName": "80s 100 Hits",
+  "albumType": "album",
+  "shownYear": 2010,
+  "durationMs": 267000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1981
+  ],
+  "title": "Skandal im Sperrbezirk",
+  "artists": [
+   "Spider Murphy Gang"
+  ],
+  "isrc": "DEA349701505",
+  "albumName": "Ich find Schlager toll - Das Beste",
+  "albumType": "album",
+  "shownYear": 2018,
+  "durationMs": 216000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   1984
+  ],
+  "title": "Live Is Life (Digitally Remastered) [Live] (Single Version)",
+  "artists": [
+   "Opus"
+  ],
+  "isrc": "ATX141100001",
+  "albumName": "Live Is Life (Live)",
+  "albumType": "single",
+  "shownYear": 2025,
+  "durationMs": 249000
+ },
+ {
+  "group": "gemischt",
+  "truth": [
+   2020
+  ],
+  "title": "Levitating",
+  "artists": [
+   "Dua Lipa"
+  ],
+  "isrc": "GBAHT1901299",
+  "albumName": "Future Nostalgia",
+  "albumType": "album",
+  "shownYear": 2020,
+  "durationMs": 203000
+ }
+]

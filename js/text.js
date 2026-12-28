@@ -1,0 +1,94 @@
+// Titel und Namen vergleichbar machen, Zusätze wie „2011 Remaster“ erkennen.
+
+export const norm = (s) => String(s ?? '')
+  .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase()
+  .replace(/ß/g, 'ss').replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/œ/g, 'oe').replace(/ł/g, 'l')
+  .replace(/[’‘`´']/g, '')
+  .replace(/&|\+/g, ' and ')
+  .replace(/\$/g, 's')
+  .replace(/!(?=\w)/g, 'i')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ')
+  .trim().replace(/\s+/g, ' ');
+
+// Zusätze, die dasselbe Lied meinen: Das Original-Jahr bleibt gültig.
+const SAME = /\b(re-?master(ed|ing)?|remaster(isé|izado)?|single|album|radio|original|studio|stereo|mono|deluxe|bonus|edit|version|mix|anniversary|edition|digital|explicit|clean|extended|full length|long|short|12"|7"|12''|7''|12 inch|7 inch|theme|soundtrack|from|aus|feat\.?|featuring|ft\.?|with|mit|re-?record(ed|ing)?|rerecorded|new recording|\d{4})\b/i;
+
+// Echte andere Fassungen: eigenes Jahr, mit dem Original nicht verwechseln.
+const KINDS = [
+  ['karaoke', /\b(karaoke|tribute|made famous|originally performed|in the style of|cover(ed)? (version|by)|\bcover\b)/i],
+  ['live', /\b(live|unplugged|in concert|concert version|mtv unplugged)\b/i],
+  ['demo', /\b(demo|rough mix|outtake|rehearsal|early take|alternate take|take \d+|home recording|session)\b/i],
+  ['akustik', /\b(acoustic|akustik|piano version|orchestral|symphonic|a ?cappella|stripped)\b/i],
+  ['instrumental', /\b(instrumental|backing track)\b/i],
+  ['remix', /\b(remix(ed)?|rmx|re-?edit|bootleg|mash-?up|dub|vip mix|club mix|dance mix|dj[- ]mix|\d\.\d mix|sped up|slowed|nightcore|reprise)\b/i],
+];
+const PLAIN_MIX = /\b(original|studio|stereo|mono|album|single|radio|main|standard|7"|12") (studio )?mix\b/ig;
+
+export const kindOf = (text) => {
+  const t = String(text ?? '').replace(PLAIN_MIX, ' ');
+  for (const [k, re] of KINDS) if (re.test(t)) return k;
+  // „(Klaas Mix)“, „- Joel Corry Mix“: ein fremder Mix ist ein Remix.
+  if (/[([-]\s*[^()[\]]*\bmix\b/i.test(t) && !/\b\d{4} mix\b/i.test(t)) return 'remix';
+  return 'original';
+};
+
+export const isRemaster = (text) => /re-?master/i.test(String(text ?? ''));
+export const isReRecording = (text) => /\bre-?record(ed|ing)?\b|new recording|neuaufnahme/i.test(String(text ?? ''));
+// „(Taylor’s Version)“ ist eine eigene Veröffentlichung und bleibt Teil des Titels.
+const OWN_VERSION = /[([]\s*(taylor['’]s version)([^)\]]*)[)\]]/i;
+
+// Zerlegt „Heroes - 2017 Remaster“ in Grundtitel und Zusatz.
+export const splitTitle = (title) => {
+  let base = String(title ?? '').replace(OWN_VERSION, '$1').trim();
+  const extra = [];
+  const cut = (re) => {
+    base = base.replace(re, (m, inner) => {
+      if (kindOf(`(${inner})`) !== 'original' || SAME.test(inner)) { extra.push(inner); return ''; }
+      return m;
+    }).trim();
+  };
+  const dash = base.search(/\s[-–—]\s/);
+  if (dash > 0) {
+    const tail = base.slice(dash).replace(/^\s[-–—]\s/, '');
+    if (/^(part|pt|teil)\b/i.test(tail)) base = `${base.slice(0, dash)} ${tail}`;
+    else { extra.push(tail); base = base.slice(0, dash).trim(); }
+  }
+  cut(/\s*\(([^()]*)\)/g);
+  cut(/\s*\[([^[\]]*)\]/g);
+  if (!base) base = String(title ?? '').trim();
+  return { base, extra: extra.join(' · '), kind: extra.length ? kindOf(`(${extra.join(') (')})`) : 'original' };
+};
+
+export const cleanTitle = (title) => splitTitle(title).base;
+
+const stripParens = (s) => s.replace(/[([][^()[\]]*[)\]]/g, ' ');
+export const sameTitle = (a, b) => {
+  const A = cleanTitle(a), B = cleanTitle(b);
+  const na = norm(A), nb = norm(B);
+  if (!na || !nb) return A.trim() === B.trim();
+  if (na === nb || na.replace(/ /g, '') === nb.replace(/ /g, '')) return true;
+  const sa = norm(stripParens(A)), sb = norm(stripParens(B));
+  return !!sa && !!sb && (sa === sb || sa === nb || na === sb);
+};
+
+const artistWords = (s) => norm(s).split(' ').filter((w) => w && !['the', 'and', 'die', 'der', 'das', 'feat', 'ft'].includes(w));
+export const sameArtist = (a, b) => {
+  const A = artistWords(a), B = artistWords(b);
+  if (!A.length || !B.length) return norm(a) === norm(b);
+  if (A.join('') === B.join('')) return true;
+  const [s, l] = A.length <= B.length ? [A, new Set(B)] : [B, new Set(A)];
+  return s.every((w) => l.has(w));
+};
+
+// „Queen“ → „Q“, „The Beatles“ → „B“ (Artikel überspringen, sonst ist der Hinweis wertlos).
+export const initial = (s, skipArticle = false) => {
+  let t = String(s ?? '').trim().replace(/^[^\p{L}\p{N}]+/u, '');
+  if (skipArticle) t = t.replace(/^(the|die|der|das)\s+(?=\S)/i, '');
+  return (t[0] || '?').toLocaleUpperCase('de');
+};
+
+export const dedupeKey = (t) => {
+  const { base, kind } = splitTitle(t.title);
+  return `${artistWords(t.artists[0] ?? '').join('')}|${norm(stripParens(base)) || norm(base)}|${kind}`;
+};

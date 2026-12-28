@@ -1,0 +1,297 @@
+[
+{
+"group": "kontrolle",
+"artist": "Modern Talking",
+"title": "You're My Heart, You're My Soul",
+"truth": [
+1984
+]
+},
+{
+"group": "kontrolle",
+"artist": "Alphaville",
+"title": "Forever Young",
+"truth": [
+1984
+]
+},
+{
+"group": "kontrolle",
+"artist": "The Rolling Stones",
+"title": "Paint It, Black",
+"truth": [
+1966
+],
+"want": "remaster|.*"
+},
+{
+"group": "kontrolle",
+"artist": "Creedence Clearwater Revival",
+"title": "Fortunate Son",
+"truth": [
+1969
+]
+},
+{
+"group": "kontrolle",
+"artist": "Bob Marley",
+"title": "Could You Be Loved",
+"truth": [
+1980
+]
+},
+{
+"group": "kontrolle",
+"artist": "Stevie Wonder",
+"title": "Superstition",
+"truth": [
+1972
+]
+},
+{
+"group": "kontrolle",
+"artist": "The Beach Boys",
+"title": "Good Vibrations",
+"truth": [
+1966
+]
+},
+{
+"group": "kontrolle",
+"artist": "Elvis Presley",
+"title": "Suspicious Minds",
+"truth": [
+1969
+]
+},
+{
+"group": "kontrolle",
+"artist": "Johnny Cash",
+"title": "Hurt",
+"truth": [
+2002
+]
+},
+{
+"group": "kontrolle",
+"artist": "Cyndi Lauper",
+"title": "Girls Just Want to Have Fun",
+"truth": [
+1983
+]
+},
+{
+"group": "kontrolle",
+"artist": "Oasis",
+"title": "Wonderwall",
+"truth": [
+1995
+],
+"want": "remaster"
+},
+{
+"group": "kontrolle",
+"artist": "Radiohead",
+"title": "Creep",
+"truth": [
+1992
+]
+},
+{
+"group": "kontrolle",
+"artist": "Cher",
+"title": "Believe",
+"truth": [
+1998
+]
+},
+{
+"group": "kontrolle",
+"artist": "Eiffel 65",
+"title": "Blue (Da Ba Dee)",
+"truth": [
+1998,
+1999
+]
+},
+{
+"group": "kontrolle",
+"artist": "Haddaway",
+"title": "What Is Love",
+"truth": [
+1992,
+1993
+]
+},
+{
+"group": "kontrolle",
+"artist": "Scorpions",
+"title": "Wind of Change",
+"truth": [
+1990
+]
+},
+{
+"group": "kontrolle",
+"artist": "Westernhagen",
+"title": "Freiheit",
+"truth": [
+1987
+]
+},
+{
+"group": "kontrolle",
+"artist": "Die Ärzte",
+"title": "Schrei nach Liebe",
+"truth": [
+1993
+]
+},
+{
+"group": "kontrolle",
+"artist": "Echt",
+"title": "Du trägst keine Liebe in dir",
+"truth": [
+1999
+]
+},
+{
+"group": "kontrolle",
+"artist": "Sportfreunde Stiller",
+"title": "Ein Kompliment",
+"truth": [
+2002
+]
+},
+{
+"group": "kontrolle",
+"artist": "Juli",
+"title": "Perfekte Welle",
+"truth": [
+2004
+]
+},
+{
+"group": "kontrolle",
+"artist": "Rammstein",
+"title": "Engel",
+"truth": [
+1997
+]
+},
+{
+"group": "kontrolle",
+"artist": "Tina Turner",
+"title": "The Best",
+"truth": [
+1989
+]
+},
+{
+"group": "kontrolle",
+"artist": "Otis Redding",
+"title": "(Sittin' On) The Dock of the Bay",
+"truth": [
+1968
+]
+},
+{
+"group": "kontrolle",
+"artist": "Mark Ronson",
+"title": "Valerie",
+"truth": [
+2007
+]
+},
+{
+"group": "kontrolle",
+"artist": "Toploader",
+"title": "Dancing in the Moonlight",
+"truth": [
+1999,
+2000
+]
+},
+{
+"group": "kontrolle",
+"artist": "Elvis Presley",
+"title": "A Little Less Conversation",
+"truth": [
+2002
+],
+"want": "jxl"
+},
+{
+"group": "kontrolle",
+"artist": "Billie Eilish",
+"title": "BIRDS OF A FEATHER",
+"truth": [
+2024
+]
+},
+{
+"group": "kontrolle",
+"artist": "Apache 207",
+"title": "Roller",
+"truth": [
+2019
+]
+},
+{
+"group": "kontrolle",
+"artist": "Marvin Gaye",
+"title": "I Heard It Through The Grapevine",
+"truth": [
+1968
+]
+},
+{
+"group": "kontrolle",
+"artist": "Bill Haley",
+"title": "Rock Around the Clock",
+"truth": [
+1954
+]
+},
+{
+"group": "kontrolle",
+"artist": "The Buggles",
+"title": "Video Killed the Radio Star",
+"truth": [
+1979
+]
+},
+{
+"group": "kontrolle",
+"artist": "Roxette",
+"title": "The Look",
+"truth": [
+1988,
+1989
+]
+},
+{
+"group": "kontrolle",
+"artist": "Supertramp",
+"title": "Breakfast in America",
+"truth": [
+1979
+]
+},
+{
+"group": "kontrolle",
+"artist": "The Clash",
+"title": "Should I Stay or Should I Go",
+"truth": [
+1982
+]
+},
+{
+"group": "kontrolle",
+"artist": "Santa Esmeralda",
+"title": "Don't Let Me Be Misunderstood",
+"truth": [
+1977
+]
+}
+]

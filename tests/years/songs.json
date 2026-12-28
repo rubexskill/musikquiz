@@ -1,0 +1,431 @@
+[
+{
+"group": "remaster",
+"artist": "Queen",
+"title": "Bohemian Rhapsody",
+"truth": [
+1975
+],
+"want": "deluxe|2011|remaster|night"
+},
+{
+"group": "remaster",
+"artist": "Eurythmics",
+"title": "Sweet Dreams",
+"truth": [
+1983
+],
+"want": "remaster"
+},
+{
+"group": "remaster",
+"artist": "Fleetwood Mac",
+"title": "Dreams",
+"truth": [
+1977
+],
+"want": "remaster"
+},
+{
+"group": "remaster",
+"artist": "The Beatles",
+"title": "Come Together",
+"truth": [
+1969
+],
+"want": "remaster"
+},
+{
+"group": "remaster",
+"artist": "David Bowie",
+"title": "Heroes",
+"truth": [
+1977
+],
+"want": "remaster"
+},
+{
+"group": "remaster",
+"artist": "a-ha",
+"title": "Take on Me",
+"truth": [
+1984,
+1985
+],
+"want": "deluxe|remaster"
+},
+{
+"group": "remaster",
+"artist": "Nena",
+"title": "99 Luftballons",
+"truth": [
+1983
+],
+"want": "remaster"
+},
+{
+"group": "remaster",
+"artist": "Toto",
+"title": "Africa",
+"truth": [
+1982
+],
+"want": "remaster|.*"
+},
+{
+"group": "remaster",
+"artist": "Dire Straits",
+"title": "Money for Nothing",
+"truth": [
+1985
+],
+"want": "remaster"
+},
+{
+"group": "remaster",
+"artist": "Led Zeppelin",
+"title": "Stairway to Heaven",
+"truth": [
+1971
+],
+"want": "remaster"
+},
+{
+"group": "remaster",
+"artist": "Pink Floyd",
+"title": "Wish You Were Here",
+"truth": [
+1975
+],
+"want": "remaster|2011|.*"
+},
+{
+"group": "remaster",
+"artist": "The Police",
+"title": "Every Breath You Take",
+"truth": [
+1983
+],
+"want": "remaster|.*"
+},
+{
+"group": "remaster",
+"artist": "The Cure",
+"title": "Just Like Heaven",
+"truth": [
+1987
+],
+"want": "remaster"
+},
+{
+"group": "remaster",
+"artist": "Tears for Fears",
+"title": "Everybody Wants to Rule the World",
+"truth": [
+1985
+],
+"want": "remaster|deluxe"
+},
+{
+"group": "remaster",
+"artist": "The Doors",
+"title": "Riders on the Storm",
+"truth": [
+1971
+],
+"want": "remaster|anniversary|.*"
+},
+{
+"group": "remaster",
+"artist": "Blondie",
+"title": "Heart of Glass",
+"truth": [
+1978
+],
+"want": "remaster"
+},
+{
+"group": "remaster",
+"artist": "Prince",
+"title": "Purple Rain",
+"truth": [
+1984
+],
+"want": "remaster"
+},
+{
+"group": "remaster",
+"artist": "Elton John",
+"title": "Rocket Man",
+"truth": [
+1972
+],
+"want": "remaster|.*"
+},
+{
+"group": "remaster",
+"artist": "Falco",
+"title": "Rock Me Amadeus",
+"truth": [
+1985
+],
+"want": "falco 3|.*"
+},
+{
+"group": "remaster",
+"artist": "Talking Heads",
+"title": "Once in a Lifetime",
+"truth": [
+1980
+],
+"want": "remaster"
+},
+{
+"group": "gemischt",
+"artist": "Whitney Houston",
+"title": "I Will Always Love You",
+"truth": [
+1992
+]
+},
+{
+"group": "gemischt",
+"artist": "Jeff Buckley",
+"title": "Hallelujah",
+"truth": [
+1994
+]
+},
+{
+"group": "gemischt",
+"artist": "The Weeknd",
+"title": "Blinding Lights",
+"truth": [
+2019
+]
+},
+{
+"group": "gemischt",
+"artist": "Taylor Swift",
+"title": "Love Story",
+"truth": [
+2021
+],
+"want": "taylor.s version"
+},
+{
+"group": "gemischt",
+"artist": "Kraftwerk",
+"title": "Das Model",
+"truth": [
+1978
+],
+"want": "mensch.maschine|remaster|.*",
+"query": "Kraftwerk Das Model Die Mensch-Maschine"
+},
+{
+"group": "gemischt",
+"artist": "ABBA",
+"title": "Dancing Queen",
+"truth": [
+1976
+]
+},
+{
+"group": "gemischt",
+"artist": "Herbert Grönemeyer",
+"title": "Männer",
+"truth": [
+1984
+]
+},
+{
+"group": "gemischt",
+"artist": "Peter Fox",
+"title": "Haus am See",
+"truth": [
+2008
+]
+},
+{
+"group": "gemischt",
+"artist": "Earth, Wind & Fire",
+"title": "September",
+"truth": [
+1978
+]
+},
+{
+"group": "gemischt",
+"artist": "Boney M.",
+"title": "Rasputin",
+"truth": [
+1978
+]
+},
+{
+"group": "gemischt",
+"artist": "Daft Punk",
+"title": "One More Time",
+"truth": [
+2000
+]
+},
+{
+"group": "gemischt",
+"artist": "Eagles",
+"title": "Hotel California",
+"truth": [
+1976,
+1977
+],
+"want": "remaster"
+},
+{
+"group": "gemischt",
+"artist": "Journey",
+"title": "Don't Stop Believin'",
+"truth": [
+1981
+]
+},
+{
+"group": "gemischt",
+"artist": "Bee Gees",
+"title": "Stayin' Alive",
+"truth": [
+1977
+]
+},
+{
+"group": "gemischt",
+"artist": "Die Toten Hosen",
+"title": "Tage wie diese",
+"truth": [
+2012
+]
+},
+{
+"group": "gemischt",
+"artist": "Michael Jackson",
+"title": "Billie Jean",
+"truth": [
+1982,
+1983
+]
+},
+{
+"group": "gemischt",
+"artist": "Nirvana",
+"title": "Smells Like Teen Spirit",
+"truth": [
+1991
+],
+"want": "remaster|deluxe"
+},
+{
+"group": "gemischt",
+"artist": "Gloria Gaynor",
+"title": "I Will Survive",
+"truth": [
+1978
+]
+},
+{
+"group": "gemischt",
+"artist": "Kate Bush",
+"title": "Running Up That Hill",
+"truth": [
+1985
+],
+"want": "remaster"
+},
+{
+"group": "gemischt",
+"artist": "Avicii",
+"title": "Wake Me Up",
+"truth": [
+2013
+]
+},
+{
+"group": "gemischt",
+"artist": "Soft Cell",
+"title": "Tainted Love",
+"truth": [
+1981
+]
+},
+{
+"group": "gemischt",
+"artist": "Udo Jürgens",
+"title": "Griechischer Wein",
+"truth": [
+1974
+]
+},
+{
+"group": "gemischt",
+"artist": "Rio Reiser",
+"title": "König von Deutschland",
+"truth": [
+1986
+]
+},
+{
+"group": "gemischt",
+"artist": "The Cure",
+"title": "Friday I'm in Love",
+"truth": [
+1992
+]
+},
+{
+"group": "gemischt",
+"artist": "Survivor",
+"title": "Eye of the Tiger",
+"truth": [
+1982
+]
+},
+{
+"group": "gemischt",
+"artist": "Helene Fischer",
+"title": "Atemlos durch die Nacht",
+"truth": [
+2013
+]
+},
+{
+"group": "gemischt",
+"artist": "Bonnie Tyler",
+"title": "Total Eclipse of the Heart",
+"truth": [
+1983
+]
+},
+{
+"group": "gemischt",
+"artist": "Spider Murphy Gang",
+"title": "Skandal im Sperrbezirk",
+"truth": [
+1981
+]
+},
+{
+"group": "gemischt",
+"artist": "Opus",
+"title": "Live Is Life",
+"truth": [
+1984
+]
+},
+{
+"group": "gemischt",
+"artist": "Dua Lipa",
+"title": "Levitating",
+"truth": [
+2020
+]
+}
+]
