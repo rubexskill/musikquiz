@@ -93,7 +93,7 @@ export function decideYear({ track, isrcHit, searchHit, searched = true, now = n
     if (c) { if (!c.src.includes(src)) c.src.push(src); } else candidates.push({ year, src: [src] });
   };
   add(A, 'ISRC'); add(B, 'Suche'); add(spotify, 'Spotify');
-  if (code && !candidates.some((c) => Math.abs(c.year - code) <= 1)) add(code, 'ISRC-Code');
+  if (!A && !B && code && !candidates.some((c) => Math.abs(c.year - code) <= 1)) add(code, 'ISRC-Code');
   candidates.sort((a, b) => a.year - b.year);
 
   const upper = Math.min(...[spotify, code].filter(Boolean), Infinity); // später kann der Song nicht erschienen sein
