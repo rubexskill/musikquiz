@@ -17,9 +17,10 @@ Ein ruhiges Musik-Ratespiel mit den eigenen Spotify-Playlists, für ein iPad ode
 | `js/card.js`, `js/line.js`, `js/picture.js` | Karte, Schnur mit Physik, Rückblick als Bild. Farben stehen in `js/card.js` und `css/cards.css`, beide müssen gleich sein. |
 | `js/detail.js`, `js/heart.js`, `js/lyrics.js` | Blatt zu einer Karte, Herz („Music“), mitlaufende Lyrics |
 | `js/years.js`, `js/text.js` | Original-Erscheinungsjahr über MusicBrainz |
-| `js/pool.js`, `js/game.js` | Doppelte entfernen, Mischen (erst Playlist, dann Jahrzehnt, dann Song), Serie, Rückblick |
+| `js/pool.js`, `js/game.js` | Doppelte entfernen, Mischen (erst Hits oder eigene, dann Playlist, dann Jahrzehnt, dann Song), Serie, Rückblick |
+| `js/hitdata.js`, `js/hits.js`, `js/hunt.js` | Bekannte Hits je Jahrzehnt: Listen mit Quellen, Auswahl der richtigen Aufnahme, Suche bei Spotify |
 | `js/stats.js`, `js/statsview.js` | Spielzeit und Statistik: Rechnung und Ansicht |
-| `js/state.js`, `js/store.js` | Alles, was gespeichert bleibt |
+| `js/state.js`, `js/store.js` | Alles, was gespeichert bleibt, auch die offenen Runden |
 | `js/play.js`, `js/lists.js`, `js/setup.js` | Bildschirme |
 | `sw.js` | Offline-Start und Updates. Neue Dateien dort in `FILES` eintragen. |
 
@@ -34,4 +35,4 @@ node tests/shots.cjs bilder pad,gross   # Bildschirmfotos, der Ordner darf fehle
 node tests/farbtafel.cjs                # Farbtafel aller Jahrzehnte
 ```
 
-Songdaten und Cover kommen von Spotify, Erscheinungsjahre von [MusicBrainz](https://musicbrainz.org), Lyrics zur Laufzeit von [LRCLIB](https://lrclib.net). Schrift: Jost (SIL Open Font License, siehe `fonts/OFL-Jost.txt`). Dieses Projekt gehört nicht zu Spotify.
+Songdaten und Cover kommen von Spotify, Erscheinungsjahre von [MusicBrainz](https://musicbrainz.org), Lyrics zur Laufzeit von [LRCLIB](https://lrclib.net). Die Hitlisten sind aus deutschen Jahrescharts, den Billboard Year-End Hot 100 und den britischen Official Charts zusammengestellt, nachgelesen bei Wikipedia (Quellen in `js/hitdata.js`). Schrift: Jost (SIL Open Font License, siehe `fonts/OFL-Jost.txt`). Dieses Projekt gehört nicht zu Spotify.
