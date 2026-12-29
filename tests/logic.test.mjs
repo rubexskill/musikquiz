@@ -6,7 +6,7 @@ import { cleanTitle, clueText, dedupeKey, kindOf, norm, sameArtist, sameSong, sa
 import { chances, countDecades, decadeName, decadeOf, dedupe, draw, shares } from '../js/pool.js';
 import { HITS } from '../js/hitdata.js';
 import { hitKey, hitQueries, isPack, packId, packName, pickHit } from '../js/hits.js';
-import { asks, choices, diffOf, isOver, keeps, newRound, position, recap, verdict } from '../js/game.js';
+import { andList, asks, choices, cleanName, closest, diffOf, freeName, isOver, keeps, newRound, pointsOf, position, ranking, recap, stamp, verdict } from '../js/game.js';
 import { MusicBrainz, decide, isrcYear, pickByIsrc, pickEarlier, resolveYears } from '../js/years.js';
 import { parseLinks, toTrack, validClientId } from '../js/spotify.js';
 import { pickDevice } from '../js/player.js';
@@ -321,4 +321,15 @@ test('Gerät: Was gerade spielt, bleibt. Sonst eigene Wahl, zuletzt benutzt, die
 test('Jeder Fehler hat Überschrift und verständlichen Text', () => {
   for (const c of ['login', 'client', 'offline', 'timeout', 'server', 'quota', 'rate', 'user', 'premium', 'device', 'restricted', 'gone', 'scope', 'song', 'editorial', 'missing', 'link', 'shortlink', 'empty', 'irgendwas']) { const x = explain(new AppError(c, { retryAfter: 600 })); assert.ok(x.title.length > 5 && x.text.length > 5, c); assert.doesNotMatch(x.title + x.text, /undefined|null|NaN/); }
   assert.match(explain(new AppError('quota', { retryAfter: 7200 })).text, /ab \d\d:\d\d Uhr/);
+});
+test('Jeder mit eigenem Handy: Punkte, wer am nächsten dran war, Rangliste, Namen', () => {
+  assert.deepEqual([0, 1, 9, 10, 40, null].map(pointsOf), [10, 9, 1, 0, 0, 0]);
+  assert.deepEqual(closest({ a: 1980, b: 1984, c: 1986 }, 1985), { ids: ['b', 'c'], diff: 1 }); assert.deepEqual(closest({}, 1985), { ids: [], diff: null }); assert.deepEqual(closest({ a: 1985 }, 1985), { ids: ['a'], diff: 0 });
+  const p = [{ id: 'a', name: 'Anna' }, { id: 'b', name: 'Ben' }, { id: 'c', name: 'Clara' }, { id: 'd', name: 'Dora' }], r = ranking(p, [{ tips: { a: 1980, b: 1982 }, year: 1980 }, { tips: { a: 2000, b: 2002, c: 1999 }, year: 2000 }, { year: 1990 }]);
+  assert.deepEqual(r.map((x) => [x.name, x.pts, x.place, x.exact, x.n]), [['Anna', 20, 1, 2, 2], ['Ben', 16, 2, 0, 2], ['Clara', 9, 3, 0, 1], ['Dora', 0, 4, 0, 0]]); assert.equal(r[3].avg, null);
+  // Gleich viele Punkte sind derselbe Platz. Wird ein Jahr korrigiert, stimmt die Rangliste sofort.
+  assert.deepEqual(ranking(p.slice(0, 3), [{ tips: { a: 1981, b: 1979, c: 1985 }, year: 1980 }]).map((x) => x.place), [1, 1, 3]); assert.equal(ranking(p, [{ tips: { b: 1982 }, year: 1982 }])[0].name, 'Ben');
+  assert.equal(cleanName('  Anna \n Lena\u0000 '), 'Anna Lena'); assert.equal([...cleanName('🎉'.repeat(30))].length, 14); assert.equal(cleanName(null), ''); assert.equal(cleanName({}).length, 14);
+  assert.equal(freeName('Anna', ['Ben']), 'Anna'); assert.equal(freeName('anna', ['Anna', 'Anna 2']), 'anna 3'); assert.equal(andList(['A']), 'A'); assert.equal(andList(['A', 'B', 'C']), 'A, B und C');
+  assert.notEqual(stamp([['x', '', [], 1980]]), stamp([['x', '', [], 1981]])); assert.equal(stamp([]), stamp([]));
 });

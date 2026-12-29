@@ -4,7 +4,7 @@
 importScripts('version.js');
 const CACHE = `jahrgang-v${self.APP_VERSION}.${self.APP_BUILD ?? 0}`;
 const FILES = ['./', 'version.js', 'manifest.webmanifest', 'css/app.css', 'css/cards.css', 'css/play.css', 'css/party.css', 'mit.html', 'fonts/jost.woff2', 'fonts/jost-ext.woff2', 'fonts/jost-italic.woff2', 'icons/icon-180.png', 'icons/icon-192.png',
-  ...['app', 'bar', 'bits', 'card', 'deck', 'detail', 'dial', 'errors', 'fx', 'game', 'guest', 'heart', 'hitdata', 'hits', 'hunt', 'line', 'link', 'lists', 'lobby', 'lyrics', 'nav', 'party', 'picture', 'play', 'player', 'pool', 'qr', 'remote', 'setup', 'spotify', 'state', 'stats', 'statsview', 'store', 'text', 'ui', 'years'].map((f) => `js/${f}.js`)];
+  ...['app', 'bar', 'bits', 'card', 'crowd', 'deck', 'detail', 'dial', 'each', 'errors', 'fx', 'game', 'guest', 'heart', 'hitdata', 'hits', 'hunt', 'line', 'link', 'lists', 'lobby', 'lyrics', 'nav', 'party', 'picture', 'play', 'player', 'pool', 'qr', 'remote', 'setup', 'spotify', 'state', 'stats', 'statsview', 'store', 'text', 'ui', 'years'].map((f) => `js/${f}.js`)];
 
 const fill = async () => {
   const c = await caches.open(CACHE);

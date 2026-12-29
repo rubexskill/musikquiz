@@ -2,6 +2,7 @@
 // Sie zeigt, was das iPad meldet, und schickt ihm Tipps und Wünsche. Gemerkt wird nur der Spitzname, und nur auf diesem Handy.
 import { button, fillScreen, h, lockZoom, put, toast, watchKeyboard } from './ui.js';
 import { cleanCode, link } from './link.js';
+import { each } from './each.js';
 import { remote } from './remote.js';
 
 const KEEP = 'music-gast', app = document.getElementById('app');
@@ -15,7 +16,7 @@ const page = (title, ...kids) => h('div', { class: 'g-page' }, h('div', { class:
 // ---- Verbindung: Wünsche kommen sicher an, auch wenn eine Nachricht verloren geht ----
 const connect = (code, onChange) => {
   let v = 0, no = 0, known = false, last = 0, queue = [], gone = false, tip = null, tipT = 0;
-  const api = { state: null, pos: 0, posAt: 0, me, on: new Map(), get quiet() { return last ? Date.now() - last : Infinity; }, get up() { return L.up; } };
+  const api = { state: null, pos: 0, posAt: 0, me, on: new Map(), save: () => keep(), get quiet() { return last ? Date.now() - last : Infinity; }, get up() { return L.up; } };
   const hi = () => L.send({ t: 'hi', n: queue.length ? queue[0].n - 1 : no });
   const acked = (a = {}) => { const n = a[me.id]; if (n == null) return hi(); if (!known) { known = true; if (!queue.length) no = n; } queue = queue.filter((q) => q.n > n); };
   const place = (p) => { api.pos = p; api.posAt = Date.now(); };
@@ -47,25 +48,36 @@ const askCode = (note) => {
   f.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   show(page('Code eingeben', f, out, button('Verbinden', go, 'main')));
 };
-const VIEWS = { remote };
+const VIEWS = { remote, all: each };
+// Kurz einen Namen eingeben. Er steht danach nur in dieser Runde auf dem Beamer und als Vorschlag auf diesem Handy.
+const askName = (api, done) => {
+  const f = h('input', { type: 'text', 'aria-label': 'Dein Name', placeholder: 'Dein Name', value: me.name, maxlength: '14', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go' });
+  const go = () => { const n = f.value.trim(); if (!n) return f.focus(); me.name = n; keep(); f.blur(); api.do('join', n); ok.disabled = true; setTimeout(() => { ok.disabled = false; }, 3000); done?.(); }, ok = button('Mitspielen', go, 'main');
+  f.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  return page('Wie heißt du?', f, ok);
+};
 let api = null, wake = null;
 const awake = async () => { if (document.visibilityState === 'visible') try { wake = await navigator.wakeLock?.request('screen'); } catch { /* Stromsparmodus */ } };
 const join = (code) => {
-  api?.stop(); const since = Date.now(); let view = null, kind = '', wait = null;
+  api?.stop(); const since = Date.now(); let view = null, kind = '', wait = null, rename = false; const names = document.createTextNode(''), here = h('div', { class: 'tags' });
   const text = h('p', { class: 'dimtext', role: 'status' }), again = button('Neu laden', () => location.reload(), 'quiet', { hidden: true }), other = button('Anderen Code eingeben', () => { api.stop(); askCode(); }, 'quiet', { hidden: true });
   const waiting = () => { if (wait) return; view?.stop?.(); view = null; kind = ''; text.textContent = ''; wait = show(page('Einen Moment', h('div', { class: 'g-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), text, h('div', { class: 'stack' }, again, other))); };
   const paint = (news) => {
     if (!api) return; const s = api.state, paused = !s || s.phase === 'pause';
     if (paused) {
-      waiting(); const late = Date.now() - since > 12000 && !s;
+      lostBar.classList.remove('on'); waiting(); const late = Date.now() - since > 12000 && !s;
       text.textContent = s ? 'Pause. Sobald die Runde auf dem iPad weitergeht, geht es auch hier weiter.' : navigator.onLine === false ? 'Dieses Handy hat gerade kein Internet.' : late ? 'Das iPad meldet sich nicht. Ist die Runde dort noch offen?' : 'Verbinde mit dem iPad …';
       again.hidden = other.hidden = !late; return;
     }
-    if (s.phase === 'lobby') { if (kind !== 'lobby') { wait = null; view?.stop?.(); view = null; kind = 'lobby'; show(page('Verbunden', h('p', { class: 'dimtext' }, 'Dieses Handy ist jetzt eure Fernbedienung.'), button(s.button, (e) => { e.currentTarget.disabled = true; api.do('start'); }, 'main'))); } return; }
-    if (kind !== s.kind) { wait = null; view?.stop?.(); kind = s.kind; view = (VIEWS[kind] ?? remote)(api); show(view.el); news = true; }
-    if (news) view.update(s);
     const lost = !api.up ? 'Keine Verbindung, wird neu aufgebaut …' : api.quiet > 16000 ? 'Das iPad meldet sich gerade nicht …' : '';
     lostBar.textContent = lost; lostBar.classList.toggle('on', !!lost);
+    if (s.kind === 'all') {
+      const mine = s.who?.find((p) => p.id === me.id), as = (k, el) => { wait = null; view?.stop?.(); view = null; kind = k; show(el); };
+      if (!mine || rename) { if (kind !== 'join') as('join', askName(api, () => { rename = false; })); return; }
+      if (s.phase === 'lobby') { if (kind !== 'in') { as('in', page(names, h('p', { class: 'dimtext' }, 'Gleich geht es los. Schau auf den Beamer.'), here, button('Namen ändern', () => { rename = true; paint(true); }, 'small quiet'))); } names.data = `Du bist dabei, ${mine.name}`; put(here, s.who.map((p) => h('span', { class: `tag ${p.id === me.id ? 'ok' : ''} ${p.here ? '' : 'off'}` }, p.name))); return; }
+    } else if (s.phase === 'lobby') { if (kind !== 'lobby') { wait = null; view?.stop?.(); view = null; kind = 'lobby'; show(page('Verbunden', h('p', { class: 'dimtext' }, 'Dieses Handy ist jetzt eure Fernbedienung.'), button(s.button, (e) => { e.currentTarget.disabled = true; api.do('start'); }, 'main'))); } return; }
+    if (kind !== s.kind) { wait = null; view?.stop?.(); kind = s.kind; view = (VIEWS[kind] ?? remote)(api); show(view.el); news = true; }
+    if (news) view.update(s);
   };
   api = connect(code, (news) => paint(news)); paint(); awake();
 };

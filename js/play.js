@@ -1,6 +1,6 @@
 // Die Runde: hören, raten, aufdecken, einordnen, Rückblick. Zwei Modi: „Jahr raten“ und „Titel & Künstler“.
 import { countDecades, decadeName, decadeOf, draw } from './pool.js';
-import { asks, choices, diffOf, isOver, keeps, newRound, position, recap, verdict } from './game.js';
+import { asks, choices, crowded, diffOf, isOver, keeps, newRound, position, ranking, recap, stamp, verdict } from './game.js';
 import { stopwatch, span, one } from './stats.js';
 import { S, addRound, aim, bestOf, candidates, checkYears, comesFrom, dropRound, evenOf, findSong, freeStreak, homesNow, isJobOf, job, lastYear, logRound, markPlayed, on, openHits, originOf, pref, progressOf, roundName, saveRound, selFrom, selName, setPref, setStreak, sources, songsOf, startOver, streakOf, yearNow, yearOf } from './state.js';
 import { button, confirmSheet, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
@@ -21,8 +21,9 @@ import { lyricsView } from './lyrics.js';
 import { drawPicture, savePicture } from './picture.js';
 import * as player from './player.js';
 import { findHits, hunt } from './hunt.js';
+import { crowd, rankList } from './crowd.js';
 import { partySheet } from './lobby.js';
-import { closeParty, inviteSheet, openParty, phoneButton, refresh, tell, useStage } from './party.js';
+import { closeParty, crew, inviteSheet, isHere, openParty, phoneButton, refresh, reply, tell, useStage } from './party.js';
 import { packId } from './hits.js';
 import { local } from './store.js';
 
@@ -32,7 +33,7 @@ const capital = (s) => s.replace(/(^|[\s-])\p{L}/gu, (m) => m.toLocaleUpperCase(
 // ---- Einstieg ----
 // party: Die Runde läuft mit Handys, siehe party.js.
 export const startRound = (party = null, { replace = false } = {}) => {
-  const mode = pref('mode'), sel = { ...S.sel, name: selName() };
+  const mode = party?.kind === 'all' ? 'year' : pref('mode'), sel = { ...S.sel, name: selName() };
   const begin = () => {
     if (!addRound({ ...newRound({ mode, ask: pref('ask'), how: pref('how'), sel, size: pref('size'), streak: streakOf(mode) }), ...(party && { party }) })) return toast('Der Speicher ist voll. Beendet oder löscht zuerst eine offene Runde.');
     go('play', null, { replace });
@@ -77,8 +78,9 @@ const cardsOf = (round) => round.items.filter((i) => !i.skipped).map((i) => ({ i
 const resultOf = (i, year) => (i.guess == null ? '' : `${verdict(diffOf(i.guess, year))}${i.guess === year ? '' : `, Tipp ${i.guess}`}`);
 
 // Aus dem aufgedeckten Song wird ein Eintrag der Runde. Hält er die Serie, zählt sie eins weiter.
-const itemOf = (c, song) => ({ k: c.k, id: c.id, guess: c.guess, year: yearOf(song).year, artist: c.artist, title: c.title, from: c.from, ...(c.in && { in: c.in }) });
-const streakWith = (round, item) => (keeps(item) ? (round.streak ?? 0) + 1 : 0);
+const itemOf = (c, song) => ({ k: c.k, id: c.id, guess: c.guess, year: yearOf(song).year, artist: c.artist, title: c.title, from: c.from, ...(c.in && { in: c.in }), ...(c.tips && { tips: Object.fromEntries(Object.entries(c.tips).map(([id, x]) => [id, x.y])) }) });
+// Tippt jeder auf seinem Handy, bleibt eure gemeinsame Serie, wie sie ist.
+const streakWith = (round, item) => (crowded(round) ? round.streak ?? 0 : keeps(item) ? (round.streak ?? 0) + 1 : 0);
 const openSong = (round) => (round.phase === 'reveal' && round.cur ? findSong(round.cur.k, round.cur.id) : null);
 // Die Runde bis jetzt, für den Zwischenstand. Ein schon aufgedeckter Song gehört dazu, ein noch geratener nie. Die Runde selbst bleibt unberührt.
 const soFar = (round) => { const song = openSong(round); if (!song) return round; const item = itemOf(round.cur, song); return { ...round, items: [...round.items, item], longest: Math.max(round.longest, streakWith(round, item)) }; };
@@ -88,7 +90,7 @@ export const askEnd = () => confirmSheet('Runde beenden?', 'Danach seht ihr den 
   const round = S.round, c = round?.cur, song = round && openSong(round); if (!round || round.done) return;
   if (song) {
     const item = itemOf(c, song), n = streakWith(round, item); setStreak(round, n); round.longest = Math.max(round.longest, n); round.items.push(item);
-    db.get('history', c.log).then((e) => e && db.put('history', { ...e, year: item.year, knows: Object.fromEntries(asks(round).map((w) => [w, !!c[w]])) })).catch(() => {});
+    db.get('history', c.log).then((e) => e && db.put('history', { ...e, year: item.year, ...(!crowded(round) && { knows: Object.fromEntries(asks(round).map((w) => [w, !!c[w]])) }) })).catch(() => {});
   }
   round.cur = null; round.done = true; freeStreak(round); saveRound(); logRound(round); if (here() === 'play') player.finish(); go('recap', null, { replace: true });
 });
@@ -103,7 +105,7 @@ screen('play', () => {
     queueMicrotask(() => go(round?.done ? 'recap' : lost ? 'library' : 'home', lost ? 'round' : null, { replace: true })); return null;
   }
   if (!round.cur && (round.done || isOver(round))) { queueMicrotask(() => go('recap', null, { replace: true })); return null; }
-  const years = round.mode !== 'title', wanted = asks(round), choose = !years && round.how === 'choice', sings = years && pref('yearLyrics');
+  const years = round.mode !== 'title', wanted = asks(round), choose = !years && round.how === 'choice', sings = years && pref('yearLyrics'), many = crowded(round); // many: Jeder tippt auf seinem eigenen Handy
   checkYears(sel); loadHearts(); findHits(); round.seen = Date.now(); local.set('inplay', round.at);
 
   let song = round.cur ? findSong(round.cur.k, round.cur.id) : null;
@@ -137,7 +139,8 @@ screen('play', () => {
   };
   setWheel();
   const question = h('div', { class: 'question' });
-  const ask = h('section', { class: 'panel ask' }, hints, clues, years ? h('div', { class: 'pick' }, number, wheel.el) : question, !choose && button('Aufdecken', () => reveal(), 'main'));
+  const team = many && crowd(round, { yearNow: () => yearOf(song).year, items: () => cards().map((x) => ({ tips: x.item === round.cur ? Object.fromEntries(Object.entries(round.cur.tips ?? {}).map(([id, v]) => [id, v.y])) : x.item.tips, year: x.year })), save: () => saveSoon(), onReveal: () => reveal(), onNext: () => next(), refresh: () => refresh() });
+  const ask = h('section', { class: 'panel ask' }, hints, clues, many ? team.tipBox : years ? h('div', { class: 'pick' }, number, wheel.el) : question, !choose && button('Aufdecken', () => reveal(), 'main'));
   const answer = h('section', { class: 'panel answer' });
   const deck = createDeck({ isMain: true, save: () => { saveSoon(); refresh(true); }, onSkip: () => onward(), onFail: (e) => fail(e), onHeard: () => { misses = 0; }, onState: (on1, text, fresh) => {
     el.classList.toggle('playing', on1); said = text; say(); lyrics?.follow();
@@ -262,7 +265,7 @@ screen('play', () => {
   const remember = (skipped, sure = false) => {
     const c = round.cur;
     db.put('history', { at: c.log ??= Date.now(), k: c.k, id: c.id, title: song.title, artists: song.artists, img: song.img, url: song.url, year: yearOf(song).year, guess: skipped ? null : c.guess, skipped, set: sel.name, mode: round.mode, r: round.at,
-      ...(c.in && { in: c.in }), ...(sure && { knows: Object.fromEntries(wanted.map((w) => [w, !!c[w]])) }) });
+      ...(c.in && { in: c.in }), ...(sure && !many && { knows: Object.fromEntries(wanted.map((w) => [w, !!c[w]])) }) });
   };
   const skip = () => {
     if (!song || Date.now() - since < 600) return;
@@ -287,9 +290,9 @@ screen('play', () => {
   };
   const reveal = () => {
     if (!song || round.phase !== 'play') return;
-    round.phase = 'reveal'; if (years) round.cur.guess = wheel.value; round.cur.until = 0; round.cur.left = null;
+    round.phase = 'reveal'; if (years && !many) round.cur.guess = wheel.value; round.cur.until = 0; round.cur.left = null;
     clearTimeout(timer); ring.hidden = true; hideNotice(); remember(false, choose); saveRound(); glide(paint);
-    if (years && diffOf(round.cur.guess, yearOf(song).year) === 0) setTimeout(() => { if (round.phase === 'reveal') { tick(); confetti(stage, [getComputedStyle(el).getPropertyValue('--dec'), 'var(--lamp)', '#fff']); } }, calm() ? 0 : 480);
+    if (years && (many ? team.head().exact : diffOf(round.cur.guess, yearOf(song).year) === 0)) setTimeout(() => { if (round.phase === 'reveal') { tick(); confetti(stage, [getComputedStyle(el).getPropertyValue('--dec'), 'var(--lamp)', '#fff']); } }, calm() ? 0 : 480);
     // Erst in Ruhe lesen, dann ordnet sich die Karte ein.
     if (years && !calm()) { const c = round.cur; ready1 = setTimeout(() => { if (round.cur === c && round.phase === 'reveal') prepare(); }, 1000); }
     hang = setTimeout(() => settle(true), calm() ? 0 : years ? 1900 : 1500);
@@ -327,6 +330,7 @@ screen('play', () => {
   // ---- Zeichnen ----
   let flames = { n: 0, cls: '' };
   const paintStreak = () => {
+    if (many) return refresh();
     const c = round.cur, before = round.streak ?? 0;
     const ok = round.phase === 'reveal' && c && keeps({ ...c, year: yearOf(song).year });
     // Noch nicht gerettet? Dann bleibt die Zahl stehen, aber die Flamme ist aus, bis ihr „gewusst“ tippt oder weitergeht.
@@ -370,12 +374,20 @@ screen('play', () => {
   };
   const switches = {};
   const knew = (key) => (switches[key] = choose ? knewFixed(key, round.cur[key]) : knewSwitch(key, round.cur[key], (v) => { round.cur[key] = v; saveRound(); paintStreak(); }));
+  let shortly = 0;
   const paintAnswer = () => {
     const c = round.cur, y = yearOf(song), { base, extra } = splitTitle(song.title);
     el.classList.remove(...[...el.classList].filter((x) => /^d\d{4}$/.test(x))); el.classList.add(decadeClass(y.year));
     put(big, card(song, y.year, { kind: years ? 'year' : 'title' }));
     const fix = () => yearSheet(song, () => { if (el.classList.contains('hung')) line.update(cards(), song.id); else if (el.classList.contains('rest')) prepare(); line.guess(c.guess != null && c.guess !== yearOf(song).year ? { guess: c.guess, id: song.id } : null); paintAnswer(); paintStreak(); });
     const d = diffOf(c.guess, y.year);
+    if (many) {
+      // „Locker“: Wer am nächsten dran war, steht nur kurz da. Danach bleibt an der Stelle das Jahr.
+      const w = team.head(), brief = !round.party.score, line1 = h('div', { class: `verdict team ${w.exact ? 'exact' : ''}` }, h('b', {}, w.text), w.sub && h('span', {}, w.sub)), year = () => { line1.className = 'verdict team fade'; put(line1, h('b', {}, String(yearOf(song).year))); };
+      clearTimeout(shortly); if (brief) { const left = (c.told ??= Date.now()) + 8000 - Date.now(); if (left <= 0) year(); else shortly = setTimeout(year, left); }
+      team.paint();
+      return put(answer, line1, h('div', { class: 'song' }, cover(song), h('div', { class: 'names' }, h('h1', { class: base.length > 34 ? 'long' : '' }, base), h('p', {}, song.artists.join(', ')), extra && h('small', {}, extra), fromLine(comesFrom(c, homes))), heart(song)), team.outBox, button(isLast() ? 'Zum Rückblick' : 'Weiter', () => next(), 'main'));
+    }
     put(answer,
       years && h('div', { class: `verdict ${d === 0 ? 'exact' : ''}` }, h('b', {}, verdict(d)), c.guess != null && d !== 0 && h('span', {}, h('span', { class: 'euer' }, 'Euer '), `Tipp: ${c.guess}`),
         sings && y.flag !== 'unsicher' && h('button', { type: 'button', class: 'pen', 'aria-label': 'Jahr ändern', onclick: fix }, icon('pen', 18))), // nur auf schmalen Bildschirmen zu sehen, dort fehlt die Zeile darunter
@@ -396,12 +408,21 @@ screen('play', () => {
     clearTimeout(settling); if (el.isConnected) { ask.inert = answer.inert = true; settling = setTimeout(sides, 380); } else sides();
     big.setAttribute('aria-hidden', !open);
     if (open) { paintAnswer(); lyrics?.load(song, el.isConnected && !calm() ? 740 : 0); }
-    else { if (years) wheel.set(c.guess ?? middle, c.guess != null); else paintQuestion(); paintHints(); if (!el.isConnected) put(answer); else setTimeout(() => { if (round.phase === 'play') put(answer); }, 400); }
+    else { if (many) team.paint(); else if (years) wheel.set(c.guess ?? middle, c.guess != null); else paintQuestion(); paintHints(); if (!el.isConnected) put(answer); else setTimeout(() => { if (round.phase === 'play') put(answer); }, 400); }
     paintStreak();
   };
 
   // ---- Party-Modus: was die Handys sehen und was sie auslösen dürfen. Titel und Künstler gehen erst beim Aufdecken hinaus. ----
-  const view = () => {
+  const view = () => (many ? teamView() : soloView());
+  // Karten an der Schnur, wie sie auch auf den Handys hängen. Der laufende Song ist erst nach dem Aufdecken dabei.
+  const hung = () => cards().slice(-120).map((x) => [x.song.id, splitTitle(x.song.title).base, x.song.artists.slice(0, 2), x.year]);
+  let sentAt = 0; const sendCards = () => { if (Date.now() - sentAt < 500) return; sentAt = Date.now(); const list = hung(); reply({ t: 'cards', h: stamp(list), list }); };
+  const teamView = () => {
+    const c = round.cur, note = notice.hidden ? '' : notice.querySelector('strong')?.textContent ?? '', base = { ...team.view(), h: stamp(hung()), count: count.textContent }; if (!c || !song) return { ...base, phase: 'wait', note: note || 'Gleich geht es weiter …' };
+    const open = round.phase === 'reveal', [id, title, artists, year] = open ? hung().at(-1) : [];
+    return { ...base, phase: round.phase, key: c.no ??= Date.now(), last: isLast(), dial: { ...wheel.span, mid: middle }, ...(open && { song: { id, title, artists, year, img: song.img } }) };
+  };
+  const soloView = () => {
     const c = round.cur, alert = notice.hidden ? '' : notice.querySelector('strong')?.textContent ?? ''; if (!c || !song) return { phase: 'wait', note: alert || 'Gleich geht es weiter …' };
     const open = round.phase === 'reveal', all = open ? [] : hintsNow(), y = yearOf(song), d = diffOf(c.guess, y.year);
     return { phase: round.phase, key: c.no ??= Date.now(), mode: round.mode, how: round.how, count: count.textContent, pct: share.textContent, streak: flames, said, alert, last: isLast(), play: { on: deck.playing, dur: song.durationMs || 0 },
@@ -411,7 +432,8 @@ screen('play', () => {
       ...(open && { song: { title: splitTitle(song.title).base, artists: song.artists, year: y.year, img: song.img, home: answer.querySelector('.from span')?.textContent ?? '', liked: !!answer.querySelector('.heart.on'), verdict: verdict(d), exact: d === 0, tip: c.guess != null && d !== 0 ? `Euer Tipp: ${c.guess}` : '' }, knows: wanted.slice().reverse().map((w) => [w, !!c[w]]) }) };
   };
   const lead = (y) => { if (years && round.phase === 'play' && Number.isInteger(y) && y >= wheel.span.from && y <= wheel.span.to && y !== wheel.value) wheel.lead(y); };
-  const act = (what, x) => {
+  const act = (what, x, p) => {
+    if (many) return song && el.isConnected && team.act(what, x, p);
     const c = round.cur; if (!c || !song || !el.isConnected) return; const mine = (x?.k ?? x) === c.no, open = round.phase === 'reveal';
     if (what === 'guess') { if (mine) lead(x.y); }
     else if (what === 'toggle') { if (deck.playing !== x) deck.toggle(); }
@@ -426,7 +448,7 @@ screen('play', () => {
     else if (what === 'knew') { if (open && !choose && wanted.includes(x.w)) { c[x.w] = !!x.v; switches[x.w]?.set(!!x.v); saveRound(); paintStreak(); } }
     else if (what === 'heart' && open) { answer.querySelector('.heart')?.click(); setTimeout(() => { refresh(); if (document.querySelector('#layer .sheet')) tell('Bitte kurz auf das iPad schauen.'); }, 500); }
   };
-  const offStage = party ? useStage(round, { view, act, where: () => Math.round(deck.where()) }) : () => {};
+  const offStage = party ? useStage(round, { view, act, where: () => Math.round(deck.where()), ...(many && { cards: sendCards, peers: () => { saveSoon(); team.paint(); team.check(); } }) }) : () => {};
   const offHearts = party ? on('hearts', () => setTimeout(refresh, 0)) : () => {};
 
   // ---- Zurück aus einer anderen App ----
@@ -457,12 +479,12 @@ screen('play', () => {
   if (line) line.set(cards());
   if (!round.cur || !song) queueMicrotask(nextSong);
   else { deck.load(song, round.cur); paint(); checkThis(); if (round.phase === 'reveal') queueMicrotask(() => settle(false)); queueMicrotask(goOn && ['library', 'interim', 'lobby', 'play'].includes(cameFrom()) ? () => start(deck.where()) : awake); }
-  goOn = false; refresh();
+  goOn = false; refresh(); if (many) team.check();
   keepScreenOn();
   el.leave = () => {
     const playing = deck.playing, c = round.cur; if (c?.until && round.phase === 'play') { c.left = Math.max(1000, c.until - Date.now()); c.until = 0; } // das Zeitlimit wartet mit
     document.removeEventListener('visibilitychange', awake); removeEventListener('pageshow', awake);
-    offStage(); offHearts(); phones?.stop(); watch.tick(); clearInterval(beat); document.removeEventListener('pointerdown', alive, true); clearTimeout(timer); clearTimeout(scout); asleep = false; clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); clearTimeout(settling); clearTimeout(counting); local.del('inplay'); removeEventListener('online', online); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
+    offStage(); offHearts(); clearTimeout(shortly); team && team.stop(); phones?.stop(); watch.tick(); clearInterval(beat); document.removeEventListener('pointerdown', alive, true); clearTimeout(timer); clearTimeout(scout); asleep = false; clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); clearTimeout(settling); clearTimeout(counting); local.del('inplay'); removeEventListener('online', online); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
     if (S.round === round) { round.seen = Date.now(); saveRound(); if (round.items.length || round.phase === 'reveal') logRound(round); }
     // Auch beim Zurückwischen: Musik anhalten und Spotify so hinterlassen, wie es war.
     if (!round.done && S.round === round) (playing ? player.finish : player.release)().catch(() => {});
@@ -495,7 +517,9 @@ const review = (round, mid = null) => {
   // Die Werte stehen auf dem Bildschirm und auf dem Bild gleich: [groß, darunter]
   const word = round.how === 'choice' ? 'richtig' : 'gewusst', record = r.longest >= bestOf(round.mode) && r.longest > 1;
   const time = [span(round.ms ?? 0), round.about ? 'Spielzeit, geschätzt' : 'Spielzeit'], songs = [String(r.songs), r.songs === 1 ? 'Song' : 'Songs'], of = (n) => `${n} von ${r.songs}`;
-  const values = years
+  // Jeder mit eigenem Handy: Rangliste statt eurer Serie. „Locker“ bleibt ohne Vergleich.
+  const many = crowded(round), ranks = many && round.party.score ? ranking(round.party.players ?? [], all.map((x) => ({ tips: x.item.tips, year: x.year }))) : null;
+  const values = many ? [time, songs, [String(all.reduce((n, x) => n + Object.values(x.item.tips ?? {}).filter((y) => y === x.year).length, 0)), 'Genau getroffen']] : years
     ? [time, songs, [r.rated ? `${r.near} von ${r.rated}` : '–', 'Jahr auf ±2 getroffen'], [String(r.exact), 'Genau getroffen'], [r.avg == null ? '–' : one(r.avg), r.avg != null && one(r.avg) === '1' ? 'Jahr daneben im Schnitt' : 'Jahre daneben im Schnitt']]
     : [time, songs, ...wanted.map((w) => [of(r[w]), `${WHAT[w]} ${word}`]), ...(wanted.length > 1 ? [[of(r.both), `Beides ${word}`]] : [])];
   const streak = record ? 'Längste Serie, euer Bestwert' : 'Längste Serie';
@@ -505,15 +529,16 @@ const review = (round, mid = null) => {
   let blob = null; const when = new Date(mid ? Date.now() : round.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
   const save = button([icon('image', 22), 'Als Bild sichern'], async () => { try { blob ??= await withLimit(picture, 10000, new AppError('timeout')); await savePicture(blob, mid ? 'music-zwischenstand.png' : 'music-runde.png'); } catch { toast('Das Bild ließ sich nicht erstellen.'); } }, 'quiet');
   const guessLine = (name, x) => x && { name, item: x, text: resultOf(x.item, x.year) };
-  const again = (e, replace = false) => { const { mode, ask, how, size, party } = round; selFrom(round.sel); done(); Object.entries({ mode, ask, how }).forEach(([k, v]) => v && setPref(k, v)); if (size) setPref('size', [10, 20].includes(size) ? size : pref('size')); startRound(party, { replace }); }, resume = () => (mid.game ? back() : go('play', null, { replace: true }));
-  const picture = all.length ? new Promise((ok) => setTimeout(ok, 500)).then(() => drawPicture(sorted, { ...(mid && { title: 'Zwischenstand' }), sub: `${when}  ·  ${years ? 'Jahr raten' : 'Titel & Künstler'}`, kind: years ? 'year' : 'title', values: [[String(r.longest), streak], ...values], guesses: [guessLine('Beste Schätzung', best), guessLine('Am weitesten daneben', far)].filter(Boolean), bars })).then((b) => (blob = b)) : null; picture?.catch(() => {});
+  const again = (e, replace = false) => { const { mode, ask, how, size, party } = round; selFrom(round.sel); done(); Object.entries({ mode, ask, how }).forEach(([k, v]) => v && setPref(k, v)); if (size) setPref('size', [10, 20].includes(size) ? size : pref('size')); if (party?.players?.some((p) => isHere(p.id))) party.players = party.players.filter((p) => isHere(p.id)); startRound(party, { replace }); }, resume = () => (mid.game ? back() : go('play', null, { replace: true }));
+  const picture = all.length ? new Promise((ok) => setTimeout(ok, 500)).then(() => drawPicture(sorted, { ...(mid && { title: 'Zwischenstand' }), sub: `${when}  ·  ${years ? 'Jahr raten' : 'Titel & Künstler'}`, kind: years ? 'year' : 'title', values: ranks ? ranks.slice(0, 5).map((x) => [String(x.pts), x.name]) : many ? values : [[String(r.longest), streak], ...values], guesses: [guessLine('Beste Schätzung', best), guessLine('Am weitesten daneben', far)].filter(Boolean), bars })).then((b) => (blob = b)) : null; picture?.catch(() => {});
 
   const guessCard = (name, x) => x && h('section', { class: 'far' }, h('h2', {}, name), h('button', { type: 'button', class: 'row', onclick: () => open(x) }, card(x.song, x.year, { tag: 'span' }), h('div', {}, h('b', {}, splitTitle(x.song.title).base), h('span', {}, x.song.artists[0]), h('small', {}, resultOf(x.item, x.year)))));
   const el = h('div', { class: 'recap' },
     h('header', { class: 'bar' }, mid ? iconButton('back', 'Zurück', back) : h('span'), h('h1', {}, mid ? 'Zwischenstand' : 'Rückblick', h('small', {}, roundName(round))), h('span')),
     h('div', { class: 'scroll wide' },
       mid && h('p', { class: 'mid-note' }, all.length ? 'Euer Stand bis jetzt. Die Runde läuft weiter.' : 'Noch ist kein Song aufgedeckt. Danach steht hier euer Stand.'),
-      (!mid || r.songs > 0) && facts(fact([icon('flame', 36), String(r.longest)], streak, 'hot'), values.map(([a, b]) => fact(a, b))),
+      (!mid || r.songs > 0) && facts(!many && fact([icon('flame', 36), String(r.longest)], streak, 'hot'), values.map(([a, b]) => fact(a, b))),
+      ranks?.length > 0 && h('section', { class: 'ranking' }, h('h2', {}, mid ? 'So steht es' : ranks[0].pts && ranks[1]?.place !== 1 ? `${ranks[0].name} gewinnt!` : 'Rangliste'), rankList(ranks)),
       line?.el,
       !years && h('div', { class: 'grid' }, sorted.map((it) => h('button', { type: 'button', class: 'cell', 'aria-label': `${it.song.title}, ${it.song.artists[0]}`, onclick: () => open(it) }, card(it.song, it.year, { kind: 'title', tag: 'span' }), h('small', {}, wanted.some((w) => it.item[w]) ? (wanted.length > 1 && !wanted.every((w) => it.item[w]) ? `${WHAT[wanted.find((w) => it.item[w])]} ${word}` : word) : `nicht ${word}`)))),
       all.length > 0 && h('div', { class: 'after' }, (best || far) && h('div', { class: 'guesses' }, guessCard('Beste Schätzung', best), guessCard('Am weitesten daneben', far)),
@@ -521,7 +546,8 @@ const review = (round, mid = null) => {
       skipped.length > 0 && h('section', {}, h('h2', {}, 'Übersprungen'), h('ul', { class: 'list' }, skipped.map((s) => h('li', {}, h('button', { type: 'button', class: 'row', onclick: () => songSheet(s) }, card(s, yearOf(s).year, { tag: 'span' }), h('div', {}, h('b', {}, splitTitle(s.title).base), h('span', {}, s.artists[0]))))))),
       h('div', { class: 'recap-end' }, all.length > 0 && save, mid ? button('Weiterspielen', resume, 'main') : button('Noch eine Runde', again, 'main'), button('Zur Startseite', () => { goOn = false; if (!mid) done(); go('home', null, { replace: true }); }, 'quiet'))));
   const recapView = { name: roundName(round), longest: r.longest, streak, values, bars, cards: years ? sorted.slice(-60).map((x) => [x.id, splitTitle(x.song.title).base, x.song.artists.slice(0, 2), x.year]) : [] };
-  const off = round.party ? useStage(round, { view: () => ({ phase: mid ? 'interim' : 'recap', recap: recapView }), act: (what) => { if (!el.isConnected) return; if (what === 'back' && mid) resume(); else if (what === 'again' && !mid) again(null, true); } }) : () => {};
+  const hung = many ? all.slice(-120).map((x) => [x.song.id, splitTitle(x.song.title).base, x.song.artists.slice(0, 2), x.year]) : [], phase = mid ? 'interim' : 'recap';
+  const off = round.party ? useStage(round, { view: () => (many ? { phase, score: round.party.score, who: crew(), table: ranks?.map((x) => [x.id, x.pts, x.place]), h: stamp(hung) } : { phase, recap: recapView }), cards: () => reply({ t: 'cards', h: stamp(hung), list: hung }), act: (what) => { if (!el.isConnected) return; if (what === 'back' && mid) resume(); else if (what === 'again' && !mid && !many) again(null, true); } }) : () => {};
   el.leave = () => { off(); line?.stop(); };
   return el;
 };

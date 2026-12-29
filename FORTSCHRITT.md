@@ -36,11 +36,24 @@ Version 10 kommt in Teilen. Fertige Punkte sind sofort live, die Liste hier wäc
 - In einer laufenden Runde: X antippen, „Mit Handys spielen“. Das Handy-Symbol oben links zeigt den QR-Code jederzeit noch einmal, zum Beispiel wenn ein Akku leer ist.
 - Reißt die Verbindung ab, verbindet sich alles von selbst neu, und der letzte Tipp kommt nach. Nach einer Pause geht es ohne neuen QR-Code weiter.
 
-**Bitte prüfen:**
+**3. Jeder mit eigenem Handy**
+
+- Unter „Mit Handys“ die zweite Karte wählen, dazu **„Gegen Freunde“** (mit Punkten) oder **„Locker“**. Alle scannen denselben QR-Code und geben kurz einen Namen ein.
+- Auf dem Handy sind nur das Jahresrad und die Schnur mit den bisherigen Songs. „Fertig“ gibt den Tipp ab, bis zum Aufdecken lässt er sich noch ändern. Am Beamer steht, wer schon getippt hat, aber nicht was.
+- **Aufgedeckt wird,** wenn alle fertig sind oder du auf dem iPad „Aufdecken“ antippst. Dann zählt auch ein gedrehtes Rad ohne „Fertig“.
+- **Gegen Freunde:** Genau getroffen gibt 10 Punkte, jedes Jahr daneben einen weniger. Am Ende steht eine Rangliste. Korrigierst du später ein Jahr, stimmen die Punkte sofort.
+- **Locker:** Am Beamer steht etwa 8 Sekunden, wer am nächsten dran war. Nur dieses Handy zeigt „Du warst am nächsten!“. Bei Gleichstand gilt es für alle, die gleich nah dran waren.
+- **Weiter geht es,** wenn alle „Weiter“ getippt haben. So lange läuft die Musik, und am Beamer ist zu sehen, wer schon so weit ist. Dein „Weiter“ auf dem iPad geht immer.
+- Ist ein Handy weg (Akku leer), wartet die Runde nach spätestens 30 Sekunden nicht mehr darauf. Wer später kommt, scannt über das Handy-Symbol oben links. Antippen eines Namens auf dem iPad nimmt jemanden heraus.
+- Geraten wird in dieser Spielart immer das Jahr. Eure gemeinsame Serie und die Trefferquote in der Statistik bleiben davon unberührt.
+- Bis zu 24 Handys. Geprüft mit 12, ab 9 rücken die Namen enger zusammen.
+
+**Bitte prüfen, Teil 1:**
 
 1. iPad an den Beamer, Runde mit einem Handy spielen. Ist alles von hinten gut lesbar?
 2. Reagiert das Handy schnell genug, auch im Mobilfunk statt im WLAN?
 3. Handy kurz sperren und wieder öffnen: Ist es nach ein paar Sekunden wieder verbunden?
+4. Mit zwei oder mehr Handys „Gegen Freunde“ und „Locker“ je ein paar Songs spielen. Fühlt sich das Tempo richtig an, oder springt es zu schnell weiter?
 
 ## Neu in Version 9: Spielstände, Fortschritt, bekannte Hits
 

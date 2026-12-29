@@ -36,3 +36,21 @@ export const recap = (round) => {
 
 export const position = (round) => round.items.filter((i) => !i.skipped).length + (round.cur ? 1 : 0);
 export const isOver = (round) => round.size > 0 && round.items.filter((i) => !i.skipped).length >= round.size;
+
+// ---- Party-Modus „Jeder mit eigenem Handy“: Jeder tippt für sich. „Gegen Freunde“ zählt Punkte, „Locker“ zeigt nur, wer am nächsten dran war. ----
+export const crowded = (round) => round?.party?.kind === 'all';
+// Genau getroffen gibt 10 Punkte, jedes Jahr daneben einen weniger.
+export const pointsOf = (diff) => (diff == null ? 0 : Math.max(0, 10 - diff));
+// Wer lag am nächsten? Bei Gleichstand alle. tips: { Handy: Jahr }
+export const closest = (tips, year) => { const l = Object.entries(tips ?? {}).map(([id, y]) => [id, diffOf(y, year)]).filter((x) => x[1] != null), min = Math.min(...l.map((x) => x[1])); return { ids: l.filter((x) => x[1] === min).map((x) => x[0]), diff: l.length ? min : null }; };
+// Rangliste. items: [{ tips, year }], das Jahr so, wie es heute gilt. Gleiche Punkte sind derselbe Platz.
+export const ranking = (players, items) => {
+  const rows = players.map((p) => { const d = items.map((i) => diffOf(i.tips?.[p.id], i.year)).filter((x) => x != null); return { id: p.id, name: p.name, pts: d.reduce((s, x) => s + pointsOf(x), 0), exact: d.filter((x) => x === 0).length, n: d.length, avg: d.length ? d.reduce((a, b) => a + b, 0) / d.length : null }; }).sort((a, b) => b.pts - a.pts || b.exact - a.exact || a.name.localeCompare(b.name, 'de'));
+  rows.forEach((r, i) => { r.place = i && rows[i - 1].pts === r.pts ? rows[i - 1].place : i + 1; }); return rows;
+};
+export const cleanName = (s) => [...String(s ?? '').replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, 14).join('').trim();
+// Zwei mit demselben Namen: Der zweite heißt „Anna 2“.
+export const freeName = (name, taken) => { const used = new Set(taken.map((x) => x.toLowerCase())); let n = name, i = 2; while (used.has(n.toLowerCase())) n = `${[...name].slice(0, 12).join('').trim()} ${i++}`; return n; };
+export const andList = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} und ${l.at(-1)}`);
+// Kurzer Fingerabdruck der Karten an der Schnur: So merkt ein Handy, ob ihm welche fehlen. list: [[id, Titel, Künstler, Jahr]]
+export const stamp = (list) => `${list.length}.${list.reduce((h, c) => [...`${c[0]}${c[3]}`].reduce((x, z) => (x * 31 + z.charCodeAt(0)) >>> 0, h), 7).toString(36)}`;
