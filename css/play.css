@@ -130,6 +130,6 @@
   .p-keys { min-height: 48px; } .p-key { width: 46px; height: 46px; } .p-key.big { width: 48px; height: 48px; } .p-key.skip { margin-top: -23px; } .p-track { height: 28px; }
   .number { font-size: 54px; } .dial-strip { height: 67px; } .chip { min-height: 38px; font-size: 15px; padding: 3px 10px; } .hints { gap: 5px; } .pick { gap: 0; } .clue { --k: 16px; } .clue-words { gap: 3px 12px; } .clues { gap: 4px; } .clue-name { display: none; }
   .cov { width: 58px; height: 58px; } .names h1 { font-size: 20px; } .names p { font-size: 16px; } .names small { display: none; } .knew { min-height: 50px; } .verdict b { font-size: 23px; } .options { grid-template-columns: 1fr 1fr; gap: 8px; } .option { min-height: 58px; font-size: 16px; padding: 6px 10px; } .question { gap: 8px; } .question h2 { font-size: 20px; } .question h2 small { display: inline; margin-left: 8px; }
-  .notice { left: 50%; right: calc(var(--side) + var(--sar)); top: 10px; } .ly-list { font-size: 21px; } .still .ly-list { font-size: 18px; } .ly-foot { min-height: 0; } .ly-lag { display: none; }
+  .notice { left: 50%; right: calc(var(--side) + var(--sar)); top: 14px; } .ly-list { font-size: 21px; } .still .ly-list { font-size: 18px; } .ly-foot { min-height: 0; } .ly-lag { display: none; }
   .recap .rope { height: 190px; } .recap-end { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); } .recap-end .btn { white-space: nowrap; padding-inline: 10px; }
 }

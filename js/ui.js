@@ -116,21 +116,25 @@ export const lockZoom = () => {
   addEventListener('scroll', () => { if (!document.activeElement?.matches?.('input, textarea')) window.scrollTo(0, 0); });
 };
 
-// iPadOS meldet Home-Bildschirm-Apps manchmal eine Höhe, die um die Statusleiste zu kurz ist: unten blieb ein
-// leerer Streifen. 100vh stimmt dort. Ist der Unterschied klein, nehmen wir die ganze Höhe.
+// iPadOS meldet Home-Bildschirm-Apps manchmal eine Höhe, die um die Statusleiste zu kurz ist: unten bleibt ein
+// Streifen, in dem nichts gezeichnet wird. Der Hintergrund reicht deshalb bis 100vh. Der Inhalt aber nicht:
+// „--low“ hält ihn aus dem Streifen heraus, sonst wäre unten die Hälfte abgeschnitten.
 export const fillScreen = () => {
   const probe = document.body.appendChild(h('i', { class: 'probe', 'aria-hidden': 'true' }));
-  const fit = () => { const gap = probe.offsetHeight - window.innerHeight; document.body.style.height = navigator.standalone && gap > 0 && gap <= 80 ? `${probe.offsetHeight}px` : ''; };
+  const fit = () => { const gap = probe.offsetHeight - window.innerHeight, short = navigator.standalone && gap > 0 && gap <= 80;
+    document.body.style.height = short ? `${probe.offsetHeight}px` : ''; document.documentElement.style.setProperty('--low', `${short ? gap : 0}px`); };
   fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300));
 };
 
 // ---- Tastatur: Das aktive Feld bleibt immer sichtbar ----
 export const watchKeyboard = () => {
-  const vv = window.visualViewport; let lifted = null;
+  const vv = window.visualViewport; let lifted = null, hold = 0, later = 0;
   const field = () => (document.activeElement?.matches?.('input:not([type=range]):not([type=checkbox]), textarea') ? document.activeElement : null);
   const fit = () => {
     const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
     const el = field();
+    // Ein Tipp auf einen Knopf schließt die Tastatur. Die Seite rückt erst zurück, wenn er angekommen ist, sonst geht er daneben.
+    clearTimeout(later); if (!el && Date.now() < hold) { later = setTimeout(fit, 120); return; }
     document.documentElement.style.setProperty('--kb', `${el && kb > 80 ? kb : 0}px`);
     // Bildschirme ohne eigenes Scrollen (Startseite mit Client ID) rücken so weit hoch, dass das Feld über der Tastatur steht.
     const page = el && !el.closest('.scroll, .sheet-body') ? el.closest('.screen') : null;
@@ -145,6 +149,7 @@ export const watchKeyboard = () => {
     }
   };
   vv?.addEventListener('resize', () => requestAnimationFrame(fit)); vv?.addEventListener('scroll', fit);
+  document.addEventListener('pointerdown', () => { if (field()) hold = Date.now() + 350; }, true);
   document.addEventListener('focusin', () => { fit(); setTimeout(fit, 350); });
   document.addEventListener('focusout', () => setTimeout(() => { fit(); if (!field()) window.scrollTo(0, 0); }, 60));
 };

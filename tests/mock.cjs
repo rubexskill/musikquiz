@@ -164,7 +164,7 @@ const asApp = async (page, { safe = [59, 34, 0, 0], standalone = true } = {}) =>
     Object.defineProperty(navigator, 'standalone', { value: on, configurable: true });
     const real = window.matchMedia.bind(window);
     window.matchMedia = (q) => (/display-mode:\s*standalone/.test(q) ? { matches: on, media: q, addEventListener() {}, removeEventListener() {} } : real(q));
-    const put = () => ['--sat', '--sab', '--sal', '--sar'].forEach((n, i) => document.documentElement.style.setProperty(n, `${s[i]}px`));
+    const put = () => ['--sat', '--inb', '--sal', '--sar'].forEach((n, i) => document.documentElement.style.setProperty(n, `${s[i]}px`));
     if (document.documentElement) put(); document.addEventListener('DOMContentLoaded', put);
     let state = 'visible'; Object.defineProperty(document, 'visibilityState', { get: () => state, configurable: true }); Object.defineProperty(document, 'hidden', { get: () => state !== 'visible', configurable: true });
     window.__app = (v) => { state = v; document.dispatchEvent(new Event('visibilitychange')); };
