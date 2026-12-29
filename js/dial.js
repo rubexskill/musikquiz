@@ -42,6 +42,6 @@ export const dial = ({ from, to, value, onInput, label = 'Jahr' }) => {
     if (d) { e.preventDefault(); touch(); go(year + d); }
   });
   // Nach Drehen des Geräts steht die Skala wieder auf demselben Jahr.
-  const ro = new ResizeObserver(() => go(year)); ro.observe(rail);
+  const ro = new ResizeObserver(() => { rail.scrollLeft = (year - from) * STEP; }); ro.observe(rail);
   return { el, set: (y, isTouched = false) => { touched = isTouched; shown = null; go(y); onInput(year, touched); }, get value() { return touched ? year : null; }, stop: () => ro.disconnect() };
 };

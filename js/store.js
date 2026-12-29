@@ -12,14 +12,14 @@ export const local = {
   wipe() { ram.clear(); try { Object.keys(localStorage).filter((k) => k.startsWith(PRE)).forEach((k) => localStorage.removeItem(k)); } catch { /* egal */ } },
 };
 
-const STORES = { tracks: 'id', years: 'k', fixes: 'k', sets: 'id', history: 'at', artists: 'id', keys: 'id' };
+const STORES = { tracks: 'id', years: 'k', fixes: 'k', sets: 'id', history: 'at', artists: 'id', keys: 'id', lists: 'id', meta: 'id' };
 const mem = Object.fromEntries(Object.keys(STORES).map((s) => [s, new Map()]));
 let opening = null;
 
 const openOnce = () => new Promise((ok, no) => {
   // Safari lässt das Öffnen nach einem Kaltstart selten hängen: dann neu versuchen.
   const t = setTimeout(() => no(new Error('IndexedDB antwortet nicht')), 2500);
-  const r = indexedDB.open('jahrgang', 1);
+  const r = indexedDB.open('jahrgang', 2);
   r.onupgradeneeded = () => { for (const [s, keyPath] of Object.entries(STORES)) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s, { keyPath }); };
   r.onsuccess = () => {
     clearTimeout(t);

@@ -9,16 +9,18 @@ const problems = (page) => page.evaluate(() => {
   const seen = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('[inert], [hidden]');
   const name = (e) => `<${e.tagName.toLowerCase()} ${(e.className?.baseVal ?? e.className) || ''}> ${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30)}`;
   if (document.scrollingElement.scrollWidth > W || document.scrollingElement.scrollHeight > H + 1) out.push('Seite lässt sich verschieben');
-  const parts = [...root.querySelectorAll('button, a, input:not([role=switch]), textarea, h1, h2, p, .count, .flame, .number, .dial-rail, .chip, .version, .knew')].filter(seen).filter((e) => !e.closest('.front')), clip = (e) => { // nur der sichtbare Teil zählt, wenn eine Liste scrollt
+  const fill = document.body.getBoundingClientRect(); if (fill.top > 0 || fill.bottom < H || fill.left > 0 || fill.right < W) out.push(`Hintergrund füllt nicht: ${JSON.stringify(fill)}`);
+  const mids = document.querySelector('.home .hero')?.getBoundingClientRect(); if (mids && W < H && Math.abs(mids.left + mids.width / 2 - W / 2) > 2) out.push('Startseite ist nicht mittig');
+  const parts = [...root.querySelectorAll('button, a, input:not([role=switch]), textarea, h1, h2, p, .count, .flame, .number, .dial-rail, .chip, .version, .knew, .clue, .verdict b, .p-row, .ly-foot')].filter(seen).filter((e) => !e.closest('.front, .deko, .behind') && !(e.matches('.peg') || e.closest('.peg, .cell'))), clip = (e) => { // nur der sichtbare Teil zählt, wenn eine Liste scrollt
     let { left, top, right, bottom } = e.getBoundingClientRect(); for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) { const q = p.getBoundingClientRect(); top = Math.max(top, q.top); bottom = Math.min(bottom, q.bottom); }
     return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
   }, box = new Map(parts.map((e) => [e, clip(e)]));
   for (const [e, r] of box) {
-    if (!r.width || !r.height) continue; const scrolls = e.closest('.scroll, .sheet-body, .cta');
+    if (!r.width || !r.height) continue; const scrolls = e.closest('.scroll, .sheet-body, .cta, .ly-scroll');
     if (r.left < safe.l - 1 && !e.matches('.dial-rail') || r.right > W - safe.r + 1 && !e.matches('.dial-rail')) out.push(`ragt seitlich hinaus: ${name(e)} ${Math.round(r.left)}–${Math.round(r.right)}`);
     if (!scrolls || scrolls.scrollHeight <= scrolls.clientHeight + 1) { if (r.top < safe.t - 1) out.push(`unter der Insel: ${name(e)}`); if (r.bottom > H - Math.min(safe.b, 21) + 1) out.push(`unter dem Home-Balken: ${name(e)} ${Math.round(r.bottom)}`); }
     const f = e.getBoundingClientRect(); if (e.matches('button, a, .knew') && (f.height < 37 || f.width < 37)) out.push(`zu klein zum Tippen: ${name(e)} ${Math.round(r.width)}×${Math.round(r.height)}`);
-    if (e.matches('button, .chip, .count, .number') && e.scrollWidth > e.clientWidth + 1) out.push(`Text abgeschnitten: ${name(e)}`);
+    if (e.matches('button, .chip, .count, .number, .clue, .clue-words') && e.scrollWidth > e.clientWidth + 1) out.push(`Text abgeschnitten: ${name(e)}`);
   }
   const L = [...box].filter(([e, r]) => r.width && r.height && !e.closest('.notice') && !document.querySelector('.notice:not([hidden])'));
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
@@ -26,22 +28,34 @@ const problems = (page) => page.evaluate(() => {
     const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top); if (w > 2 && h > 3) out.push(`überdeckt sich: ${name(a)} / ${name(b)} (${Math.round(w)}×${Math.round(h)})`);
   }
   for (let t, w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); (t = w.nextNode());) if (/^(false|null|undefined|NaN|\[object.*)$/.test(t.data.trim())) out.push(`Programmtext sichtbar: ${t.data}`);
-  const disc = document.querySelector('.disc')?.getBoundingClientRect(); if (disc && (disc.top < safe.t || disc.left < safe.l - 1 || disc.width < 150)) out.push(`Platte: ${JSON.stringify(disc)}`);
+  const disc = document.querySelector('.disc')?.getBoundingClientRect(); if (disc && !document.querySelector('.play.hung') && getComputedStyle(document.querySelector('.front')).opacity !== '0' && (disc.top < safe.t || disc.left < safe.l - 1 || disc.width < 80)) out.push(`Platte: ${JSON.stringify(disc)}`);
+  // Karten: Text bleibt in der Karte und ist nicht abgeschnitten.
+  for (const c of root.querySelectorAll('.card')) if (seen(c) && c.offsetWidth > 60) for (const t of c.querySelectorAll('.c-artist, .c-year, .c-title, .c-song')) { const lines = t.scrollHeight - t.clientHeight, over = t.scrollWidth - t.clientWidth; if (lines > t.clientHeight * 0.4 || over > 2) out.push(`Karte abgeschnitten: ${t.className} ${t.textContent.slice(0, 40)}`); }
   return out;
 });
 
+const gone = (page) => page.locator('.scrim').waitFor({ state: 'detached' });
 for (const [name, { safe, ...size }] of Object.entries(SIZES)) test.describe(name, () => {
   test.use({ ...size, safe });
   test('Kein Bildschirm hat Überlappungen oder Abgeschnittenes', async ({ page, world }) => {
     const all = [], check = async (where) => { await page.waitForTimeout(420); all.push(...(await problems(page)).map((p) => `${where}: ${p}`)); };
     // Ein Song mit sehr langem Titel ist dabei, der schlimmste Fall.
     world.lists['3cEYpjA9oz9GiPac4AsH4n'].items = [{ ...ALL[13].api, name: 'Donaudampfschifffahrtsgesellschaft und die unendlich lange Geschichte vom Regen (Teil 2)', artists: [{ name: 'Die Fantastischen Vier & Das Große Orchester' }, { name: 'Gast Nummer Zwei' }] }];
-    await page.goto(APP); await check('Willkommen'); await tap(page, 'Woher bekomme ich die Client ID?'); await check('Hilfe'); await tap(page, 'Schließen');
-    await signIn(page); await check('Erste Playlist'); await addPlaylist(page); await check('Set'); await home(page); await check('Start'); await page.locator('.pickset').tap(); await check('Sets'); await tap(page, 'Schließen'); await page.waitForTimeout(300);
-    await tap(page, 'Runde starten'); await check('Bevor es losgeht'); await tap(page, 'Verstanden, los'); await running(page); await check('Hören'); for (const x of ['Jahrzehnt', 'Künstler', 'Titel']) await tap(page, `Hinweis: ${x}`); await check('Hinweise');
-    await guess(page, 1950); await tap(page, 'Aufdecken'); await page.waitForTimeout(500); await check('Aufgedeckt'); await page.locator('.fix').first().tap(); await check('Jahr korrigieren'); await tap(page, 'Schließen'); await page.waitForTimeout(300);
+    await page.goto(APP); await check('Willkommen'); await tap(page, 'Woher bekomme ich die Client ID?'); await check('Hilfe'); await tap(page, 'Schließen'); await gone(page);
+    await signIn(page); await check('Erste Playlist'); await tap(page, 'Playlist hinzufügen'); await tap(page, 'Aus meinem Spotify auswählen'); await page.locator('.mine li').first().waitFor(); await check('Hinzufügen'); await page.getByLabel('Playlist-Links').fill(LINK); await tap(page, 'Hinzufügen'); await page.locator('.ok').waitFor(); await check('Hinzugefügt'); await tap(page, 'Schließen'); await gone(page);
+    await check('Bibliothek'); await tap(page, 'Auswahl als Set speichern'); await check('Set speichern'); await tap(page, 'Speichern'); await gone(page); await tap(page, 'Party für alle bearbeiten'); await check('Playlist bearbeiten'); await tap(page, 'Schließen'); await gone(page); await home(page); await check('Start');
+    await tap(page, 'Runde starten'); await check('Bevor es losgeht'); await tap(page, 'Verstanden, los'); await gone(page); await running(page); await check('Hören'); for (const x of ['Jahrzehnt', 'Künstler', 'Titel']) await tap(page, `Hinweis: ${x}`); await check('Hinweise');
+    await guess(page, 1950); await tap(page, 'Aufdecken'); await page.waitForTimeout(500); await check('Aufgedeckt'); await page.locator('.play.hung').waitFor(); await page.waitForTimeout(900); await check('An der Schnur'); await page.locator('.fix').first().tap(); await check('Jahr korrigieren'); await tap(page, 'Schließen'); await gone(page);
+    await page.waitForTimeout(1500); await page.locator('.peg').first().tap(); await check('Karte'); await tap(page, 'Nochmal hören'); await check('Karte spielt'); await tap(page, 'Schließen'); await gone(page);
     await tap(page, 'Runde verlassen'); await check('Verlassen'); await tap(page, 'Runde beenden und zurückblicken'); await check('Rückblick'); await tap(page, 'Zur Startseite'); await check('Start mit Bestwert'); await tap(page, 'Verlauf'); await check('Verlauf'); await tap(page, 'Zurück'); await tap(page, 'Einstellungen'); await check('Einstellungen'); await page.getByRole('button', { name: /^Gerät/ }).tap(); await check('Geräte'); await tap(page, 'Zurück');
-    await tap(page, 'Set anpassen'); await page.getByText('Songs ansehen').tap(); await check('Songs'); await tap(page, 'Zurück'); await page.getByText('Jahre prüfen').tap(); await check('Jahre prüfen');
+    await tap(page, 'Playlists'); await page.getByText('Songs ansehen').tap(); await check('Songs'); await tap(page, 'Zurück'); await page.getByText('Jahre prüfen').tap(); await check('Jahre prüfen');
+    expect(all).toEqual([]);
+  });
+  test('Titelmodus und Lyrics: nichts überlappt', async ({ page, world }) => {
+    const all = [], check = async (where) => { await page.waitForTimeout(420); all.push(...(await problems(page)).map((p) => `${where}: ${p}`)); };
+    world.lists['3cEYpjA9oz9GiPac4AsH4n'].items = ALL.slice(0, 10).map((t, i) => ({ ...t.api, name: `${t.api.name.replace(/ - .*/, '')} und die unendlich lange Geschichte vom Regen ${i}`, artists: [{ name: `Das Große Orchester mit ${t.api.artists[0].name}` }] }));
+    await ready(page, world); await page.getByRole('radio', { name: /^Titel & Künstler/ }).tap(); await check('Start'); await page.getByRole('radio', { name: '4 Antworten' }).tap(); await begin(page); await running(page); await check('4 Antworten'); await page.locator('.option').first().tap(); await check('Antwort'); await page.waitForTimeout(1200); await page.locator('.option').first().tap(); await page.locator('.play.open').waitFor(); await page.waitForTimeout(500); await check('Aufgedeckt');
+    await page.locator('.play.hung').waitFor(); await page.waitForTimeout(500); await check('Lyrics'); const r = await page.locator('.ly-scroll').boundingBox(); expect(r.height, 'Lyrics haben Platz').toBeGreaterThan(size.viewport.height < 500 ? 140 : 150); await tap(page, 'In „Music“ merken'); await check('Herz'); await tap(page, 'Schließen'); await gone(page); await tap(page, 'Runde verlassen'); await tap(page, 'Runde beenden und zurückblicken'); await check('Rückblick');
     expect(all).toEqual([]);
   });
   test('Tastatur verdeckt nie ein Eingabefeld', async ({ page, world }) => {
@@ -49,19 +63,39 @@ for (const [name, { safe, ...size }] of Object.entries(SIZES)) test.describe(nam
     await page.addInitScript(() => { const vv = new EventTarget(); Object.assign(vv, { height: innerHeight, width: innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 }); Object.defineProperty(window, 'visualViewport', { value: vv }); window.__kb = (h) => { vv.height = innerHeight - h; vv.dispatchEvent(new Event('resize')); }; });
     const kb = Math.round(size.viewport.height * (size.viewport.width > size.viewport.height ? 0.55 : 0.42));
     const visible = async (loc, what) => { await loc.focus(); await page.evaluate((h) => window.__kb(h), kb); await page.waitForTimeout(450); const r = await loc.boundingBox(), limit = size.viewport.height - kb; expect(r.y, `${what} oben`).toBeGreaterThanOrEqual(0); expect(r.y + r.height, `${what} unten`).toBeLessThanOrEqual(limit); await loc.blur(); await page.evaluate(() => window.__kb(0)); await page.waitForTimeout(100); };
-    await page.goto(APP); await visible(page.getByLabel('Client ID'), 'Client ID'); await signIn(page); await tap(page, 'Playlist hinzufügen'); await visible(page.getByLabel('Playlist-Links'), 'Link'); await visible(page.getByLabel('Name des Sets'), 'Set-Name');
+    await page.goto(APP); await visible(page.getByLabel('Client ID'), 'Client ID'); await signIn(page); await tap(page, 'Playlist hinzufügen'); await page.waitForTimeout(400); await visible(page.getByLabel('Playlist-Links'), 'Link'); await page.getByLabel('Playlist-Links').fill(LINK); await tap(page, 'Hinzufügen'); await page.locator('.ok').waitFor(); await tap(page, 'Schließen'); await gone(page); await tap(page, 'Auswahl als Set speichern'); await page.waitForTimeout(400); await visible(page.getByLabel('Name des Sets'), 'Set-Name'); await tap(page, 'Schließen'); await gone(page);
     await tap(page, 'Zurück'); await tap(page, 'Einstellungen'); await visible(page.getByLabel('Client ID'), 'Client ID in den Einstellungen');
     await tap(page, 'Verbindung trennen'); await page.evaluate(() => localStorage.setItem('jahrgang.pkce', '{"verifier":"x","state":"y"}')); await page.reload(); await tap(page, 'Anmeldung hängt?'); await page.waitForTimeout(350); await visible(page.getByLabel('Adresse nach der Anmeldung'), 'Adresse');
   });
 });
 
+test.describe('iPad als Home-Bildschirm-App', () => {
+  const { safe, ...pad } = SIZES.pad; test.use({ ...pad, safe });
+  test('Kein Zoom, kein Gummiband: Gesten werden abgewiesen, die Kopfzeile bleibt stehen', async ({ page, world }) => {
+    await ready(page, world); await tap(page, 'Playlists'); const meta = await page.locator('meta[name=viewport]').getAttribute('content'); expect(meta).toContain('user-scalable=no'); expect(meta).toContain('maximum-scale=1'); expect(meta).toContain('viewport-fit=cover');
+    const blocked = await page.evaluate(() => { const at = document.querySelector('.scroll'), out = {}; for (const n of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) out[n] = !at.dispatchEvent(new Event(n, { bubbles: true, cancelable: true })); const two = new Event('touchmove', { bubbles: true, cancelable: true }); two.touches = [1, 2]; out.zwei = !at.dispatchEvent(two); const one = new Event('touchmove', { bubbles: true, cancelable: true }); one.touches = [1]; out.einer = !at.dispatchEvent(one); return out; });
+    expect(blocked).toEqual({ gesturestart: true, gesturechange: true, gestureend: true, dblclick: true, zwei: true, einer: false });
+    expect(await page.evaluate(() => [...document.querySelectorAll('*')].filter((e) => /auto|manipulation|pinch/.test(getComputedStyle(e).touchAction) && !e.matches('input, textarea, head *, html, head')).length), 'überall ohne Fingerzoom').toBe(0);
+    const bar = () => page.locator('.bar').boundingBox(), y = (await bar()).y; await page.locator('.scroll').evaluate((e) => e.scrollTo(0, 9999)); await page.evaluate(() => { window.scrollTo(0, 300); document.body.scrollTop = 300; }); await page.waitForTimeout(200); expect((await bar()).y).toBe(y); expect(await page.evaluate(() => [scrollY, document.body.scrollTop, visualViewport.scale])).toEqual([0, 0, 1]); expect(await page.evaluate(() => [document.documentElement, document.body, document.querySelector('.scroll')].map((e) => getComputedStyle(e).overscrollBehaviorY))).toEqual(['none', 'none', 'contain']);
+  });
+  test('Unten bleibt kein Streifen, auch wenn iPadOS eine zu kleine Höhe meldet', async ({ page }) => {
+    // So verhält sich iPadOS: Die Webansicht ist um die Statusleiste kürzer als der Bildschirm, 100vh ist richtig.
+    await page.addInitScript(() => { const real = innerHeight; Object.defineProperty(window, 'innerHeight', { get: () => real - 24 }); }); await page.goto(APP); await page.locator('.home').waitFor(); await page.waitForTimeout(300); const r = await page.evaluate(() => ({ body: document.body.getBoundingClientRect().bottom, app: document.getElementById('app').getBoundingClientRect().bottom, vh: document.querySelector('.probe').offsetHeight, html: getComputedStyle(document.documentElement).backgroundColor })); expect(r.body).toBe(r.vh); expect(r.app).toBe(r.vh);
+    const { PNG } = (() => { try { return require('pngjs'); } catch { return {}; } })(); const shot = await page.screenshot(); expect(r.html).toBe('rgb(23, 49, 47)'); if (PNG) { const p = PNG.sync.read(shot), px = (y) => [...p.data.subarray((y * p.width + 40) * 4, (y * p.width + 40) * 4 + 3)]; const last = px(p.height - 1), near = px(p.height - 40); for (let i = 0; i < 3; i++) expect(Math.abs(last[i] - near[i]), 'weicher Übergang bis zum Rand').toBeLessThan(8); }
+  });
+  test('Split View und Drehen mitten im Song: alles bleibt', async ({ page, world }) => {
+    await ready(page, world); await begin(page); await running(page); await guess(page, 1977); const s = await current(page);
+    for (const [w, h] of [[1024, 1366], [678, 1024], [375, 1024], [981, 1024], [1366, 1024]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(350); await expect(page.locator('.number')).toHaveText('1977'); expect(await problems(page), `${w}×${h}`).toEqual([]); }
+    await tap(page, 'Aufdecken'); await page.locator('.play.hung').waitFor(); await page.setViewportSize({ width: 375, height: 1024 }); await page.waitForTimeout(500); await expect(page.locator('.peg.new')).toBeVisible(); const b = await page.locator('.peg.new').boundingBox(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(375); expect((await current(page)).n).toBe(s.n); await expect(page.locator('.play.playing')).toBeVisible();
+  });
+});
 test('Drehen mitten im Song: alles bleibt', async ({ page, world }) => {
   await ready(page, world); await begin(page); await guess(page, 1977); await page.setViewportSize({ width: 852, height: 393 }); await page.waitForTimeout(400); await expect(page.locator('.number')).toHaveText('1977');
   const mid = () => page.evaluate(() => { const r = document.querySelector('.dial-rail'); return Math.round(r.scrollLeft / 22) + +r.getAttribute('aria-valuemin'); }); expect(await mid()).toBe(1977); await page.setViewportSize({ width: 393, height: 852 }); await page.waitForTimeout(400); expect(await mid()).toBe(1977);
 });
 test('Version ist sichtbar, keine Punkte, nichts von fremden Servern', async ({ page, world }) => {
   const hosts = new Set(); page.on('request', (r) => hosts.add(new URL(r.url()).host)); await ready(page, world); await expect(page.locator('.version')).toHaveText(/^Version \d+$/); await begin(page); await running(page);
-  expect([...hosts].sort()).toEqual(['127.0.0.1:4173', 'accounts.spotify.com', 'api.spotify.com', 'musicbrainz.org']);
+  expect([...hosts].sort()).toEqual(['127.0.0.1:4173', 'accounts.spotify.com', 'api.spotify.com', 'mosaic.scdn.co', 'musicbrainz.org']);
 });
 raw.describe('Service Worker', () => {
   raw.use({ serviceWorkers: 'allow', ...(({ safe, ...s }) => s)(SIZES.gross) });

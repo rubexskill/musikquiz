@@ -1,4 +1,4 @@
-// Gemeinsamer Zustand: Sets, Songs, Jahre, laufende Runde. Alles überlebt Schließen und App-Wechsel.
+// Gemeinsamer Zustand: Bibliothek, Auswahl, Sets, Songs, Jahre, laufende Runde. Alles überlebt Schließen und App-Wechsel.
 import { db, local } from './store.js';
 import { dedupe } from './pool.js';
 import { MusicBrainz, RULES, isrcYear, resolveYears } from './years.js';
@@ -7,47 +7,121 @@ export const bus = new EventTarget();
 export const emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));
 export const on = (name, fn) => { bus.addEventListener(name, fn); return () => bus.removeEventListener(name, fn); };
 
-export const S = { sets: [], tracks: new Map(), years: new Map(), fixes: new Map(), round: null };
-const PREFS = { size: 10, start: 'random', timer: 0, set: null, best: 0, streak: 0, hintSeen: false };
+const ALWAYS = 9999; // „bis heute“ bleibt auch im nächsten Jahr „heute“
+export const S = { lists: [], sets: [], tracks: new Map(), years: new Map(), fixes: new Map(), excluded: new Set(), played: { year: [], title: [] }, hearts: null, round: null, sel: null };
+const PREFS = { mode: 'year', ask: 'both', how: 'knew', size: 10, start: 'random', timer: 0, best: 0, streak: 0, bestT: 0, streakT: 0, hintSeen: false, lag: 0 };
 export const pref = (k) => local.get('pref', {})[k] ?? PREFS[k];
 export const setPref = (k, v) => { local.set('pref', { ...local.get('pref', {}), [k]: v }); emit('pref', k); };
+// Jeder Modus hat seine eigene Serie und seinen eigenen Bestwert.
+export const streakOf = (mode) => pref(mode === 'title' ? 'streakT' : 'streak');
+export const bestOf = (mode) => pref(mode === 'title' ? 'bestT' : 'best');
+export const setStreak = (mode, n) => { const t = mode === 'title' ? 'T' : ''; setPref(`streak${t}`, n); if (n > pref(`best${t}`)) setPref(`best${t}`, n); };
 
 export const boot = async () => {
-  const [sets, tracks, years, fixes] = await Promise.all(['sets', 'tracks', 'years', 'fixes'].map((s) => db.all(s)));
-  S.sets = sets.sort((a, b) => a.at - b.at);
+  const [lists, sets, tracks, years, fixes, meta] = await Promise.all(['lists', 'sets', 'tracks', 'years', 'fixes', 'meta'].map((s) => db.all(s)));
+  const listOf = (id) => meta.find((m) => m.id === id)?.list ?? [];
   S.tracks = new Map(tracks.map((t) => [t.id, t]));
   S.years = new Map(years.filter((y) => y.rules === RULES).map((y) => [y.k, y]));
   S.fixes = new Map(fixes.map((f) => [f.k, f.year]));
-  S.round = local.get('round');
+  S.lists = lists; S.sets = sets;
+  S.excluded = new Set(listOf('excluded')); S.played = { year: listOf('played-year'), title: listOf('played-title') };
+  S.hearts = meta.find((m) => m.id === 'hearts') ?? null;
+  S.round = local.get('round'); S.sel = local.get('sel');
+  if (sets.some((s) => s.lists.some((l) => l.ids))) await upgrade(sets);
+  S.lists.sort((a, b) => a.at - b.at); S.sets.sort((a, b) => a.at - b.at);
+  const have = new Set(S.lists.map((l) => l.id));
+  S.sel = { ...freshSel(), ...S.sel }; S.sel.lists = S.sel.lists.filter((id) => have.has(id));
 };
 
-// ---- Sets ----
-export const currentSet = () => S.sets.find((s) => s.id === pref('set')) ?? S.sets[0] ?? null;
-export const saveSet = (set) => { pools.delete(set.id); emit('sets'); return db.put('sets', set); };
-export const createSet = (name) => {
-  const now = new Date().getFullYear();
-  const set = { id: `s${Date.now().toString(36)}`, at: Date.now(), name, lists: [], excluded: [], played: [], balance: 100, from: 1950, to: now };
-  S.sets.push(set); setPref('set', set.id); saveSet(set);
-  return set;
+// Version 1 kannte nur Sets mit eigenen Playlists. Daraus wird die gemeinsame Bibliothek; nichts geht verloren.
+const upgrade = async (sets) => {
+  const byId = new Map(S.lists.map((l) => [l.id, l])), wanted = local.get('pref', {}).set;
+  for (const set of sets) {
+    for (const l of set.lists) if (l.ids && !((byId.get(l.id)?.at ?? 0) >= l.at)) byId.set(l.id, { ...l, img: '' });
+    const year = new Date(set.at).getFullYear();
+    Object.assign(set, { lists: set.lists.map((l) => l.id ?? l), to: set.to >= year ? ALWAYS : set.to });
+    (set.excluded ?? []).forEach((k) => S.excluded.add(k));
+    S.played.year = [...new Set([...S.played.year, ...(set.played ?? [])])];
+    if (S.round?.setId === set.id && !S.round.sel) Object.assign(S.round, { mode: 'year', sel: { ...pickOf(set), name: set.name } });
+    if (set.id === wanted || !S.sel) S.sel = pickOf(set);
+    delete set.excluded; delete set.played;
+  }
+  S.lists = [...byId.values()]; S.sets = sets.filter((s) => s.lists.length);
+  await db.putAll('lists', S.lists); await note('excluded', [...S.excluded]); await note('played-year', S.played.year);
+  local.set('sel', S.sel); if (S.round) local.set('round', S.round);
+  for (const s of sets) await (s.lists.length ? db.put('sets', s) : db.del('sets', s.id));
 };
-export const markPlayed = (set, k) => { set.played = set.played.filter((x) => x !== k).concat(k); return db.put('sets', set); };
-export const deleteSet = (set) => { S.sets = S.sets.filter((s) => s !== set); if (S.round?.setId === set.id) saveRound(null); emit('sets'); return db.del('sets', set.id); };
+const note = (id, list) => db.put('meta', { id, list });
+const pickOf = (set) => ({ lists: [...set.lists], balance: set.balance, from: set.from, to: set.to, set: set.id });
+const freshSel = () => ({ lists: [], balance: 100, from: 1900, to: ALWAYS, set: null });
+export const lastYear = (sel) => Math.min(new Date().getFullYear(), sel.to);
 
-// Alle Songs eines Sets ohne Doppelte. Wird gemerkt, bis sich das Set ändert.
-const pools = new Map();
-export const songsOf = (set) => {
-  if (!set) return [];
-  if (!pools.has(set.id)) pools.set(set.id, dedupe(set.lists.flatMap((l) => l.ids.map((id) => S.tracks.get(id)).filter(Boolean))));
-  return pools.get(set.id);
+// ---- Auswahl: welche Playlists dran sind und wie gemischt wird ----
+const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+export const saveSel = () => {
+  local.set('sel', S.sel);
+  const set = S.sets.find((s) => s.id === S.sel.set);
+  if (set) { Object.assign(set, { balance: S.sel.balance, from: S.sel.from, to: S.sel.to }); db.put('sets', set); }
+  emit('sel');
 };
+export const choose = (ids) => {
+  const set = S.sets.find((s) => same(s.lists, ids));
+  S.sel = set ? pickOf(set) : { ...S.sel, lists: ids, set: null }; saveSel();
+};
+export const useSet = (set) => { S.sel = pickOf(set); saveSel(); };
+export const toggleList = (id) => choose(S.sel.lists.includes(id) ? S.sel.lists.filter((x) => x !== id) : [...S.sel.lists, id]);
+export const nameOf = (l) => l.own || l.name;
+const chosen = (sel) => S.lists.filter((l) => sel.lists.includes(l.id));
+// Vorschlag für den Namen einer Auswahl, aus den Namen der Playlists.
+export const suggest = (sel = S.sel) => {
+  const n = chosen(sel).map(nameOf);
+  if (!n.length) return 'Keine Playlist';
+  if (n.length === S.lists.length && n.length > 2) return 'Alle Playlists';
+  const all = n.join(' + ');
+  return all.length <= 30 || n.length === 1 ? all : `${n[0]} + ${n.length - 1} weitere`;
+};
+export const selName = (sel = S.sel) => sel.name ?? S.sets.find((s) => s.id === sel.set)?.name ?? suggest(sel);
+export const saveAsSet = (name) => {
+  const set = { id: `s${Date.now().toString(36)}`, at: Date.now(), name, ...S.sel, lists: [...S.sel.lists] }; delete set.set;
+  S.sets.push(set); S.sel.set = set.id; saveSel(); return set;
+};
+export const renameSet = (set, name) => { set.name = name; emit('sel'); return db.put('sets', set); };
+export const deleteSet = (set) => { S.sets = S.sets.filter((s) => s !== set); if (S.sel.set === set.id) S.sel.set = null; saveSel(); return db.del('sets', set.id); };
 
-export const addList = async (set, p) => {
+// ---- Bibliothek ----
+export const keepList = async (p, { select = true } = {}) => {
   for (const t of p.tracks) S.tracks.set(t.id, t);
   await db.putAll('tracks', p.tracks);
-  const entry = { id: p.id, name: p.name, url: p.url, total: p.total, skipped: p.skipped, ids: p.tracks.map((t) => t.id), at: Date.now() };
-  const i = set.lists.findIndex((l) => l.id === p.id);
-  if (i >= 0) set.lists[i] = entry; else set.lists.push(entry);
-  await saveSet(set);
+  const old = S.lists.find((l) => l.id === p.id);
+  const entry = { id: p.id, name: p.name, own: old?.own ?? '', img: p.img, seen: Date.now(), url: p.url, total: p.total, skipped: p.skipped, ids: p.tracks.map((t) => t.id), at: old?.at ?? Date.now(), read: Date.now() };
+  if (old) S.lists[S.lists.indexOf(old)] = entry; else S.lists.push(entry);
+  await db.put('lists', entry); pools.clear();
+  if (select && !S.sel.lists.includes(p.id)) choose([...S.sel.lists, p.id]); else emit('sel');
+  return entry;
+};
+export const editList = (l, change) => { Object.assign(l, change); emit('sel'); return db.put('lists', l); };
+export const dropList = async (l) => {
+  S.lists = S.lists.filter((x) => x !== l); pools.clear();
+  for (const s of S.sets.filter((x) => x.lists.includes(l.id))) { s.lists = s.lists.filter((x) => x !== l.id); await (s.lists.length ? db.put('sets', s) : deleteSet(s)); }
+  choose(S.sel.lists.filter((x) => x !== l.id));
+  await db.del('lists', l.id);
+};
+
+// Alle Songs einer Auswahl ohne Doppelte. Wird gemerkt, bis sich eine Playlist ändert.
+const pools = new Map();
+export const songsOf = (sel) => {
+  if (!sel) return [];
+  const key = [...sel.lists].sort().join();
+  if (!pools.has(key)) { if (pools.size > 6) pools.clear(); pools.set(key, dedupe(chosen(sel).flatMap((l) => l.ids.map((id) => S.tracks.get(id)).filter(Boolean)))); }
+  return pools.get(key);
+};
+export const exclude = (k, out) => { if (out) S.excluded.add(k); else S.excluded.delete(k); emit('sel'); return note('excluded', [...S.excluded]); };
+export const markPlayed = (mode, k) => { S.played[mode] = S.played[mode].filter((x) => x !== k).concat(k); return note(`played-${mode}`, S.played[mode]); };
+// Der Pool ist durch: Nur die zuletzt gespielten Songs bleiben gesperrt, damit nichts direkt noch einmal kommt.
+export const startOver = (mode, fits) => {
+  const mine = new Set(fits.map((e) => e.k)), last = new Set(S.played[mode].filter((k) => mine.has(k)).slice(-Math.min(5, fits.length - 1)));
+  S.played[mode] = S.played[mode].filter((k) => !mine.has(k) || last.has(k));
+  return fits.filter((e) => !last.has(e.k));
 };
 
 // ---- Jahre ----
@@ -66,15 +140,17 @@ export const fixYear = (song, year) => {
 
 export const mb = new MusicBrainz();
 
-// Hintergrund-Prüfung der Jahre. Läuft immer für das gewählte Set und meldet sich über „years“.
-export const job = { set: null, total: 0, done: 0, status: 'idle', stop: null };
+// Hintergrund-Prüfung der Jahre. Läuft immer für die aktuelle Auswahl und meldet sich über „years“.
+export const job = { key: null, total: 0, done: 0, status: 'idle', stop: null };
 const step = (status) => { job.status = status; emit('years'); };
-export const checkYears = async (set) => {
-  if (!set) return;
-  const all = songsOf(set), open = all.filter((s) => !S.years.has(s.k) && !S.fixes.has(s.k));
-  if (job.set === set.id && job.stop && job.total === all.length) return;
+const jobKey = (sel) => [...sel.lists].sort().join();
+export const isJobOf = (sel) => job.key === jobKey(sel);
+export const checkYears = async (sel) => {
+  if (!sel?.lists.length) return;
+  const all = songsOf(sel), open = all.filter((s) => !S.years.has(s.k) && !S.fixes.has(s.k));
+  if (isJobOf(sel) && job.stop && job.total === all.length) return;
   job.stop?.abort();
-  Object.assign(job, { set: set.id, total: all.length, done: all.length - open.length, stop: null });
+  Object.assign(job, { key: jobKey(sel), total: all.length, done: all.length - open.length, stop: null });
   if (!open.length) return step('done');
   const stop = job.stop = new AbortController();
   // Gemischte Reihenfolge, damit die ersten geprüften Songs schon eine bunte Runde ergeben.
@@ -119,10 +195,10 @@ export const originOf = async (song) => {
 export const saveRound = (r = S.round) => { S.round = r; if (r) local.set('round', r); else local.del('round'); };
 
 // Songs, die jetzt gezogen werden dürfen.
-export const candidates = (set, { unchecked = false } = {}) => {
-  const no = new Set(set.excluded), old = new Set(set.played);
-  const all = songsOf(set).filter((s) => !no.has(s.k)).map((s) => ({ k: s.k, song: s, ...yearOf(s) }));
-  const fits = all.filter((e) => (e.known || unchecked) && e.year >= set.from && e.year <= set.to);
+export const candidates = (sel, { unchecked = false, mode = 'year' } = {}) => {
+  const old = new Set(S.played[mode]);
+  const all = songsOf(sel).filter((s) => !S.excluded.has(s.k)).map((s) => ({ k: s.k, song: s, ...yearOf(s) }));
+  const fits = all.filter((e) => (e.known || unchecked) && e.year >= sel.from && e.year <= sel.to);
   return { fits, fresh: fits.filter((e) => !old.has(e.k)), open: all.filter((e) => !e.known).length };
 };
 export const findSong = (k, id) => { const t = S.tracks.get(id); return t ? { ...t, k } : null; };

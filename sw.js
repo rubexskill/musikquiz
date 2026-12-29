@@ -2,8 +2,8 @@
 // GitHub-Pages-Seiten eines Kontos denselben Speicher teilen: fremde Einträge bleiben unberührt.
 importScripts('version.js');
 const CACHE = `jahrgang-v${self.APP_VERSION}`;
-const FILES = ['./', 'version.js', 'manifest.webmanifest', 'css/app.css', 'fonts/jost.woff2', 'fonts/jost-ext.woff2', 'icons/icon-180.png', 'icons/icon-192.png',
-  ...['app', 'dial', 'errors', 'fx', 'game', 'lists', 'nav', 'play', 'player', 'pool', 'setup', 'spotify', 'state', 'store', 'text', 'ui', 'years'].map((f) => `js/${f}.js`)];
+const FILES = ['./', 'version.js', 'manifest.webmanifest', 'css/app.css', 'css/cards.css', 'css/play.css', 'fonts/jost.woff2', 'fonts/jost-ext.woff2', 'fonts/jost-italic.woff2', 'icons/icon-180.png', 'icons/icon-192.png',
+  ...['app', 'card', 'deck', 'detail', 'dial', 'errors', 'fx', 'game', 'heart', 'line', 'lists', 'lyrics', 'nav', 'picture', 'play', 'player', 'pool', 'setup', 'spotify', 'state', 'store', 'text', 'ui', 'years'].map((f) => `js/${f}.js`)];
 
 const fill = async () => {
   const c = await caches.open(CACHE);

@@ -18,4 +18,6 @@ const store = (page, name) => page.evaluate((s) => new Promise((ok) => { const r
 const allYears = (page, n = 100) => expect.poll(async () => (await store(page, 'years')).length, { timeout: 60000 }).toBeGreaterThanOrEqual(n);
 // Musik läuft und die App hat das geprüft.
 const running = (page) => expect(page.locator('.play.playing .status')).toHaveText('');
-module.exports = { ...M, test, expect, round, current, tap, store, allYears, running };
+// Nur Songs mit eindeutigem Jahr: Zeigt Spotify genau ein Jahr später, sind Single- und Album-Jahr beide richtig (siehe years.js).
+const sure = (world) => { world.lists['3cEYpjA9oz9GiPac4AsH4n'].items = M.ALL.filter((t) => parseInt(t.api.album.release_date, 10) - t.orig !== 1).map((t) => t.api); };
+module.exports = { ...M, sure, test, expect, round, current, tap, store, allYears, running };

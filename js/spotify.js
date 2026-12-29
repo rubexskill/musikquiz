@@ -4,7 +4,7 @@ import { AppError } from './errors.js';
 import { db, local } from './store.js';
 
 const ACCOUNTS = 'https://accounts.spotify.com', API = 'https://api.spotify.com/v1';
-const SCOPES = 'playlist-read-private playlist-read-collaborative user-read-playback-state user-modify-playback-state user-read-currently-playing';
+const BASE = 'playlist-read-private playlist-read-collaborative user-read-playback-state user-modify-playback-state user-read-currently-playing';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const b64url = (buf) => b64(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -24,7 +24,7 @@ const vault = async () => {
   return k;
 };
 const save = async (s) => {
-  session = s; local.set('signedIn', true);
+  session = s; local.set('signedIn', true); local.set('scope', s.scope);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await vault(), new TextEncoder().encode(JSON.stringify(s)));
   local.set('session', { iv: b64(iv), data: b64(data) });
@@ -36,6 +36,8 @@ const load = async () => {
   catch { return null; }
 };
 export const signedIn = () => local.get('signedIn', false) && !!clientId();
+// Welche Erlaubnisse hat Spotify gegeben? Zusätzliche werden erst erfragt, wenn man sie braucht.
+export const allowed = (scope) => local.get('scope', BASE).split(' ').includes(scope);
 export const signOut = () => { session = null; local.del('session'); local.del('signedIn'); };
 
 const timed = async (url, init = {}, ms = 10000) => {
@@ -52,13 +54,14 @@ const tokenRequest = async (params) => {
   if (r.status === 429) throw new AppError('rate', { retryAfter: +r.headers.get('Retry-After') || 60 });
   throw new AppError(r.status >= 500 ? 'server' : 'login');
 };
-const keep = (j, old) => save({ access: j.access_token, refresh: j.refresh_token ?? old?.refresh, exp: Date.now() + (j.expires_in ?? 3600) * 1000 });
+const keep = (j, old) => save({ scope: j.scope ?? old?.scope ?? BASE, access: j.access_token, refresh: j.refresh_token ?? old?.refresh, exp: Date.now() + (j.expires_in ?? 3600) * 1000 });
 
-export const login = async () => {
+export const login = async (extra = []) => {
+  const scope = [...new Set([...BASE.split(' '), ...local.get('scope', BASE).split(' '), ...(Array.isArray(extra) ? extra : [])])].join(' ');
   const verifier = random(48), state = random(12);
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   local.set('pkce', { verifier, state });
-  location.assign(`${ACCOUNTS}/authorize?${new URLSearchParams({ client_id: clientId(), response_type: 'code', redirect_uri: redirectUri(), code_challenge_method: 'S256', code_challenge: challenge, state, scope: SCOPES })}`);
+  location.assign(`${ACCOUNTS}/authorize?${new URLSearchParams({ client_id: clientId(), response_type: 'code', redirect_uri: redirectUri(), code_challenge_method: 'S256', code_challenge: challenge, state, scope })}`);
 };
 
 // Rückweg von Spotify. Rückgabe: null (kein Rückweg), 'ok', 'denied' oder 'elsewhere'.
@@ -129,6 +132,15 @@ export const api = async (method, path, { query, body, timeout = 10000 } = {}) =
   }
 };
 
+// Alle Seiten einer Liste einsammeln.
+const pages = async (path, limit, query, each) => {
+  for (let offset = 0; ; offset += limit) {
+    const page = await api('GET', path, { query: { ...query, limit, offset }, timeout: 20000 });
+    each(page?.items ?? [], page?.total ?? 0, offset);
+    if (!page?.next || !page.items?.length) return;
+  }
+};
+
 // ---- Playlists ----
 export const parseLinks = (text) => {
   const ids = [...String(text).matchAll(/(?:open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(?:user\/[^/\s]+\/)?playlist\/|spotify:(?:user:[^:\s]+:)?playlist:)([A-Za-z0-9]{16,40})/g)].map((m) => m[1]);
@@ -136,7 +148,7 @@ export const parseLinks = (text) => {
   throw new AppError(/spotify\.link|spoti\.fi/i.test(text) ? 'shortlink' : 'link');
 };
 
-const bestImage = (images = []) => ([...images].sort((a, b) => (a.width ?? 0) - (b.width ?? 0)).find((i) => (i.width ?? 0) >= 300) ?? images[0])?.url ?? '';
+export const bestImage = (images = []) => ([...images].sort((a, b) => (a.width ?? 0) - (b.width ?? 0)).find((i) => (i.width ?? 0) >= 300) ?? images[0])?.url ?? '';
 export const toTrack = (it) => {
   const t = it?.item ?? it?.track;
   if (!t || t.type !== 'track' || it.is_local || t.is_local || !t.id || t.is_playable === false) return null;
@@ -151,22 +163,40 @@ export const toTrack = (it) => {
 export const readPlaylist = async (id, onProgress) => {
   const editorial = id.startsWith('37i9dQZ');
   try {
-    const head = await api('GET', `/playlists/${id}`, { query: { fields: 'id,name,owner(id,display_name),external_urls' } });
-    if (head?.owner?.id === 'spotify') throw new AppError('editorial');
+    const head = await playlistHead(id);
+    if (head.owner === 'spotify') throw new AppError('editorial');
     const tracks = [];
-    let total = 0, skipped = 0;
-    for (let offset = 0; ; offset += 100) {
-      const page = await api('GET', `/playlists/${id}/items`, { query: { limit: 100, offset, additional_types: 'track' }, timeout: 20000 });
-      total = page?.total ?? 0;
-      for (const it of page?.items ?? []) { const t = toTrack(it); if (t && t.artists.length) tracks.push(t); else skipped++; }
+    let count = 0, skipped = 0;
+    await pages(`/playlists/${id}/items`, 100, { additional_types: 'track' }, (items, total, offset) => {
+      count = total;
+      for (const it of items) { const t = toTrack(it); if (t && t.artists.length) tracks.push(t); else skipped++; }
       onProgress?.(Math.min(offset + 100, total), total);
-      if (!page?.next || !page.items?.length) break;
-    }
+    });
     if (!tracks.length) throw new AppError('empty');
-    return { id, name: head?.name || 'Playlist', url: head?.external_urls?.spotify ?? `https://open.spotify.com/playlist/${id}`, total, skipped, tracks };
+    return { id, name: head.name, img: head.img, url: head.url, total: count, skipped, tracks };
   } catch (e) {
     if ((e.code === 'missing' || e.code === 'restricted') && editorial) throw new AppError('editorial');
     if (e.code === 'restricted') throw new AppError('missing');
     throw e;
   }
+};
+
+// Name und Cover. Cover-Adressen von Playlists laufen bei Spotify nach weniger als einem Tag ab.
+export const playlistHead = async (id) => {
+  const p = await api('GET', `/playlists/${id}`, { query: { fields: 'id,name,images,owner(id),external_urls' } });
+  return { name: p?.name || 'Playlist', img: bestImage(p?.images ?? []), owner: p?.owner?.id, url: p?.external_urls?.spotify ?? `https://open.spotify.com/playlist/${id}` };
+};
+export const myPlaylists = async () => {
+  const out = [];
+  await pages('/me/playlists', 50, {}, (items) => out.push(...items.filter(Boolean).map((p) => ({ id: p.id, name: p.name || 'Playlist', img: bestImage(p.images ?? []), owner: p.owner?.id, isPublic: p.public, shared: !!p.collaborative, total: (p.items ?? p.tracks)?.total ?? null }))));
+  return out;
+};
+export const me = async () => (await api('GET', '/me'))?.id;
+export const createPlaylist = async (name, description) => (await api('POST', '/me/playlists', { body: { name, description, public: false } }))?.id;
+export const addTo = (list, uri) => api('POST', `/playlists/${list}/items`, { body: { uris: [uri] } });
+export const removeFrom = (list, uri) => api('DELETE', `/playlists/${list}/items`, { body: { items: [{ uri }] } });
+export const trackIds = async (list) => {
+  const out = [];
+  await pages(`/playlists/${list}/items`, 100, { fields: 'next,total,items(item(id))' }, (items) => out.push(...items.map((i) => (i?.item ?? i?.track)?.id).filter(Boolean)));
+  return out;
 };

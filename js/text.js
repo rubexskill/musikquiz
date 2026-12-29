@@ -81,12 +81,13 @@ export const sameArtist = (a, b) => {
   return s.every((w) => l.has(w));
 };
 
-// „Queen“ → „Q“, „The Beatles“ → „B“ (Artikel überspringen, sonst ist der Hinweis wertlos).
-export const initial = (s, skipArticle = false) => {
-  let t = String(s ?? '').trim().replace(/^[^\p{L}\p{N}]+/u, '');
-  if (skipArticle) t = t.replace(/^(the|die|der|das)\s+(?=\S)/i, '');
-  return (t[0] || '?').toLocaleUpperCase('de');
-};
+// Hinweis „J _ _ _ _   B _ _ _ _“: je Wort der erste Buchstabe, für jeden weiteren ein leeres Feld (null).
+// Satzzeichen wie in „Don’t“ oder „Mr.“ bleiben stehen.
+export const clue = (s) => String(s ?? '').normalize('NFC').trim().split(/\s+/).filter(Boolean).map((word) => {
+  let first = true;
+  return [...word].map((c) => { if (!/[\p{L}\p{N}]/u.test(c)) return c; if (first) { first = false; return c.toLocaleUpperCase('de'); } return null; });
+});
+export const clueText = (s) => clue(s).map((w) => w.map((c) => c ?? '_').join(' ')).join('   ');
 
 export const dedupeKey = (t) => {
   const { base, kind } = splitTitle(t.title);

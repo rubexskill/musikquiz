@@ -1,0 +1,16 @@
+/* Feste Farbe je Jahrzehnt. --dec ist die Farbe für Balken und Akzente, --c1/--c2 der Verlauf der Karte. */
+.d1950 { --dec: #f75e54; --c1: #fc7964; --c2: #e84652; } .d1960 { --dec: #ff9f3d; --c1: #ffb66a; --c2: #f8871e; }
+.d1970 { --dec: #f8e048; --c1: #fdf279; --c2: #f3ca13; } .d1980 { --dec: #4ed061; --c1: #65dc85; --c2: #52bd37; }
+.d1990 { --dec: #75e7e0; --c1: #94f3f1; --c2: #62d8c9; } .d2000 { --dec: #48a0f4; --c1: #6dacf9; --c2: #2f8fe6; }
+.d2010 { --dec: #a274e6; --c1: #b98af0; --c2: #9169e2; } .d2020 { --dec: #ff98c7; --c1: #ffb3ce; --c2: #ef86c1; }
+
+/* Alle Maße in Prozent der Kartenbreite, damit die Karte in jeder Größe gleich aussieht. */
+.card { position: relative; display: block; aspect-ratio: 1; container-type: inline-size; color: #0d0f0e; text-align: center; }
+.c-in { position: absolute; inset: 0; display: grid; grid-template: 25cqw minmax(0, 1fr) 25cqw / minmax(0, 1fr); justify-items: center; align-items: center; padding: 3cqw 6.5cqw; border-radius: 8cqw; overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, transparent 0 33cqw, #ffffff1f 33.3cqw 33.8cqw, transparent 34.1cqw 39cqw, #ffffff1a 39.3cqw 39.8cqw, transparent 40.1cqw 45cqw, #ffffff14 45.3cqw 45.8cqw, transparent 46.1cqw), linear-gradient(160deg, var(--c1), var(--c2)); box-shadow: inset 0 0 0 .5cqw #ffffff24, 0 3cqw 9cqw -4cqw #000b; }
+.c-artist, .c-title, .c-song { max-width: 100%; font-size: calc(var(--f) * 1cqw); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--l, 2); overflow: hidden; text-wrap: balance; }
+.c-artist { font-weight: 700; line-height: 1.12; letter-spacing: -.005em; }
+.c-year { font-size: 34.5cqw; font-weight: 800; line-height: .9; letter-spacing: -.05em; margin-left: -.05em; white-space: nowrap; }
+.c-title { font-style: italic; font-weight: 500; line-height: 1.15; padding-inline: .1em; }
+.c-song { font-weight: 800; line-height: 1.06; padding-top: .16em; letter-spacing: -.02em; }
+.card.title .c-in { grid-template-rows: 25cqw minmax(0, 1fr); padding-bottom: 12cqw; }

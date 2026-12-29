@@ -1,9 +1,11 @@
 // Start: Speicher laden, Rückkehr von Spotify behandeln, richtigen Bildschirm zeigen.
-import { S, boot, setPref, currentSet } from './state.js';
-import { h, sheet, toast, watchKeyboard, withLimit, button } from './ui.js';
+import { S, boot } from './state.js';
+import { button, fillScreen, h, lockZoom, sheet, toast, watchKeyboard, withLimit } from './ui.js';
 import { explain } from './errors.js';
 import { finishLogin, redirectUri } from './spotify.js';
+import { local } from './store.js';
 import { go, here } from './nav.js';
+import { resumeHeart } from './heart.js';
 import './lists.js';
 import './play.js';
 import './setup.js';
@@ -29,7 +31,7 @@ const workers = async () => {
 };
 
 (async () => {
-  watchKeyboard();
+  watchKeyboard(); lockZoom(); fillScreen();
   history.replaceState({ name: 'home', depth: 0 }, '');
   // Nach dem stillen Neuladen für eine neue Version auf der Startseite bleiben.
   const stay = sessionStorage.getItem('jahrgang.stay'); sessionStorage.removeItem('jahrgang.stay');
@@ -42,12 +44,14 @@ const workers = async () => {
     try { result = await withLimit(finishLogin(new URL(url).search), 15000, Object.assign(new Error(), { code: 'timeout' })); } catch (e) { error = e; }
     if (result === 'elsewhere') self.LOGIN_URL = url;
   }
-  if (S.sets.length && currentSet()) setPref('set', currentSet().id);
   if (result === 'elsewhere') go('elsewhere', null, { replace: true });
-  else { go('home', null, { replace: true }); if (S.round && !stay && !error && result !== 'denied') go('play'); }
+  else { go('home', null, { replace: true }); if (S.round && !stay && !error && (result !== 'denied' || local.get('pendingHeart'))) go('play'); }
   if (error) problem(error);
-  if (result === 'ok' && currentSet()?.lists.length) toast('Mit Spotify verbunden');
-  if (result === 'denied') toast('Spotify wurde nicht verbunden');
+  // Kam die Anmeldung vom Herz, wird der Song jetzt gemerkt.
+  if (!(result === 'ok' || result === 'denied') || !(await resumeHeart(result === 'ok'))) {
+    if (result === 'ok' && S.lists.length) toast('Mit Spotify verbunden');
+    if (result === 'denied') toast('Spotify wurde nicht verbunden');
+  }
   navigator.storage?.persist?.().catch(() => {});
   workers().catch(() => {});
 })();

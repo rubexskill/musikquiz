@@ -1,4 +1,4 @@
-const { test, expect, World, APP, CLIENT, SIZES, signIn, addPlaylist, home, begin, ready, tap, current, asApp } = require('./base.cjs');
+const { test, expect, World, APP, CLIENT, SIZES, signIn, addPlaylist, home, begin, ready, tap, current, asApp, running } = require('./base.cjs');
 const crypto = require('node:crypto');
 
 test('Anmeldung mit PKCE: ohne Secret, mit Prüfwert, richtige Rückadresse', async ({ page, world }) => {
@@ -17,17 +17,17 @@ test('Token liegt nie im Klartext im Speicher und überlebt Schließen', async (
 });
 test('Abgelaufener Token wird still erneuert, auch der neue Refresh-Token zählt', async ({ page, world }) => {
   world.expires = 30; await ready(page, world); await begin(page);
-  await tap(page, 'Später im Song'); await page.waitForTimeout(300); await expect(page.locator('.play.playing')).toBeVisible();
+  await tap(page, 'Überspringen'); await page.waitForTimeout(1600); await expect(page.locator('.play.playing')).toBeVisible();
   expect(world.count(/TOKEN refresh_token/)).toBeGreaterThan(1); await expect(page.locator('.errcard')).toHaveCount(0);
 });
 test('401 mitten im Spiel: einmal erneuern und weiter', async ({ page, world }) => {
-  await ready(page, world); await begin(page); world.valid.clear();
-  await tap(page, 'Nochmal hören'); await expect.poll(() => world.count(/TOKEN refresh_token/)).toBe(1);
+  await ready(page, world); await begin(page); await running(page); world.valid.clear();
+  await tap(page, '15 Sekunden vor'); await expect.poll(() => world.count(/TOKEN refresh_token/)).toBe(1);
   await expect.poll(() => world.player.is_playing).toBe(true); await expect(page.locator('.errcard')).toHaveCount(0);
 });
 test('Anmeldung endgültig abgelaufen: klare Meldung, neu verbinden, Runde geht an derselben Stelle weiter', async ({ page, world }) => {
-  await ready(page, world); await begin(page); const song = await current(page); world.valid.clear(); world.refresh = 'widerrufen';
-  await tap(page, 'Nochmal hören'); await expect(page.getByText('Spotify-Anmeldung abgelaufen')).toBeVisible();
+  await ready(page, world); await begin(page); await running(page); const song = await current(page); world.valid.clear(); world.refresh = 'widerrufen';
+  await tap(page, '15 Sekunden vor'); await expect(page.getByText('Spotify-Anmeldung abgelaufen')).toBeVisible();
   await tap(page, 'Neu verbinden'); await expect(page.locator('.play')).toBeVisible(); expect((await current(page)).n).toBe(song.n);
 });
 test('Falsche Client ID und Abbruch werden verständlich gemeldet', async ({ page, world }) => {

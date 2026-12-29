@@ -1,16 +1,18 @@
 // Startseite, Einrichtung und Einstellungen.
-import { S, checkYears, createSet, currentSet, pref, saveRound, setPref, songsOf, wipeAll } from './state.js';
+import { S, bestOf, checkYears, pref, saveRound, selName, setPref, songsOf, wipeAll } from './state.js';
 import { button, confirmSheet, errorCard, h, icon, iconButton, put, segmented, sheet, toast } from './ui.js';
 import { back, go, screen } from './nav.js';
 import { clientId, finishLogin, login, redirectUri, setClientId, signOut, signedIn, validClientId } from './spotify.js';
-import { devices, forget, usable } from './player.js';
+import { devices, forget, isPad, thisDevice, usable } from './player.js';
 import { flame, startRound } from './play.js';
-import { freeName, setsSheet } from './lists.js';
+import { plural } from './lists.js';
 import { local } from './store.js';
 import { position } from './game.js';
+import { cardLine } from './line.js';
+import { decadeName } from './pool.js';
 
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-const isPhone = () => /iPhone|iPod/.test(navigator.userAgent);
+const isHand = () => isPad() || /iPhone|iPod/.test(navigator.userAgent);
 const version = () => h('p', { class: 'version' }, `Version ${self.APP_VERSION}`);
 
 const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast('Kopiert'); } catch { toast('Bitte markieren und kopieren'); } };
@@ -32,39 +34,64 @@ const pasteLogin = () => sheet('Anmeldung hängt?', (close) => {
   }, 'main'))];
 });
 
+// Schmuck auf der Startseite: je Jahrzehnt eine Karte an der Schnur. Antippen lässt sie schaukeln.
+const decades = () => {
+  const line = cardLine({ max: innerWidth < 700 ? 112 : 170, all: true, top: 16 });
+  line.set([5, 6, 7, 8, 9, 10, 11, 12].map((d) => { const y = 1900 + d * 10; return { id: `deko${y}`, year: y, card: h('span', { class: `card deco d${y}` }, h('span', { class: 'c-in' }, h('strong', { class: 'c-year' }, decadeName(y)))) }; }), 'deko1980');
+  line.calmDown(); line.el.setAttribute('aria-hidden', 'true'); line.el.classList.add('deko');
+  return line;
+};
+
 screen('home', () => {
   if (!clientId() || !signedIn()) return welcome();
-  const set = currentSet();
-  if (!set?.lists.length) return firstSet(set);
-  checkYears(set);
-  const r = S.round, live = r && !r.done && S.sets.some((s) => s.id === r.setId);
+  if (!S.lists.length) return firstList();
+  checkYears(S.sel);
+  const r = S.round, live = r && !r.done, line = decades(), n = songsOf(S.sel).length;
   const nav = (name, text, to) => h('button', { type: 'button', class: 'tool', onclick: () => go(to) }, icon(name, 26), h('span', {}, text));
-  return h('div', { class: 'home' },
-    h('div', { class: 'cover-art', 'aria-hidden': 'true' }, h('span', { class: 'vinyl' }, h('i', { class: 'shine' }), h('i', { class: 'label' }))),
-    h('header', { class: 'brand' }, h('h1', {}, 'Jahrgang'), pref('best') > 0 && h('p', {}, flame(pref('best')), 'Längste Serie')),
-    h('div', { class: 'cta' },
-      h('button', { type: 'button', class: 'pickset', onclick: setsSheet }, h('span', {}, 'Set'), h('b', {}, set.name), h('small', {}, `${songsOf(set).length} Songs`), icon('next', 20)),
-      live ? [button(`Weiterspielen (Song ${Math.max(1, position(r))}${r.size ? ` von ${r.size}` : ''})`, () => go('play'), 'main'), button('Neue Runde', () => confirmSheet('Neue Runde?', 'Die laufende Runde wird beendet. Eure Serie bleibt.', 'Neue Runde starten', () => { saveRound(null); go('home', null, { replace: true }); }), 'quiet')]
-        : [segmented([[10, '10 Songs'], [20, '20 Songs'], [0, 'Endlos']], pref('size'), (v) => setPref('size', v), 'Länge der Runde'), button('Runde starten', () => startRound(), 'main')]),
-    h('nav', { class: 'tools' }, nav('pen', 'Set anpassen', 'edit'), nav('clock', 'Verlauf', 'history'), nav('gear', 'Einstellungen', 'settings')), version());
+  const set = h('div', { class: 'cta' }), again = () => { paint(); };
+  const mode = (key, title, text) => h('button', { type: 'button', class: 'mode', role: 'radio', 'aria-checked': pref('mode') === key, onclick: () => { setPref('mode', key); again(); } }, h('b', {}, title), h('span', {}, text));
+  const best = h('p', { class: 'best' });
+  const paint = () => {
+    const title = pref('mode') === 'title', top = bestOf(live ? r.mode : pref('mode'));
+    put(best, top > 0 ? [flame(top), 'Längste Serie'] : 'Songs hören, Jahr raten, gemeinsam.');
+    put(set,
+      live ? [
+        h('div', { class: 'resume' }, h('b', {}, r.mode === 'title' ? 'Titel & Künstler' : 'Jahr raten'), h('span', {}, `${selName(r.sel)} · Song ${Math.max(1, position(r))}${r.size ? ` von ${r.size}` : ''}`)),
+        button('Weiterspielen', () => go('play'), 'main'), button('Neue Runde', () => confirmSheet('Neue Runde?', 'Die laufende Runde wird beendet. Eure Serie bleibt.', 'Neue Runde beginnen', () => { saveRound(null); go('home', null, { replace: true }); }), 'quiet')]
+        : [
+          h('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Spielart' }, mode('year', 'Jahr raten', 'Karten an der Schnur'), mode('title', 'Titel & Künstler', 'Ohne Jahr, mit Lyrics')),
+          h('button', { type: 'button', class: 'pickset', onclick: () => go('library') }, h('span', { class: 'covs' }, icon('notes', 24)), h('div', {}, h('small', {}, 'Playlists'), h('b', {}, n ? selName() : 'Bitte auswählen')), h('span', { class: 'num' }, n ? plural(n, 'Song', 'Songs') : ''), icon('next', 20)),
+          title && h('div', { class: 'duo' }, segmented([['title', 'Titel'], ['artist', 'Künstler'], ['both', 'Beides']], pref('ask'), (v) => setPref('ask', v), 'Was wird geraten?'),
+            segmented([['knew', 'Gewusst?'], ['choice', '4 Antworten']], pref('how'), (v) => setPref('how', v), 'Wie wird geantwortet?')),
+          segmented([[10, '10 Songs'], [20, '20 Songs'], [0, 'Endlos']], pref('size'), (v) => setPref('size', v), 'Länge der Runde'),
+          button('Runde starten', () => startRound(), 'main', { disabled: !n })]);
+  };
+  paint();
+  const el = h('div', { class: 'home' }, line.el, h('div', { class: 'hero' }, h('header', { class: 'brand' }, h('h1', {}, 'Jahrgang'), best), set),
+    h('footer', { class: 'homefoot' }, h('nav', { class: 'tools' }, nav('notes', 'Playlists', 'library'), nav('clock', 'Verlauf', 'history'), nav('gear', 'Einstellungen', 'settings')), version()));
+  el.leave = () => line.stop();
+  return el;
 });
-screen('edit', () => { queueMicrotask(() => go('set', currentSet()?.id, { replace: true })); return null; });
+
+// Bildschirme vor der ersten Runde: gleiche Bühne, ein Schritt nach dem anderen.
+const first = (sub, ...kids) => {
+  const line = decades(), el = h('div', { class: 'home first' }, line.el, h('div', { class: 'hero' }, h('header', { class: 'brand' }, h('h1', {}, 'Jahrgang'), h('p', { class: 'best' }, sub)), h('div', { class: 'cta' }, kids)), h('footer', { class: 'homefoot' }, version()));
+  el.leave = () => line.stop(); return el;
+};
 
 const welcome = () => {
-  if (isPhone() && !standalone() && !local.get('browserOk')) return h('div', { class: 'home first' }, h('header', { class: 'brand' }, h('h1', {}, 'Jahrgang'), h('p', {}, 'Songs hören, Jahr raten, gemeinsam.')),
-    h('div', { class: 'cta' }, h('h2', {}, 'Zuerst auf den Home-Bildschirm'), h('ol', { class: 'steps' }, h('li', {}, 'Unten auf das Teilen-Symbol tippen (evtl. erst auf „…“).'), h('li', {}, '„Zum Home-Bildschirm“ wählen, dann „Hinzufügen“.'), h('li', {}, 'Jahrgang vom Home-Bildschirm öffnen und dort weitermachen. Safari und die App merken sich Dinge getrennt.')),
-      button('Trotzdem hier weitermachen', () => { local.set('browserOk', true); go('home', null, { replace: true }); }, 'quiet')), version());
+  const sub = 'Songs hören, Jahr raten, gemeinsam.';
+  if (isHand() && !standalone() && !local.get('browserOk')) return first(sub, h('h2', {}, 'Zuerst auf den Home-Bildschirm'), h('ol', { class: 'steps' }, h('li', {}, 'Auf das Teilen-Symbol tippen (evtl. erst auf „…“).'), h('li', {}, '„Zum Home-Bildschirm“ wählen, dann „Hinzufügen“.'), h('li', {}, 'Jahrgang vom Home-Bildschirm öffnen und dort weitermachen. Safari und die App merken sich Dinge getrennt.')),
+    button('Trotzdem hier weitermachen', () => { local.set('browserOk', true); go('home', null, { replace: true }); }, 'quiet'));
   const connect = button('Mit Spotify verbinden', () => { if (f.read()) login(); }, 'main', { disabled: !validClientId(clientId()) });
   const f = idField((ok) => { connect.disabled = !ok; });
-  return h('div', { class: 'home first' }, h('div', { class: 'scroll' }, h('header', { class: 'brand' }, h('h1', {}, 'Jahrgang'), h('p', {}, 'Songs hören, Jahr raten, gemeinsam.')),
-    h('div', { class: 'cta' }, f.el, connect, button('Woher bekomme ich die Client ID?', helpSheet, 'quiet'), local.get('pkce') && button('Anmeldung hängt?', pasteLogin, 'quiet')), version()));
+  return first(sub, f.el, connect, button('Woher bekomme ich die Client ID?', helpSheet, 'quiet'), local.get('pkce') && button('Anmeldung hängt?', pasteLogin, 'quiet'));
 };
 const helpSheet = () => sheet('Client ID anlegen', [
   h('ol', { class: 'steps' }, h('li', {}, 'developer.spotify.com/dashboard öffnen und mit eurem Premium-Konto anmelden.'), h('li', {}, '„Create app“ antippen. Name und Beschreibung sind frei wählbar.'), h('li', {}, 'Bei „Redirect URIs“ die Adresse unten einfügen und „Add“ antippen.'), h('li', {}, 'Falls gefragt „Web API“ ankreuzen. Bedingungen annehmen, „Save“.'), h('li', {}, 'Die „Client ID“ kopieren und hier eintragen. Das „Client secret“ wird nicht gebraucht.')), uriField(),
   h('a', { class: 'btn quiet', href: 'https://developer.spotify.com/dashboard', target: '_blank', rel: 'noopener' }, 'Dashboard öffnen')]);
 
-const firstSet = (set) => h('div', { class: 'home first' }, h('header', { class: 'brand' }, h('h1', {}, 'Jahrgang'), h('p', {}, 'Spotify ist verbunden.')),
-  h('div', { class: 'cta' }, h('h2', {}, 'Jetzt eine Playlist dazu'), h('p', { class: 'dimtext' }, 'In Spotify die Playlist öffnen, „Teilen“ und „Link kopieren“ antippen.'), button('Playlist hinzufügen', () => go('set', (set ?? createSet(freeName())).id), 'main'), S.sets.length > 1 && button('Anderes Set wählen', setsSheet, 'quiet'), button('Einstellungen', () => go('settings'), 'quiet')), version());
+const firstList = () => first('Spotify ist verbunden.', h('h2', {}, 'Jetzt eine Playlist dazu'), h('p', { class: 'dimtext' }, 'Per Link oder direkt aus eurem Spotify. Ihr könnt beliebig viele sammeln.'), button('Playlist hinzufügen', () => go('library', 'add'), 'main'), button('Einstellungen', () => go('settings'), 'quiet'));
 
 screen('settings', () => {
   const f = idField(), dev = h('div', { class: 'devs' });
@@ -76,21 +103,21 @@ screen('settings', () => {
     try {
       const list = (await devices()).filter(usable), want = local.get('device');
       const pick = (d) => { if (d) local.set('device', { id: d.id, name: d.name }); else local.del('device'); forget(); showDevices(); };
-      put(dev, h('ul', { class: 'list' }, [[null, 'Automatisch (dieses Handy)'], ...list.map((d) => [d, d.name])].map(([d, n]) => h('li', {}, h('button', { type: 'button', class: 'row', onclick: () => pick(d) }, h('div', {}, h('b', {}, n)), (d ? want?.name === d.name : !want) && icon('check'))))), !list.length && h('p', { class: 'dimtext' }, 'Gerade ist kein Gerät wach. Spotify dort kurz öffnen und noch einmal suchen.'));
+      put(dev, h('ul', { class: 'list' }, [[null, 'Automatisch (dort, wo Spotify gerade spielt)'], ...list.map((d) => [d, d.name])].map(([d, n]) => h('li', {}, h('button', { type: 'button', class: 'row', onclick: () => pick(d) }, h('div', {}, h('b', {}, n)), (d ? want?.name === d.name : !want) && icon('check'))))), !list.length && h('p', { class: 'dimtext' }, 'Gerade ist kein Gerät wach. Spotify dort kurz öffnen und noch einmal suchen.'));
     } catch (e) { dev.replaceChildren(errorCard(e, { login, retry: showDevices })); }
   };
   dev.append(button(local.get('device') ? `Gerät: ${local.get('device').name}` : 'Gerät: automatisch', showDevices, 'small quiet'));
   paint();
-  return h('div', { class: 'page' }, h('header', { class: 'bar' }, iconButton('back', 'Zurück', back), h('h1', {}, 'Einstellungen'), h('span')), h('div', { class: 'scroll' },
+  return h('div', { class: 'page settings' }, h('header', { class: 'bar' }, iconButton('back', 'Zurück', back), h('h1', {}, 'Einstellungen'), h('span')), h('div', { class: 'scroll' },
     h('section', {}, h('h2', {}, 'Abspielen'),
       h('div', { class: 'field' }, h('span', { class: 'lab' }, 'Song beginnt'), segmented([['begin', 'Am Anfang'], ['random', 'Zufällige Stelle']], pref('start'), (v) => setPref('start', v), 'Song beginnt')),
       h('div', { class: 'field' }, h('span', { class: 'lab' }, 'Stopp nach'), segmented([[0, 'Aus'], [30, '30 s'], [60, '60 s']], pref('timer'), (v) => setPref('timer', v), 'Stopp nach')), dev),
     h('section', {}, h('h2', {}, 'Spotify'), f.el, uriField(), conn),
-    h('section', {}, h('h2', {}, 'Gut zu wissen'), h('ul', { class: 'notes' }, h('li', {}, 'Titel und Cover stehen auch in Spotify, auf dem Sperrbildschirm und in der Dynamic Island. Die Insel lässt sich wegwischen.'), h('li', {}, 'Von Spotify erstellte Playlists sind gesperrt. Kopiert sie in eine eigene.'), h('li', {}, 'Nach sechs Monaten fragt Spotify einmal neu nach der Anmeldung.')),
-      h('p', { class: 'dimtext' }, 'Songdaten und Cover von Spotify, Erscheinungsjahre von MusicBrainz. Alles bleibt auf diesem Gerät.')),
-    h('div', { class: 'stack end' }, button('Alle Daten löschen', () => confirmSheet('Alles löschen?', 'Sets, Verlauf, korrigierte Jahre und die Spotify-Verbindung werden von diesem Gerät gelöscht.', 'Alles löschen', async () => { await wipeAll(); location.replace(redirectUri()); }, 'danger'), 'quiet')), version()));
+    h('section', {}, h('h2', {}, 'Gut zu wissen'), h('ul', { class: 'notes' }, h('li', {}, 'AirPlay und Sonos: den Lautsprecher einmal in Spotify über AirPlay wählen. Jahrgang lässt ihn unverändert.'), h('li', {}, 'Titel und Cover stehen auch in Spotify, auf dem Sperrbildschirm und im Kontrollzentrum.'), h('li', {}, 'Von Spotify erstellte Playlists sind gesperrt. Kopiert sie in eine eigene.'), h('li', {}, 'Nach sechs Monaten fragt Spotify einmal neu nach der Anmeldung.')),
+      h('p', { class: 'dimtext' }, `Songdaten und Cover von Spotify, Erscheinungsjahre von MusicBrainz, Lyrics von LRCLIB. Gespeichert wird nur auf ${thisDevice().replace('dieses', 'diesem')}.`)),
+    h('div', { class: 'stack end' }, button('Alle Daten löschen', () => confirmSheet('Alles löschen?', 'Playlists, Sets, Verlauf, korrigierte Jahre und die Spotify-Verbindung werden von diesem Gerät gelöscht.', 'Alles löschen', async () => { await wipeAll(); location.replace(redirectUri()); }, 'danger'), 'quiet')), version()));
 });
 
 // Rückkehr von Spotify, aber im falschen Fenster gelandet.
-screen('elsewhere', () => h('div', { class: 'home first' }, h('header', { class: 'brand' }, h('h1', {}, 'Fast geschafft')), h('div', { class: 'cta' }, h('p', {}, 'Die Anmeldung ist in Safari gelandet. Kopiert die Adresse, öffnet Jahrgang vom Home-Bildschirm und tippt dort auf „Anmeldung hängt?“.'),
-  button('Adresse kopieren', () => copy(self.LOGIN_URL ?? location.href), 'main'), button('Zur Startseite', () => go('home', null, { replace: true }), 'quiet'))));
+screen('elsewhere', () => first('Fast geschafft', h('p', {}, 'Die Anmeldung ist in Safari gelandet. Kopiert die Adresse, öffnet Jahrgang vom Home-Bildschirm und tippt dort auf „Anmeldung hängt?“.'),
+  button('Adresse kopieren', () => copy(self.LOGIN_URL ?? location.href), 'main'), button('Zur Startseite', () => go('home', null, { replace: true }), 'quiet')));

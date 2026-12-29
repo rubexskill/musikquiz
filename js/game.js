@@ -1,4 +1,5 @@
 // Spielregeln ohne Punkte: nur eine Serie.
+import { norm, sameTitle, splitTitle } from './text.js';
 export const NEAR = 2;
 
 export const diffOf = (guess, year) => (guess == null || !year ? null : Math.abs(guess - year));
@@ -6,7 +7,19 @@ export const verdict = (diff) => (diff == null ? 'Ohne Tipp' : diff === 0 ? 'Gen
 // Die Serie wächst, wenn das Jahr auf ±2 stimmt oder ihr Künstler bzw. Titel wusstet.
 export const keeps = ({ guess, year, artist, title }) => { const d = diffOf(guess, year); return !!artist || !!title || (d != null && d <= NEAR); };
 
-export const newRound = (setId, size, streak) => ({ setId, size, items: [], phase: 'play', cur: null, start: streak, longest: 0, at: Date.now() });
+// mode „year“: Jahr raten. mode „title“: nur Titel und/oder Künstler (ask), Antwort per „gewusst“ oder aus 4 (how).
+export const newRound = ({ mode = 'year', ask = 'both', how = 'knew', sel, size, streak = 0 }) => ({ mode, ask, how, sel, size, items: [], phase: 'play', cur: null, start: streak, longest: 0, at: Date.now() });
+export const asks = (round) => (round.mode === 'title' && round.ask !== 'both' ? [round.ask] : ['title', 'artist']);
+
+const answerOf = (song, what) => (what === 'title' ? splitTitle(song.title).base : song.artists[0]);
+// Vier Antworten: die richtige und drei falsche aus derselben Playlist, möglichst aus derselben Zeit.
+export const choices = (song, year, others, what, random = Math.random) => {
+  const right = answerOf(song, what), used = new Set([norm(right), ...(what === 'artist' ? song.artists.map(norm) : [])]);
+  const list = others.filter((o) => (what === 'title' ? !sameTitle(o.song.title, song.title) : true)).map((o) => ({ text: answerOf(o.song, what), d: Math.abs(o.year - year) + random() * 14 })).sort((a, b) => a.d - b.d);
+  const wrong = [];
+  for (const o of list) { const k = norm(o.text) || o.text; if (used.has(k)) continue; used.add(k); wrong.push(o.text); if (wrong.length === 3) break; }
+  return [right, ...wrong].map((text) => [random(), text]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+};
 
 export const recap = (round) => {
   const played = round.items.filter((i) => !i.skipped);
@@ -16,6 +29,7 @@ export const recap = (round) => {
     songs: played.length, longest: round.longest,
     near: rated.filter((i) => i.diff <= NEAR).length, exact: rated.filter((i) => i.diff === 0).length, rated: rated.length,
     far: far && far.diff > NEAR ? far : null,
+    title: played.filter((i) => i.title).length, artist: played.filter((i) => i.artist).length,
   };
 };
 

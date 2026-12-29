@@ -1,13 +1,16 @@
 // Regeln, Mischen, Jahre: alles ohne Browser.   node --test tests/logic.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanTitle, dedupeKey, initial, kindOf, norm, sameArtist, sameTitle, splitTitle } from '../js/text.js';
+import { cleanTitle, clueText, dedupeKey, kindOf, norm, sameArtist, sameTitle, splitTitle } from '../js/text.js';
 import { countDecades, decadeName, decadeOf, dedupe, draw, shares } from '../js/pool.js';
-import { diffOf, isOver, keeps, newRound, position, recap, verdict } from '../js/game.js';
+import { asks, choices, diffOf, isOver, keeps, newRound, position, recap, verdict } from '../js/game.js';
 import { MusicBrainz, decide, isrcYear, pickByIsrc, pickEarlier, resolveYears } from '../js/years.js';
 import { parseLinks, toTrack, validClientId } from '../js/spotify.js';
 import { pickDevice } from '../js/player.js';
 import { explain, AppError } from '../js/errors.js';
+import { parseLrc } from '../js/lyrics.js';
+import { COLORS } from '../js/card.js';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const T = (title, artist, shownYear = 2000, isrc = '', id = title) => ({ id, title, artists: [].concat(artist), shownYear, isrc });
 // Fester Zufall, damit statistische Tests immer dasselbe Ergebnis haben.
@@ -29,8 +32,10 @@ test('Titel: Remaster-Zusätze weg, echte Fassungen bleiben erkennbar', () => {
   assert.ok(sameArtist('The Beatles', 'Beatles')); assert.ok(sameArtist('a-ha', 'A‐ha')); assert.ok(!sameArtist('Queen', 'Queens of the Stone Age'));
 });
 
-test('Hinweis: Anfangsbuchstabe ohne Artikel', () => {
-  assert.equal(initial('The Beatles', true), 'B'); assert.equal(initial('Die Ärzte', true), 'Ä'); assert.equal(initial('(I Can’t Get No) Satisfaction'), 'I'); assert.equal(initial('99 Luftballons'), '9');
+test('Hinweis: Anfangsbuchstabe und Buchstabenzahl für jedes Wort', () => {
+  assert.equal(clueText('Justin Bieber'), 'J _ _ _ _ _   B _ _ _ _ _');
+  assert.equal(clueText('Die Ärzte'), 'D _ _   Ä _ _ _ _'); assert.equal(clueText('99 Luftballons').split('   ')[0], '9 _');
+  for (const x of ['a-ha', 'AC/DC', 'D’Angelo', 'P!nk', 'Beyoncé', '宇多田ヒカル', 'Mr. Brightside']) { const c = clueText(x); assert.ok(c.length > 0 && !c.includes(x.slice(1, 4)), `${x}: ${c}`); }
 });
 
 test('Doppelte: gleiche ISRC oder gleicher Titel vom selben Künstler', () => {
@@ -86,10 +91,46 @@ test('Urteil und Serie', () => {
   assert.ok(keeps({ guess: 1950, year: 1985, artist: true })); assert.ok(keeps({ guess: null, year: 1985, title: true })); assert.ok(!keeps({ guess: null, year: 1985 }));
 });
 test('Rückblick', () => {
-  const r = newRound('s', 3, 4); r.longest = 6;
+  const r = newRound({ sel: {}, size: 3, streak: 4 }); r.longest = 6;
   r.items = [{ guess: 1985, year: 1985 }, { guess: 1990, year: 1992 }, { skipped: true, year: 1960 }, { guess: 2000, year: 1970 }];
   const x = recap(r); assert.deepEqual([x.songs, x.longest, x.near, x.exact, x.rated, x.far.year], [3, 6, 2, 1, 3, 1970]);
-  assert.ok(isOver(r)); assert.equal(position(r), 3); assert.ok(!isOver(newRound('s', 0, 0)), 'endlos endet nie von selbst');
+  assert.ok(isOver(r)); assert.equal(position(r), 3); assert.ok(!isOver(newRound({ sel: {}, size: 0 })), 'endlos endet nie von selbst');
+});
+
+test('Titel & Künstler: Was gefragt wird und was die Serie hält', () => {
+  assert.deepEqual(asks(newRound({ mode: 'title', ask: 'both', sel: {}, size: 5 })), ['title', 'artist']); assert.deepEqual(asks(newRound({ mode: 'title', ask: 'artist', sel: {}, size: 5 })), ['artist']);
+  assert.ok(keeps({ year: 1985, artist: true })); assert.ok(!keeps({ year: 1985, artist: false, title: false }));
+});
+test('4 Antworten: genau eine richtig, keine doppelt, falsche aus der Playlist, richtige überall gleich oft', () => {
+  const song = T('Heroes - 2017 Remaster', ['David Bowie', 'Gast']), rnd = seeded(9), where = [0, 0, 0, 0];
+  const others = [T('Heroes', 'David Bowie'), T('Let’s Dance', 'David Bowie'), ...Array.from({ length: 12 }, (_, i) => T(`Lied ${i % 9}`, `Band ${i % 7}`)), T('Duett', 'Gast')].map((s, i) => ({ song: s, year: 1960 + i * 4 }));
+  for (let i = 0; i < 4000; i++) for (const what of ['title', 'artist']) {
+    const list = choices(song, 1977, others, what, rnd), right = what === 'title' ? 'Heroes' : 'David Bowie';
+    assert.equal(list.length, 4); assert.equal(new Set(list).size, 4); assert.equal(list.filter((x) => x === right).length, 1); assert.ok(what === 'title' || !list.includes('Gast'), 'Gastkünstler wäre auch richtig');
+    where[list.indexOf(right)]++;
+  }
+  for (const n of where) assert.ok(Math.abs(n - 2000) < 160, where.join(' '));
+  assert.deepEqual(choices(song, 1977, [], 'title', rnd), ['Heroes'], 'zu kleine Playlist stürzt nicht ab');
+});
+test('Lyrics mit Zeiten lesen: Sortierung, mehrere Marken, Pausen, Unsinn', () => {
+  assert.deepEqual(parseLrc('[ar:Wer]\n[00:12.50]Zwei\n[00:01.00][01:02.03] Eins\n[00:14.00]\n[00:20.00]<00:20.10>Drei\nohne Zeit\n[00:21.00]\n[00:22.00]Vier'),
+    [{ t: 1000, text: 'Eins' }, { t: 12500, text: 'Zwei' }, { t: 14000, text: '' }, { t: 20000, text: 'Drei' }, { t: 22000, text: 'Vier' }, { t: 62030, text: 'Eins' }]);
+  assert.deepEqual(parseLrc(''), []); assert.deepEqual(parseLrc(null), []);
+});
+
+// ---- Farben ----
+test('Jedes Jahrzehnt hat seine feste Farbe: klar verschieden, Schrift gut lesbar', () => {
+  const css = readFileSync(new URL('../css/cards.css', import.meta.url), 'utf8');
+  const list = [...css.matchAll(/\.d(\d{4}) \{ --dec: (#\w{6}); --c1: (#\w{6}); --c2: (#\w{6}); \}/g)]; assert.deepEqual(list.map((x) => +x[1]), [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020]);
+  for (const [, d, , c1, c2] of list) assert.deepEqual(COLORS[d], [c1, c2], 'Bild und Karte haben dieselben Farben');
+  const lin = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const lab = (hex) => { const [r, g, b] = lin(hex), l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0515 * b), m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b), s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b); return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s]; };
+  const lum = (hex) => { const [r, g, b] = lin(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  for (const [, d, dec, c1, c2] of list) { for (const c of [c1, c2]) assert.ok((lum(c) + 0.05) / (lum('#0d0f0e') + 0.05) >= 4.5, `${d}: Schrift auf ${c}`); for (const [, d2, dec2] of list) if (d2 > d) assert.ok(Math.hypot(...lab(dec).map((x, i) => x - lab(dec2)[i])) > 0.1, `${d} und ${d2} sind zu ähnlich`); }
+});
+test('Offline-Liste ist vollständig: jede Datei der App ist dabei', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const [dir, end] of [['js', '.js'], ['css', '.css'], ['fonts', '.woff2']]) for (const f of readdirSync(new URL(`../${dir}`, import.meta.url))) if (f.endsWith(end)) assert.ok(sw.includes(dir === 'js' ? `'${f.slice(0, -3)}'` : `'${dir}/${f}'`), `${dir}/${f} fehlt in sw.js`);
 });
 
 // ---- Erscheinungsjahr ----
@@ -146,11 +187,13 @@ test('Song aus der neuen Antwort (Feld „item“), Podcasts und lokale Dateien 
   assert.equal(toTrack({ item: { ...item, type: 'episode' } }), null); assert.equal(toTrack({ is_local: true, item }), null); assert.equal(toTrack({ item: null }), null); assert.equal(toTrack({ item: { ...item, is_playable: false } }), null);
   assert.ok(validClientId('0123456789abcdef0123456789abcdef')); assert.ok(!validClientId('0123'));
 });
-test('Gerät: Handy zuerst, eigene Wahl gewinnt, gesperrte nie', () => {
-  const D = [{ id: 'l', name: 'Laptop', type: 'Computer', is_active: true }, { id: 'p', name: 'iPhone', type: 'Smartphone' }, { id: 't', name: 'TV', type: 'TV', is_restricted: true }];
-  assert.equal(pickDevice(D).id, 'p'); assert.equal(pickDevice(D, { id: 'neu', name: 'Laptop' }).id, 'l'); assert.equal(pickDevice([D[2]]), null); assert.equal(pickDevice([D[0]]).id, 'l'); assert.equal(pickDevice([]), null);
+test('Gerät: Was gerade spielt, bleibt. Sonst eigene Wahl, zuletzt benutzt, dieses Gerät', () => {
+  const D = [{ id: 'l', name: 'Laptop', type: 'Computer', is_active: true }, { id: 'p', name: 'iPad', type: 'Tablet' }, { id: 'h', name: 'iPhone', type: 'Smartphone' }, { id: 't', name: 'Küche', type: 'Speaker', is_restricted: true }], still = D.map((d) => ({ ...d, is_active: false }));
+  assert.equal(pickDevice(D, { self: 'tablet' }).id, 'l', 'das aktive Gerät'); assert.equal(pickDevice(still, { self: 'tablet' }).id, 'p'); assert.equal(pickDevice(still).id, 'h');
+  assert.equal(pickDevice(D, { wanted: { id: 'neu', name: 'iPhone' } }).id, 'h', 'auch mit neuer Kennung'); assert.equal(pickDevice(still, { last: { id: 'x', name: 'Laptop' } }).id, 'l');
+  assert.equal(pickDevice([D[3]]), null, 'gesperrte nie'); assert.equal(pickDevice(D, { wanted: { id: 'weg', name: 'Weg' } }), null); assert.equal(pickDevice([]), null);
 });
 test('Jeder Fehler hat Überschrift und verständlichen Text', () => {
-  for (const c of ['login', 'client', 'offline', 'timeout', 'server', 'quota', 'rate', 'user', 'premium', 'device', 'restricted', 'song', 'editorial', 'missing', 'link', 'shortlink', 'empty', 'irgendwas']) { const x = explain(new AppError(c, { retryAfter: 600 })); assert.ok(x.title.length > 5 && x.text.length > 5, c); assert.doesNotMatch(x.title + x.text, /undefined|null|NaN/); }
+  for (const c of ['login', 'client', 'offline', 'timeout', 'server', 'quota', 'rate', 'user', 'premium', 'device', 'restricted', 'gone', 'scope', 'song', 'editorial', 'missing', 'link', 'shortlink', 'empty', 'irgendwas']) { const x = explain(new AppError(c, { retryAfter: 600 })); assert.ok(x.title.length > 5 && x.text.length > 5, c); assert.doesNotMatch(x.title + x.text, /undefined|null|NaN/); }
   assert.match(explain(new AppError('quota', { retryAfter: 7200 })).text, /ab \d\d:\d\d Uhr/);
 });

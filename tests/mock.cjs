@@ -38,7 +38,8 @@ class World {
       calls: [], tokens: 0, valid: new Set(), refresh: null, fail: {}, mbDelay: 0, mbDown: false, mbCalls: [], unknown: new Set(), deny: false, delay: 0,
       devices: [{ id: 'phone1', name: 'Mein iPhone', type: 'Smartphone', is_active: true, is_restricted: false }],
       player: { is_playing: false, item: null, progress_ms: 0, at: Date.now(), repeat_state: 'off' },
-      lists: { '3cEYpjA9oz9GiPac4AsH4n': { name: 'Party für alle', owner: 'ich', items: ALL.map((t) => t.api) } },
+      lists: { '3cEYpjA9oz9GiPac4AsH4n': { name: 'Party für alle', owner: 'ich', img: 3, items: ALL.map((t) => t.api) }, '5dEUTSCHaaaabbbbcccc01': { name: 'Deutsch', owner: 'ich', img: 11, items: ALL.filter((t) => t.land === 'DE' && t.n < 26).map((t) => t.api) }, '6kLASSIKaaaabbbbcccc02': { name: 'Klassiker aus fünf Jahrzehnten', owner: 'jemand', img: 7, items: ALL.slice(0, 20).map((t) => t.api) } },
+      grant: null, made: 0, lyrics: {}, lyricCalls: [], lyricsDown: false, noRepeat: false,
     });
   }
   progress() { return this.player.progress_ms + (this.player.is_playing ? Date.now() - this.player.at : 0); }
@@ -54,24 +55,37 @@ class World {
     const token = (q.headers().authorization ?? '').replace('Bearer ', '');
     if (!this.valid.has(token)) return err(401, 'The access token expired');
     for (const [pattern, f] of Object.entries(this.fail)) if (new RegExp(pattern).test(key)) { if (f.times !== undefined && f.times-- <= 0) continue; if (f.hang) return undefined; if (f.abort) return route.abort('connectionfailed'); return err(f.status, f.message ?? 'Fehler', f.reason, f.retry ? { 'Retry-After': String(f.retry) } : {}); }
+    if (p === '/me') return json(200, { id: 'ich', type: 'user' });
+    const may = (l) => (this.scope ?? '').split(' ').includes(l?.pub ? 'playlist-modify-public' : 'playlist-modify-private');
+    const image = (l) => (l.img == null ? [] : [{ url: `https://mosaic.scdn.co/300/${l.img}`, width: 300, height: 300 }]);
+    if (p === '/me/playlists') {
+      if (m === 'POST') { if (!may({})) return err(403, 'Insufficient client scope'); const b = q.postDataJSON(), nid = `7nEUaaaabbbbccccdddd0${++this.made}`; this.lists[nid] = { name: b.name, owner: 'ich', pub: b.public !== false, items: [] }; return json(201, { id: nid, name: b.name }); }
+      const all = Object.entries(this.lists).filter(([, l]) => !l.foreign).map(([i, l]) => ({ id: i, name: l.name, owner: { id: l.owner }, public: !!l.pub, collaborative: false, images: image(l), items: { total: l.items.length } }));
+      return json(200, { items: all, total: all.length, next: null });
+    }
     const pl = /^\/playlists\/([^/]+)(\/items|\/tracks)?$/.exec(p);
     if (pl) {
       if (pl[2] === '/tracks') return err(404, 'Not found: endpoint removed in February 2026');
       const l = this.lists[pl[1]];
       if (!l) return err(404, 'Resource not found');
-      if (!pl[2]) return json(200, { id: pl[1], name: l.name, owner: { id: l.owner }, external_urls: { spotify: `https://open.spotify.com/playlist/${pl[1]}` } });
+      if (!pl[2]) return json(200, { id: pl[1], name: l.name, owner: { id: l.owner }, images: image(l), external_urls: { spotify: `https://open.spotify.com/playlist/${pl[1]}` } });
+      if (m === 'POST' || m === 'DELETE') { if (l.owner !== 'ich' || !may(l)) return err(403, 'Insufficient client scope'); const b = q.postDataJSON(); if (m === 'POST') l.items.push(...b.uris.map((x) => ALL.find((t) => t.api.uri === x).api)); else l.items = l.items.filter((t) => !b.items.some((x) => x.uri === t.uri)); return json(m === 'POST' ? 201 : 200, { snapshot_id: 's' }); }
       if (l.owner === 'spotify') return err(404, 'Resource not found');
       const off = +u.searchParams.get('offset') || 0, lim = +u.searchParams.get('limit') || 100;
       if (lim > 100) return err(400, 'Invalid limit');
       return json(200, { total: l.items.length, limit: lim, offset: off, next: off + lim < l.items.length ? 'mehr' : null, items: l.items.slice(off, off + lim).map((t) => (t && t.wrap ? t.wrap : { is_local: !!t?.is_local, item: t })) });
     }
     if (p === '/me/player/devices') return json(200, { devices: this.devices });
-    if (p === '/me/player' && m === 'GET') return this.player.item ? json(200, { ...this.player, progress_ms: this.progress(), device: this.devices[0] }) : route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+    if (p === '/me/player' && m === 'GET') return this.player.item ? json(200, { ...this.player, progress_ms: this.progress(), device: this.devices.find((d) => d.is_active) ?? this.devices[0] }) : route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
     if (p.startsWith('/me/player')) {
       const want = u.searchParams.get('device_id'), d = this.devices.find((x) => (want ? x.id === want : x.is_active));
       if (!d) return err(404, 'Player command failed: No active device found', 'NO_ACTIVE_DEVICE');
+      if (d.is_restricted) return err(403, 'Player command failed: Restricted device', 'UNKNOWN');
+      if (p.endsWith('/play')) this.devices.forEach((x) => { x.is_active = x === d; });
+      if (p.endsWith('/seek')) { this.player.progress_ms = +u.searchParams.get('position_ms'); this.player.at = Date.now(); }
       if (p.endsWith('/play')) { const b = q.postDataJSON(); if (b?.uris) this.player.item = ALL.find((t) => t.api.uri === b.uris[0])?.api; this.player.progress_ms = b?.position_ms ?? this.progress(); this.player.at = Date.now(); this.player.is_playing = !this.sleepy; }
       if (p.endsWith('/pause')) { if (!this.player.is_playing) return err(403, 'Player command failed: Restriction violated', 'UNKNOWN'); this.player.progress_ms = this.progress(); this.player.is_playing = false; }
+      if (p.endsWith('/repeat') && this.noRepeat) return err(403, 'Player command failed: Restriction violated', 'UNKNOWN');
       if (p.endsWith('/repeat')) this.player.repeat_state = u.searchParams.get('state');
       return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
     }
@@ -89,8 +103,9 @@ class World {
     const out = (status, body) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
     if (this.tokenError) return out(400, { error: this.tokenError });
     if (b.get('grant_type') === 'refresh_token' && b.get('refresh_token') !== this.refresh) return out(400, { error: 'invalid_grant' });
+    if (b.get('grant_type') === 'authorization_code') this.scope = this.grant ?? this.auth.scope;
     const access = `access${++this.tokens}`; this.valid = new Set([access]); this.refresh = `refresh${this.tokens}`;
-    return out(200, { access_token: access, refresh_token: this.refresh, token_type: 'Bearer', expires_in: this.expires ?? 3600 });
+    return out(200, { access_token: access, refresh_token: this.refresh, token_type: 'Bearer', scope: this.scope, expires_in: this.expires ?? 3600 });
   }
 
   async musicbrainz(route) {
@@ -112,14 +127,34 @@ class World {
     return send({ count: found.length, recordings: found });
   }
 
+  // Frei erfundene Zeilen statt echter Lyrics. lyrics[n] kann „none“, „plain“ oder „instrumental“ sein.
+  async lrclib(route) {
+    const q = route.request(), u = new URL(q.url()), head = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type,x-user-agent,lrclib-client' };
+    if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: head });
+    this.lyricCalls.push({ url: u.pathname + u.search, client: q.headers()['lrclib-client'] });
+    if (this.lyricsDown) return route.abort('connectionfailed');
+    const send = (status, b) => route.fulfill({ status, headers: head, contentType: 'application/json', body: JSON.stringify(b) });
+    const t = ALL.find((x) => x.api.name.startsWith(u.searchParams.get('track_name')) && x.api.artists[0].name === u.searchParams.get('artist_name')), kind = this.lyrics[t?.n] ?? this.lyrics.all ?? 'synced', list = u.pathname.endsWith('/search');
+    if (!t || kind === 'none') return list ? send(200, []) : send(404, { name: 'TrackNotFound', statusCode: 404 });
+    const secs = Math.round(t.api.duration_ms / 1000), words = Array.from({ length: Math.floor(secs / 4) }, (_, i) => (i % 11 === 10 ? '' : ['Das hier ist nur eine Probezeile', 'La la la, wir singen mit', 'Die Platte dreht sich weiter durch die lange Nacht', 'Noch einmal von vorn'][i % 4] + ` (${i + 1})`));
+    const at = (x) => `[${String(Math.floor(x / 60)).padStart(2, '0')}:${(x % 60).toFixed(2).padStart(5, '0')}]`;
+    const rec = { id: t.n, trackName: t.api.name, artistName: t.api.artists[0].name, duration: secs, instrumental: kind === 'instrumental', plainLyrics: kind === 'instrumental' ? null : words.join('\n'), syncedLyrics: kind === 'synced' ? words.map((w, i) => `${at(i * 4)} ${w}`).join('\n') : null };
+    return send(200, list ? [rec] : rec);
+  }
+
   async attach(page) {
+    await page.route('https://lrclib.net/**', (r) => this.lrclib(r));
     await page.route('https://api.spotify.com/**', (r) => this.spotify(r)); await page.route('https://accounts.spotify.com/**', (r) => this.accounts(r)); await page.route('https://musicbrainz.org/**', (r) => this.musicbrainz(r));
-    await page.route('https://i.scdn.co/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: cover(+r.request().url().split('/').pop()) }));
+    await page.route(/https:\/\/(i|mosaic)\.scdn\.co\//, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: cover(+r.request().url().split('/').pop()) }));
   }
 }
 
 const PHONE = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', isMobile: true, hasTouch: true };
+const PAD = { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', isMobile: true, hasTouch: true };
 const SIZES = {
+  pad: { ...PAD, viewport: { width: 1366, height: 1024 }, safe: [24, 20, 0, 0] }, padhoch: { ...PAD, viewport: { width: 1024, height: 1366 }, safe: [24, 20, 0, 0] }, padklein: { ...PAD, viewport: { width: 1133, height: 744 }, safe: [24, 20, 0, 0] },
+  mini: { ...PAD, viewport: { width: 744, height: 1133 }, safe: [24, 20, 0, 0] },
+  halb: { ...PAD, viewport: { width: 678, height: 1024 }, safe: [24, 20, 0, 0] }, drittel: { ...PAD, viewport: { width: 375, height: 1024 }, safe: [24, 20, 0, 0] }, zweidrittel: { ...PAD, viewport: { width: 981, height: 1024 }, safe: [24, 20, 0, 0] },
   gross: { ...PHONE, viewport: { width: 393, height: 852 }, safe: [59, 34, 0, 0] }, max: { ...PHONE, viewport: { width: 440, height: 956 }, safe: [62, 34, 0, 0] }, klein: { ...PHONE, viewport: { width: 375, height: 667 }, safe: [20, 0, 0, 0] },
   quer: { ...PHONE, viewport: { width: 852, height: 393 }, safe: [0, 21, 59, 59] }, querklein: { ...PHONE, viewport: { width: 667, height: 375 }, safe: [0, 0, 0, 0] },
 };
@@ -140,7 +175,8 @@ const signIn = async (page) => {
 };
 const LINK = 'https://open.spotify.com/playlist/3cEYpjA9oz9GiPac4AsH4n?si=abc123';
 const addPlaylist = async (page, link = LINK) => {
-  await page.getByRole('button', { name: 'Playlist hinzufügen' }).tap(); await page.getByLabel('Playlist-Links').fill(link); await page.getByRole('button', { name: 'Hinzufügen' }).tap(); await page.locator('.ok').waitFor();
+  const plus = page.getByRole('button', { name: 'Playlist hinzufügen' }).first(); await plus.waitFor(); await plus.tap();
+  await page.getByLabel('Playlist-Links').fill(link); await page.getByRole('button', { name: 'Hinzufügen', exact: true }).tap(); await page.locator('.ok').first().waitFor(); await page.getByRole('button', { name: 'Schließen' }).tap(); await page.locator('.scrim').waitFor({ state: 'detached' });
 };
 const home = async (page) => { await page.getByRole('button', { name: 'Zurück' }).tap(); await page.locator('.home .pickset').waitFor(); };
 const begin = async (page) => { await page.getByRole('button', { name: 'Runde starten' }).tap(); const ok = page.getByRole('button', { name: 'Verstanden, los' }); await ok.waitFor(); await ok.tap(); await page.locator('.play.playing').waitFor(); };

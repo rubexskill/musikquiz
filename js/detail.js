@@ -1,0 +1,51 @@
+// Blatt zu einer Karte (von der Schnur, aus Rückblick oder Verlauf) und das Blatt zum Korrigieren des Jahres.
+import { fixYear, yearOf } from './state.js';
+import { button, errorCard, h, icon, iconButton, put, sheet, tick, toast } from './ui.js';
+import { card } from './card.js';
+import { splitTitle } from './text.js';
+import { createDeck, mainDeck } from './deck.js';
+import { heart } from './heart.js';
+import { login } from './spotify.js';
+import * as player from './player.js';
+
+export const yearSheet = (song, onDone) => {
+  const y = yearOf(song), now = new Date().getFullYear();
+  let value = y.year;
+  sheet('Jahr korrigieren', (close) => {
+    const num = h('output', { class: 'bignum' }, String(value));
+    const step = (d) => { value = Math.max(1900, Math.min(now, value + d)); num.textContent = value; tick(); };
+    const save = (v) => { fixYear(song, v); close(); onDone?.(); toast(`Gespeichert: ${v}`); };
+    const alts = [...new Set([y.year, ...(y.alts ?? []), song.shownYear])].filter((v) => v && v !== y.year);
+    return [
+      h('p', { class: 'who' }, h('b', {}, splitTitle(song.title).base), h('span', {}, song.artists[0])),
+      y.why && h('p', { class: 'dimtext' }, y.why),
+      h('div', { class: 'stepper' }, iconButton('minus', 'Ein Jahr früher', () => step(-1)), num, iconButton('plus', 'Ein Jahr später', () => step(1))),
+      alts.length > 0 && h('div', { class: 'alts' }, h('span', {}, 'Andere Angaben'), alts.map((v) => button(String(v), () => save(v), 'small quiet'))),
+      h('div', { class: 'stack' }, button('Speichern', () => save(value), 'main'), y.fixed && button('Eigene Korrektur entfernen', () => { fixYear(song, null); close(); onDone?.(); }, 'quiet')),
+    ];
+  });
+};
+
+export const cover = (song) => (song.img ? h('img', { src: song.img, alt: '', width: 640, height: 640, decoding: 'async', class: 'cov' }) : h('span', { class: 'nocover cov' }));
+
+// „note“ ist eine kurze Zeile, zum Beispiel „3 Jahre daneben“. „from“ die Stelle, an der ihr den Song gehört habt.
+export const songSheet = (song, { note, from = 0, onYear } = {}) => {
+  let deck = null;
+  const mine = mainDeck(), out = h('div', { class: 'again' });
+  const listen = () => {
+    mine?.lend();
+    deck = createDeck({ onFail: (e) => put(out, errorCard(e, { login, retry: () => { put(out, deck.el); deck.begin(deck.where()); } })) });
+    deck.load(song, { pos: from, t: Date.now() }); put(out, deck.el); deck.begin(from);
+  };
+  sheet('Karte', (close) => [
+    h('div', { class: 'detail' }, card(song, yearOf(song).year),
+      h('div', { class: 'd-side' }, h('div', { class: 'song' }, cover(song), h('div', { class: 'names' }, h('h1', {}, splitTitle(song.title).base), h('p', {}, song.artists.join(', '))), heart(song)),
+        note && h('p', { class: 'dimtext' }, note),
+        h('div', { class: 'links' }, h('button', { type: 'button', class: 'fix', onclick: () => { close(); yearSheet(song, onYear); } }, icon('pen', 18), 'Jahr ändern'), h('a', { class: 'fix', href: song.url, target: '_blank', rel: 'noopener' }, 'In Spotify', icon('out', 16))),
+        out)),
+  ], { cls: 'mid', onClose: () => {
+    const on = deck?.playing; deck?.end();
+    if (mine?.lending) mine.giveBack(on); else if (on) player.pause().catch(() => {});
+  } });
+  put(out, button('Nochmal hören', listen, 'main'));
+};

@@ -5,6 +5,7 @@ const real = (kids) => kids.flat(Infinity).filter((x) => x != null && x !== fals
 export const h = (tag, props = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props ?? {})) {
+    if (v != null && k.startsWith('aria-')) { el.setAttribute(k, String(v)); continue; }
     if (v == null || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'class') el.className = v;
@@ -23,6 +24,8 @@ const P = {
   again: 'M4.5 12a7.5 7.5 0 1 0 2.6-5.7M4.5 4.5v4h4', later: 'M5 6l7 6-7 6zM13 6l7 6-7 6z', skip: 'M6 6l9 6-9 6zM18 6v12',
   play: 'M8 5.5l11 6.5-11 6.5z', pause: 'M8.5 6v12M15.5 6v12', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5',
   clock: 'M12 7v5l3.5 2M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', bulb: 'M9.5 17.5h5M10.5 20.5h3M8.8 14.6a5.6 5.6 0 1 1 6.4 0c-.5.4-.7.9-.7 1.4v1.5h-5V16c0-.5-.2-1-.7-1.4z',
+  rew: 'M12 4.6a7.9 7.9 0 1 1-7.5 5.4M12.6 1.8L9.4 4.7l3.2 2.9', fwd: 'M12 4.6a7.9 7.9 0 1 0 7.5 5.4M11.4 1.8l3.2 2.9-3.2 2.9',
+  heart: 'M12 20.2C7 16.4 3.8 13.3 3.8 9.4A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 8.2 1.8c0 3.9-3.2 7-8.2 10.8z', dots: 'M5.5 12h.01M12 12h.01M18.5 12h.01', image: 'M12 15V4M8 7.5L12 3.5l4 4M5 13v6h14v-6', notes: 'M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
   out: 'M9 5h10v10M19 5L6 18', search: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5', pen: 'M5 19l1-4L16 5l3 3L9 18z',
 };
 const FILLED = ['later', 'skip', 'play'];
@@ -33,7 +36,7 @@ export const icon = (name, size = 24) => {
   if (name === 'flame') { p.setAttribute('d', 'M12.8 2c.4 3.3-1.2 5-2.9 6.9-.6-.8-.8-1.6-.8-2.5C6.7 8.5 5 11.5 5 14.7a7 7 0 0 0 14 0c0-4.2-3.2-5.9-4.2-8.6C14.3 4.7 13.9 3.2 12.8 2zM12.1 20a3 3 0 0 1-3-3.1c0-1.8 1.5-2.7 2.5-4.3.3 1.4 1 1.9 1.8 2.6.9.8 1.7 1.5 1.7 2.8A3 3 0 0 1 12.1 20z'); p.setAttribute('fill-rule', 'evenodd'); p.setAttribute('fill', 'currentColor'); }
   else {
     p.setAttribute('d', P[name]); p.setAttribute('fill', FILLED.includes(name) ? 'currentColor' : 'none');
-    p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '1.8'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+    p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', name === 'dots' ? '3.2' : '1.8'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
   }
   s.append(p); return s;
 };
@@ -68,7 +71,7 @@ export const toast = (text) => {
 
 // ---- Blatt von unten ----
 let closeSheet = null;
-export const sheet = (title, content, { onClose, label } = {}) => {
+export const sheet = (title, content, { onClose, label, cls = '' } = {}) => {
   closeSheet?.();
   const layer = document.getElementById('layer');
   let done = false;
@@ -78,7 +81,7 @@ export const sheet = (title, content, { onClose, label } = {}) => {
     document.removeEventListener('keydown', esc); onClose?.();
   };
   const esc = (e) => { if (e.key === 'Escape') close(); };
-  const box = h('section', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || label });
+  const box = h('section', { class: `sheet ${cls}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title || label });
   const wrap = h('div', { class: 'scrim', onclick: (e) => { if (e.target === wrap) close(); } }, box);
   box.append(h('header', {}, h('h2', {}, title), iconButton('close', 'Schließen', close)), h('div', { class: 'sheet-body' }, typeof content === 'function' ? content(close) : content));
   layer.append(wrap); document.addEventListener('keydown', esc);
@@ -99,6 +102,26 @@ export const errorCard = (e, actions = {}) => {
 export const withLimit = (promise, ms, error) => {
   let t;
   return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(error), ms); })]).finally(() => clearTimeout(t));
+};
+
+// ---- Kein Zoom: weder mit zwei Fingern noch per Doppeltipp, und die Seite selbst scrollt nie ----
+export const lockZoom = () => {
+  const no = (e) => { if (e.cancelable) e.preventDefault(); };
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, no, { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e.scale ?? 1) !== 1) no(e); }, { passive: false });
+  addEventListener('wheel', (e) => { if (e.ctrlKey) no(e); }, { passive: false });
+  // Falls iPadOS doch einmal gezoomt hat (etwa über die Bedienungshilfen): auf Normalgröße zurückstellen.
+  const meta = document.querySelector('meta[name=viewport]'), plain = meta?.content, vv = window.visualViewport;
+  vv?.addEventListener('resize', () => { if (meta && vv.scale > 1.02) { meta.content = `${plain}, minimum-scale=1`; setTimeout(() => { meta.content = plain; }, 60); } });
+  addEventListener('scroll', () => { if (!document.activeElement?.matches?.('input, textarea')) window.scrollTo(0, 0); });
+};
+
+// iPadOS meldet Home-Bildschirm-Apps manchmal eine Höhe, die um die Statusleiste zu kurz ist: unten blieb ein
+// leerer Streifen. 100vh stimmt dort. Ist der Unterschied klein, nehmen wir die ganze Höhe.
+export const fillScreen = () => {
+  const probe = document.body.appendChild(h('i', { class: 'probe', 'aria-hidden': 'true' }));
+  const fit = () => { const gap = probe.offsetHeight - window.innerHeight; document.body.style.height = navigator.standalone && gap > 0 && gap <= 80 ? `${probe.offsetHeight}px` : ''; };
+  fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300));
 };
 
 // ---- Tastatur: Das aktive Feld bleibt immer sichtbar ----
