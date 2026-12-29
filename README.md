@@ -18,6 +18,7 @@ Ein ruhiges Musik-Ratespiel mit den eigenen Spotify-Playlists, für ein iPad ode
 | `js/detail.js`, `js/heart.js`, `js/lyrics.js` | Blatt zu einer Karte, Herz („Music“), mitlaufende Lyrics |
 | `js/years.js`, `js/text.js` | Original-Erscheinungsjahr über MusicBrainz |
 | `js/pool.js`, `js/game.js` | Doppelte entfernen, Mischen (erst Playlist, dann Jahrzehnt, dann Song), Serie, Rückblick |
+| `js/stats.js`, `js/statsview.js` | Spielzeit und Statistik: Rechnung und Ansicht |
 | `js/state.js`, `js/store.js` | Alles, was gespeichert bleibt |
 | `js/play.js`, `js/lists.js`, `js/setup.js` | Bildschirme |
 | `sw.js` | Offline-Start und Updates. Neue Dateien dort in `FILES` eintragen. |

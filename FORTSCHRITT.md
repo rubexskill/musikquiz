@@ -1,12 +1,88 @@
 # Music: Fortschritt
 
-Stand: 29. Dezember 2026, **Version 5**. Die App heißt jetzt „Music“, vorher „Jahrgang“. Getestet ist mit nachgebautem Spotify in WebKit, auch Relinking und ein gerade erst aufgewachtes Spotify. **Nicht getestet:** echtes iPad, echtes Spotify-Konto, AirPlay und Sonos. Dafür ist die Prüfliste da.
+Stand: 29. Dezember 2026, **Version 6**. Getestet ist mit nachgebautem Spotify in WebKit als Home-Bildschirm-App, auch der Umstieg von Version 4 über 5 auf 6 mit einer laufenden Runde. **Nicht getestet:** echtes iPad, echtes Spotify-Konto, AirPlay und Sonos. Dafür ist die Prüfliste da.
 
 > **Vorab, bitte lesen:** Spotifys Regeln für Entwickler verbieten Spiele, wörtlich „Do not create a game, including trivia quizzes“. Sie verbieten auch, Spotify-Inhalte mit **Songtexten** anderer Dienste zu verbinden. Beides gilt auch privat. Technisch funktioniert es trotzdem. Spotify kann deine Developer-App aber jederzeit sperren. Ob du das möchtest, entscheidest du.
 
 ![So sieht es aus](docs/design/2-fertig.jpg)
 
-## Neu in Version 5
+## Neu in Version 6
+
+**1. Laufende Runde anpassen**
+
+- **Im Spiel:** X oben links, dann „Auswahl anpassen“. Lief die Musik, geht sie danach von selbst weiter. **Auf der Startseite:** „Auswahl anpassen“ unter „Weiterspielen“.
+- Es öffnet sich die bekannte Playlist-Ansicht mit einem Hinweis oben, dass gerade eine Runde läuft. Dort könnt ihr Playlists an- und abwählen und Zeitraum, „Jahrzehnte ausgleichen“ und „Playlists ausgleichen“ verstellen.
+- **Es gilt ab dem nächsten Song.** Der laufende Song und sein Jahresrad bleiben. Schnur, Serie und Position bleiben auch.
+- **Gespielte Songs kommen nicht wieder,** auch nicht, wenn dieselbe Aufnahme in einer anderen Playlist unter anderer Nummer steht. Erst wenn die ganze Auswahl durch ist, wird neu gemischt.
+- **Deine Runde aus Version 4 läuft weiter** und lässt sich genauso anpassen.
+- Wählt ihr alles ab, behält die Runde ihre letzten Playlists. Ein gespeichertes Set ändert sich nicht, wenn ihr nur die Runde anpasst.
+- **Selbst gefunden und behoben:** Habt ihr die Playlist einer laufenden Runde aus der App entfernt, wurde die Runde bisher beendet. Auch „Auswahl anpassen“ bei „Kein Song passt“ warf sie weg. Jetzt bleibt sie, und ihr wählt etwas anderes aus.
+
+**2. Rückblick**
+
+- **Jahr raten:** längste Serie, Spielzeit, Songs, auf ±2 Jahre getroffen, genau getroffen, Jahre daneben im Schnitt. Darunter die Schnur, die beste und die schlechteste Schätzung und die gespielten Jahrzehnte.
+- **Titel & Künstler:** dasselbe mit Titel, Künstler und beides „gewusst“, oder „richtig“ bei 4 Antworten.
+- „Als Bild sichern“ macht daraus ein Bild mit Schnur, Zahlen und Jahrzehnten. Das geht jetzt auch bei „Titel & Künstler“.
+
+**3. Statistik**
+
+- Neuer Knopf „Statistik“ auf der Startseite: Spielzeit, Runden, Songs und Herz-Songs über alles. Darunter je Modus Treffer, Schnitt, beste Serie, stärkstes und schwächstes Jahrzehnt und die Entwicklung. Ganz unten die meistgespielten Playlists.
+- **Diagramm:** ein Balken je Tag, an dem ihr gespielt habt. Ab 15 Tagen sind es Wochen, später Monate. Antippen oder mit dem Finger darüberfahren zeigt den genauen Wert, „Songs“ schaltet um auf die Anzahl.
+- **Dein bisheriger Verlauf zählt mit.** Diese Grenzen hat er:
+  - **Spielzeit und Zahl der Runden** wurden bis Version 5 nicht gespeichert. Sie sind aus den Uhrzeiten im Verlauf geschätzt, und das steht auch dort.
+  - **Playlists:** Bei alten Songs kennt die App nur den Namen der Auswahl. Passt er zu keiner Playlist, zählt der Song anteilig zu jeder, in der er heute steht.
+  - **„Gewusst“ bei „Titel & Künstler“** wurde nicht gespeichert. Alte Songs zählen dort nur bei der Anzahl. Ausnahme: deine laufende Runde, da ist es noch bekannt.
+- **Spielzeit ab jetzt:** zählt, solange der Spielbildschirm offen ist. Kurze App-Wechsel zählen mit. Nach 10 Minuten ohne Tippen hält die Uhr an, bis ihr wieder tippt.
+
+## Bitte auf dem iPad prüfen
+
+**So kommt Version 6 aufs iPad:** In der laufenden Runde X antippen, „Pause machen, Stand bleibt“, dann mit Internet kurz auf der Startseite bleiben. **Lösch die App dabei nicht**, sonst sind Runde, Anmeldung, Playlists und Bestwert weg.
+
+**Neu in Version 6**
+
+1. **Update:** Steht unten „Version 6“ und in der Mitte noch deine Runde mit „Weiterspielen“?
+2. **Runde fortsetzen:** Sind Schnur, Serie und Songnummer wie vorher?
+3. **Playlist dazunehmen:** Mitten in einem Song X, „Auswahl anpassen“, eine Playlist ankreuzen, „Fertig“. Läuft derselbe Song weiter, und kommen danach auch Songs aus der neuen Playlist?
+4. **Zeitraum ändern:** Zum Beispiel ab 1980. Zeigt das Jahresrad beim nächsten Song den neuen Zeitraum?
+5. **Von der Startseite:** Pause machen, „Auswahl anpassen“, eine Playlist abwählen, „Weiterspielen“. Passt es?
+6. **Rückblick:** Runde beenden. Stimmen die Zahlen? Bei der alten Runde steht „geschätzt“ unter der Spielzeit.
+7. **Bild:** „Als Bild sichern“ in beiden Modi. Landet es in Fotos, und gefällt es dir?
+8. **Statistik:** Passen Songs und Trefferquote zu deinem Gefühl? Ist die geschätzte Spielzeit ungefähr richtig? Stimmt die Zahl der Herz-Songs?
+9. **Diagramm:** Einen Balken antippen und mit dem Finger darüberfahren. Ändert sich der Text darüber?
+
+**Noch offen aus Version 5**
+
+10. **Alte Songs:** Eine Runde mit der Playlist, bei der es hing. Laufen die Songs über 0:02 hinaus weiter, ohne „In Spotify läuft gerade etwas anderes“?
+11. **Nicht abspielbar:** Auf der Startseite ein paar Sekunden warten, dann „Playlists“, „…“ bei einer alten Playlist. Steht dort, wie viele Songs hier nicht abspielbar sind? In Spotify sind solche Songs grau.
+12. **Hinweis:** Kommt oben „Nicht abspielbar, übersprungen“, sag mir bitte, welcher Song es war und ob er in Spotify normal läuft.
+13. **Etwas anderes antippen:** Mitten im Song in Spotify einen anderen Song starten, dann zurück. Steht dort weiterhin ehrlich, dass etwas anderes läuft?
+14. **Cover:** Aufdecken, Cover antippen. Ist es groß und scharf, und geht es weich auf und zu? Dann dasselbe über eine Karte an der Schnur und im Verlauf, iPad quer und hoch, und auf dem iPhone.
+15. **Kaltstart:** Spotify ganz schließen, dann „Runde starten“. Spotify öffnen, einen Song antippen, zurück. Startet die Musik von selbst, ohne „Spotify hat gerade ein Problem“?
+16. **Mischen:** Eine große und zwei kleine Playlists ankreuzen. Den neuen Regler ganz nach links und rechts ziehen: Passen die Balken zu dem, was du erwartest?
+17. **Runde mit drei Playlists:** Kommen die kleinen jetzt oft genug dran? Falls nicht, sag mir, wo der Regler stehen sollte.
+18. **Name, nur wenn du willst:** In Safari noch einmal „Zum Home-Bildschirm“. Heißt das neue Symbol „Music“? Lösch das alte erst, wenn im neuen alles eingerichtet ist.
+
+**Noch offen aus Version 4**
+
+19. **Mitlaufen:** Passt nach dem Aufdecken die helle Zeile zur Musik? Falls nicht: mit − oder + verschieben.
+20. **Von Hand und Springen:** Hoch und runter wischen, 15 Sekunden springen, eine Zeile antippen. Folgt der Text jedes Mal?
+21. **iPhone:** Ist der Text groß genug, und sind dir die Karten an der Schnur noch groß genug?
+
+**Noch offen aus Version 3**
+
+22. **Schleier:** Läuft der Hintergrund oben nahtlos weiter, auch über dem Anfang der Schnur? Falls nicht, hilft vielleicht ein neues Symbol (Punkt 18), denn iPadOS liest eine der Einstellungen nur beim Hinzufügen. Sag mir dann auch deine iPadOS-Version.
+23. **Flug an die Schnur:** Fliegt die Karte ohne Ruck los, auch bei der zehnten Karte?
+24. **App beenden:** Mitten in der Runde wegwischen und neu öffnen. Ist die Runde noch da? Ist in Spotify „Wiederholen“ aus, wenn du sie beendest?
+25. **AirPlay:** In Spotify einen Lautsprecher über AirPlay wählen. Startet jeder Song nur einmal, und klappen Pause und Spulen?
+26. **Sonos direkt:** Dasselbe mit dem Lautsprecher aus Spotifys Geräteliste. Falls Spotify das sperrt, sagt es die App.
+27. **Schlechtes Netz:** Flugmodus an, „Weiter“ tippen, Flugmodus aus. Geht es von selbst weiter?
+28. **Große Playlist:** Eine mit 500 oder mehr Songs hinzufügen. Bleibt alles flott?
+
+## Frühere Versionen
+
+<details><summary>Was in Version 3, 4 und 5 neu war</summary>
+
+### Version 5: alte Songs, Cover, Start, Name, Ausgleich
 
 **1. Kein Hänger mehr bei alten Songs**
 
@@ -42,44 +118,6 @@ Stand: 29. Dezember 2026, **Version 5**. Die App heißt jetzt „Music“, vorhe
 - Darunter zeigt ein Balken je Playlist, wie oft sie ungefähr drankommt. Die Jahrzehnt-Balken rechnen das mit ein.
 - Beispiel mit 70, 20 und 6 Songs: nach Songanzahl 73, 21 und 6 Prozent, mit dem Standard 40, 33 und 27 Prozent.
 - **Gut zu wissen:** Es gibt weiter keine Wiederholung, bis alles durch ist. Eine kleine Playlist ist dadurch früher aufgebraucht, danach kommen nur noch die anderen.
-
-## Bitte auf dem iPad prüfen
-
-**So kommt Version 5 aufs iPad:** Die App mit Internet öffnen und kurz auf der Startseite lassen. **Lösch sie dabei nicht**, sonst sind Anmeldung, Playlists und Bestwert weg.
-
-**Neu in Version 5**
-
-1. **Update:** Steht unten „Version 5“ und oben „Music“? Sind Playlists, Sets und Bestwert noch da?
-2. **Alte Songs:** Eine Runde mit der Playlist, bei der es hing. Laufen die Songs über 0:02 hinaus weiter, ohne „In Spotify läuft gerade etwas anderes“?
-3. **Nicht abspielbar:** Auf der Startseite ein paar Sekunden warten, dann „Playlists“, „…“ bei einer alten Playlist. Steht dort, wie viele Songs hier nicht abspielbar sind? In Spotify sind solche Songs grau.
-4. **Hinweis:** Kommt oben „Nicht abspielbar, übersprungen“, sag mir bitte, welcher Song es war und ob er in Spotify normal läuft.
-5. **Etwas anderes antippen:** Mitten im Song in Spotify einen anderen Song starten, dann zurück. Steht dort weiterhin ehrlich, dass etwas anderes läuft?
-6. **Cover:** Aufdecken, Cover antippen. Ist es groß und scharf, und geht es weich auf und zu? Dann dasselbe über eine Karte an der Schnur und im Verlauf, iPad quer und hoch, und auf dem iPhone.
-7. **Kaltstart:** Spotify ganz schließen, dann „Runde starten“. Spotify öffnen, einen Song antippen, zurück. Startet die Musik von selbst, ohne „Spotify hat gerade ein Problem“?
-8. **Mischen:** Eine große und zwei kleine Playlists ankreuzen. Den neuen Regler ganz nach links und rechts ziehen: Passen die Balken zu dem, was du erwartest?
-9. **Runde mit drei Playlists:** Kommen die kleinen jetzt oft genug dran? Falls nicht, sag mir, wo der Regler stehen sollte.
-10. **Name, nur wenn du willst:** In Safari noch einmal „Zum Home-Bildschirm“. Heißt das neue Symbol „Music“? Lösch das alte erst, wenn im neuen alles eingerichtet ist.
-
-**Noch offen aus Version 4**
-
-11. **Mitlaufen:** Passt nach dem Aufdecken die helle Zeile zur Musik? Falls nicht: mit − oder + verschieben.
-12. **Von Hand und Springen:** Hoch und runter wischen, 15 Sekunden springen, eine Zeile antippen. Folgt der Text jedes Mal?
-13. **iPhone:** Ist der Text groß genug, und sind dir die Karten an der Schnur noch groß genug?
-
-**Noch offen aus Version 3**
-
-14. **Schleier:** Läuft der Hintergrund oben nahtlos weiter, auch über dem Anfang der Schnur? Falls nicht, hilft vielleicht ein neues Symbol (Punkt 10), denn iPadOS liest eine der Einstellungen nur beim Hinzufügen. Sag mir dann auch deine iPadOS-Version.
-15. **Flug an die Schnur:** Fliegt die Karte ohne Ruck los, auch bei der zehnten Karte?
-16. **App beenden:** Mitten in der Runde wegwischen und neu öffnen. Ist die Runde noch da? Ist in Spotify „Wiederholen“ aus, wenn du sie beendest?
-17. **AirPlay:** In Spotify einen Lautsprecher über AirPlay wählen. Startet jeder Song nur einmal, und klappen Pause und Spulen?
-18. **Sonos direkt:** Dasselbe mit dem Lautsprecher aus Spotifys Geräteliste. Falls Spotify das sperrt, sagt es die App.
-19. **Schlechtes Netz:** Flugmodus an, „Weiter“ tippen, Flugmodus aus. Geht es von selbst weiter?
-20. **Große Playlist:** Eine mit 500 oder mehr Songs hinzufügen. Bleibt alles flott?
-21. **Rückblick:** „Als Bild sichern“. Landet das Bild in Fotos?
-
-## Frühere Versionen
-
-<details><summary>Was in Version 3 und 4 neu war</summary>
 
 ### Version 4: Lyrics bei „Jahr raten“
 
@@ -256,18 +294,17 @@ So geht die App vor: ISRC bei MusicBrainz nachschlagen, dann nach früheren Aufn
 
 ## Was getestet ist
 
-- **36 Regel-Tests:** Titel, Doppelte, Jahre, Serie, Links, Geräte, Hinweise, falsche Antworten, Lyrics-Zeilen, Farben mit Kontrast, Mischen. Neu: Song-Vergleich und die Statistik mit drei verschieden großen Playlists.
-- **198 Tests in WebKit** (dem Browser hinter Safari) als Home-Bildschirm-App, davon 34 neu:
-  - **Relinking nachgebaut:** Spotify spielt eine andere Nummer, mit und ohne `linked_from`, mit anderem Titel, mit verspäteter Antwort. Dazu gesperrte Songs, die Spotify erst annimmt und dann nicht spielt.
-  - **Start mit geschlossenem Spotify:** kein Gerät, Serverfehler, langsame Antwort, Rückkehr aus Spotify, Split View.
-  - **Cover im Vollbild** in 8 Bildschirmgrößen, und dass es vor dem Aufdecken kein Cover gibt.
-  - **Regler „Playlists ausgleichen“:** nur bei mehreren Playlists, Vorschau stimmt, bleibt gespeichert.
-- **Ein Test schlug beim letzten Durchlauf einmal fehl** (Player-Leiste). Ursache war der Test selbst: Er verglich die Zeit, bevor der Spulbefehl gesendet war. Das habe ich nachgestellt, den Test strenger gemacht und ihn dreimal wiederholt, ohne Fehler.
-- **Bilder von Version 5** einzeln durchgesehen: iPad quer und hoch, iPad mini, Split View, iPhones hoch und quer, auch mit extrem langen Namen.
-- **Umstieg von Version 4:** Version 4 mit einer angefangenen Runde gestartet, dann Version 5 bereitgestellt. Die App wechselte nach 1,5 Sekunden von selbst. Runde, Playlist und Verlauf waren noch da.
-- **Flug an die Schnur:** 6 Flüge, im Mittel 16 ms je Bild (60 fps), längstes Bild 32 ms. Gemessen ohne Grafikchip und ohne Bremse. Wie es sich auf deinem iPad anfühlt, zeigt erst dein Test.
-- **Zufallstipper:** rund 450 zufällige Aktionen in 4 Bildschirmgrößen, mit App-Wechsel, Drehen und Netzausfall. Kein Absturz, keine Sackgasse.
-- **Aus Version 3 und 4, nicht wiederholt:** Flug mit gebremster Rechenleistung, und alle Server gleichzeitig hängend (jede Ladeanzeige endete nach spätestens etwa 20 Sekunden).
+- **41 Regel-Tests:** wie bisher Titel, Doppelte, Jahre, Serie, Mischen und mehr. Neu: Spielzeit, Rückblick, Statistik aus altem und neuem Verlauf, Zusammenfassen nach Tagen, Wochen und Monaten.
+- **224 Tests in WebKit** (dem Browser hinter Safari) als Home-Bildschirm-App, davon 26 neu:
+  - **Runde anpassen:** Playlist dazu und weg, Zeitraum und beide Regler, alles abgewählt, kein Song im Zeitraum, dieselbe Aufnahme in zwei Playlists, ein Set bleibt unverändert.
+  - **Eine Runde, wie Version 4 sie speichert,** fortgesetzt und angepasst.
+  - **Rückblick** in beiden Modi mit nachgerechneten Zahlen, **Statistik** mit altem Verlauf, mit 200 Abenden, leer und mit hängendem Speicher.
+  - **Alle neuen Ansichten in 12 Bildschirmgrößen** mit langen Playlist-Namen: nichts überlappt, nichts ist abgeschnitten.
+- **Im Gesamtlauf schlug ein Test fehl,** der Umzug von Version 1. Er erwartete, dass die Playlist-Ansicht die alte Auswahl zeigt statt die der laufenden Runde. Das ist jetzt so gewollt. Ich habe den Test angepasst, danach lief er durch.
+- **Umstieg:** Version 4 mit einer angefangenen Runde gestartet, dann Version 5 und danach Version 6 bereitgestellt. Die App wechselte beide Male nach 1,5 Sekunden von selbst. Songs, laufender Song, Playlists und Verlauf waren gleich, und die Runde ließ sich anpassen.
+- **Bilder einzeln durchgesehen:** iPad quer und hoch, iPad mini, iPhones hoch und quer, auch mit langen Songtiteln.
+- **Flug an die Schnur:** 6 Flüge, im Mittel 16 ms je Bild (60 fps), längstes Bild 31 ms. Gemessen ohne Grafikchip. Wie es sich auf deinem iPad anfühlt, zeigt erst dein Test.
+- **Zufallstipper:** rund 270 zufällige Aktionen auf iPad und iPhone mit App-Wechsel und Netzausfall. Kein Absturz, keine Sackgasse.
 
 ## Entscheidungen
 
@@ -275,6 +312,9 @@ So geht die App vor: ISRC bei MusicBrainz nachschlagen, dann nach früheren Aufn
 - **Design „Radio-Skala“:** Von drei Richtungen ist es die ruhigste ([Vergleich](docs/design/1-drei-richtungen.jpg)). Aus der zweiten kommt das Aufdecken mit dem großen farbigen Label.
 - **Die Serie läuft über Runden hinweg weiter.** Liegt ihr daneben, geht die Flamme erst aus. Mit „gewusst“ rettet ihr sie noch, sonst beginnt sie beim nächsten Song bei 0.
 - **Voller Ausgleich und keine Wiederholung** vertragen sich nur, solange kleine Jahrzehnte noch Songs haben. Sind alle 60er gespielt, kommen erst wieder welche, wenn der ganze Pool durch ist.
+- **Ein Set bleibt, wie es ist,** wenn ihr nur die laufende Runde anpasst. Ohne laufende Runde ändern die Regler das ausgewählte Set, wie bisher.
+- **Stärkstes und schwächstes Jahrzehnt** erscheinen erst ab je 3 Songs. Vorher wäre es Zufall.
+- **Ein Spieleabend endet um 4 Uhr früh.** Was nach Mitternacht läuft, zählt noch zum Abend davor.
 - **Playlists ausgleichen steht auf 85, nicht auf 100:** So kommt eine große Playlist noch etwas öfter dran, verdrängt die kleinen aber nicht.
 - **Das Vollbild zeigt nur das Cover,** ohne Titel darunter und ohne Schatten oder Logo darauf. Spotify verlangt, dass nichts auf dem Cover liegt.
 - **Nicht abspielbare Songs** stehen nicht im Rückblick und nicht im Verlauf, denn ihr habt sie nie gehört.

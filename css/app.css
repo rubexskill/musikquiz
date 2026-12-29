@@ -182,7 +182,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 }
 @media (min-width: 960px) and (min-height: 600px) and (min-aspect-ratio: 9/10) {
   .library .scroll { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px; padding-inline: max(var(--side), calc((100% - 1160px) / 2)); } .library .sumfoot { padding-inline: max(var(--side), calc((100% - 1160px) / 2)); grid-template-columns: minmax(0, 1fr) 320px; } .library.none .scroll { grid-template-columns: minmax(0, 1fr); }
-  .stats .scroll { padding-inline: max(var(--side), calc((100% - 1060px) / 2)); } .duo2 { grid-template-columns: 1fr 1fr; gap: 56px; } .duo2 > section > h2 { display: grid; align-items: center; min-height: 48px; } .duo2 .edges { margin-top: 10px; } .tops { grid-template-columns: 1fr 1fr; gap: 18px 56px; }
+  .stats .scroll { padding-inline: max(var(--side), calc((100% - 1060px) / 2)); } .stats .scroll, .stats-in, .stats-mode { gap: 26px; } .duo2 { grid-template-columns: 1fr 1fr; gap: 56px; } .duo2 > section > h2 { display: grid; align-items: center; min-height: 48px; } .duo2 .edges { margin-top: 10px; } .tops { grid-template-columns: 1fr 1fr; gap: 18px 56px; }
   .settings .scroll { grid-template-columns: 1fr 1fr; column-gap: 56px; padding-inline: max(var(--side), calc((100% - 1160px) / 2)); } .settings .scroll > .version, .settings .scroll > .end { grid-column: 1 / -1; justify-self: center; } .settings .scroll > .end { width: 320px; }
 }
 /* iPhone quer */
