@@ -55,6 +55,12 @@ Version 10 kommt in Teilen. Fertige Punkte sind sofort live, die Liste hier wäc
 3. Handy kurz sperren und wieder öffnen: Ist es nach ein paar Sekunden wieder verbunden?
 4. Mit zwei oder mehr Handys „Gegen Freunde“ und „Locker“ je ein paar Songs spielen. Fühlt sich das Tempo richtig an, oder springt es zu schnell weiter?
 
+### Teil 2: Kleinigkeiten
+
+**4. Rahmen um die neue Karte**
+
+- Statt des gelben Rahmens hat die neu aufgedeckte Karte jetzt einen **hellen Rand mit leichtem Leuchten**. Dazwischen liegt ein schmaler dunkler Spalt. Dadurch hebt er sich von jeder Jahrzehnt-Farbe ab, auch von Gelb und Türkis.
+
 ## Neu in Version 9: Spielstände, Fortschritt, bekannte Hits
 
 ![Offene Runden, bekannte Hits, Prozent im Spiel und das iPhone](docs/design/9-neu.jpg)
