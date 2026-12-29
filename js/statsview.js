@@ -28,9 +28,13 @@ const development = (time) => {
     const most = Math.max(...buckets.map((b) => b.n)), step = [5, 10, 20, 50, 100, 200, 500, 1000, 2000].find((x) => most / x <= 4) ?? 5000, top = kind === 'rate' ? 1 : Math.ceil(most / step) * step;
     const lines = kind === 'rate' ? [0.5, 1] : [top / 2, top];
     put(plot, lines.map((v) => h('i', { class: 'rule', vars: { '--y': v / top } }, h('span', {}, kind === 'rate' ? percent(v) : one(v)))),
-      buckets.map((b, i) => { const v = kind === 'rate' ? b.rate ?? 0 : b.n / top; return h('button', { type: 'button', class: `col1 ${i === pick ? 'on' : ''} ${kind === 'rate' && b.rate == null ? 'off' : ''}`, 'aria-pressed': i === pick, 'aria-label': `${long(b.t, unit)}: ${text(b)}`, onclick: () => { pick = i; tick(); mark(); } }, h('i', { vars: { '--h': Math.max(0.018, v) } })); }));
+      buckets.map((b, i) => { const v = kind === 'rate' ? b.rate ?? 0 : b.n / top; return h('button', { type: 'button', class: `col1 ${i === pick ? 'on' : ''} ${kind === 'rate' && b.rate == null ? 'off' : ''}`, 'aria-pressed': i === pick, 'aria-label': `${long(b.t, unit)}: ${text(b)}`, onclick: () => choose(i) }, h('i', { vars: { '--h': Math.max(0.018, v) } })); }));
     mark();
   };
+  const choose = (i) => { if (i === pick) return; pick = i; tick(); mark(); };
+  // Die Balken sind auf dem iPhone schmal: Man kann auch einfach mit dem Finger darüberfahren.
+  const slide = (e) => { if (e.type === 'pointermove' && !e.buttons && e.pointerType !== 'touch') return; const i = [...plot.querySelectorAll('.col1')].findIndex((b) => { const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX < r.right; }); if (i >= 0) choose(i); };
+  plot.addEventListener('pointerdown', slide); plot.addEventListener('pointermove', slide);
   const mark = () => { [...plot.querySelectorAll('.col1')].forEach((b, i) => { b.classList.toggle('on', i === pick); b.setAttribute('aria-pressed', i === pick); }); const b = buckets[pick]; put(say, h('b', {}, text(b)), h('span', {}, long(b.t, unit), kind === 'rate' ? `, ${plural(b.n, 'Song', 'Songs')}` : '')); };
   put(feet, h('span', {}, short(buckets[0].t, unit)), h('span', {}, short(buckets.at(-1).t, unit)));
   paint();

@@ -1,5 +1,5 @@
 // Aussehen und Gefühl: nichts überlappt, nichts ist abgeschnitten, Tastatur, Offline-Start, Ruckeln.
-const { test, expect, World, ALL, SIZES, APP, CLIENT, LINK, asApp, signIn, addPlaylist, home, begin, ready, guess, tap, current, running } = require('./base.cjs');
+const { test, expect, World, ALL, past, SIZES, APP, CLIENT, LINK, asApp, signIn, addPlaylist, home, begin, ready, guess, tap, current, running } = require('./base.cjs');
 const { test: raw } = require('playwright/test'); const png = require('./png.cjs'); const { spawn } = require('node:child_process');
 
 // Sucht Knöpfe und Texte, die sich überdecken, aus dem Bild ragen, zu klein oder abgeschnitten sind.
@@ -11,7 +11,7 @@ const problems = (page) => page.evaluate(() => {
   if (document.scrollingElement.scrollWidth > W || document.scrollingElement.scrollHeight > H + 1) out.push('Seite lässt sich verschieben');
   const fill = document.body.getBoundingClientRect(); if (fill.top > 0 || fill.bottom < H || fill.left > 0 || fill.right < W) out.push(`Hintergrund füllt nicht: ${JSON.stringify(fill)}`);
   const mids = document.querySelector('.home .hero')?.getBoundingClientRect(); if (mids && W < H && Math.abs(mids.left + mids.width / 2 - W / 2) > 2) out.push('Startseite ist nicht mittig');
-  const parts = [...root.querySelectorAll('button, a, input:not([role=switch]), textarea, h1, h2, p, .count, .flame, .number, .dial-rail, .chip, .version, .knew, .clue, .verdict b, .p-row, .ly-foot')].filter(seen).filter((e) => !e.closest('.front, .deko, .behind') && !(e.matches('.peg') || e.closest('.peg, .cell'))), clip = (e) => { // nur der sichtbare Teil zählt, wenn eine Liste scrollt
+  const parts = [...root.querySelectorAll('button, a, input:not([role=switch]), textarea, h1, h2, p, .count, .flame, .number, .dial-rail, .chip, .version, .knew, .clue, .verdict b, .p-row, .ly-foot, .fact b, .fact span, .chart-say, .edge-d b, .axis')].filter(seen).filter((e) => !e.closest('.front, .deko, .behind') && !(e.matches('.peg') || e.closest('.peg, .cell'))), clip = (e) => { // nur der sichtbare Teil zählt, wenn eine Liste scrollt
     let { left, top, right, bottom } = e.getBoundingClientRect(); for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) { const q = p.getBoundingClientRect(); top = Math.max(top, q.top); bottom = Math.min(bottom, q.bottom); }
     return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
   }, box = new Map(parts.map((e) => [e, clip(e)]));
@@ -19,7 +19,7 @@ const problems = (page) => page.evaluate(() => {
     if (!r.width || !r.height) continue; const scrolls = e.closest('.scroll, .sheet-body, .cta, .ly-scroll');
     if (r.left < safe.l - 1 && !e.matches('.dial-rail') || r.right > W - safe.r + 1 && !e.matches('.dial-rail')) out.push(`ragt seitlich hinaus: ${name(e)} ${Math.round(r.left)}–${Math.round(r.right)}`);
     if (!scrolls || scrolls.scrollHeight <= scrolls.clientHeight + 1) { if (r.top < safe.t - 1) out.push(`unter der Insel: ${name(e)}`); if (r.bottom > H - Math.min(safe.b, 21) + 1) out.push(`unter dem Home-Balken: ${name(e)} ${Math.round(r.bottom)}`); }
-    const f = e.getBoundingClientRect(); if (e.matches('button, a, .knew') && (f.height < 37 || f.width < 37)) out.push(`zu klein zum Tippen: ${name(e)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+    const f = e.getBoundingClientRect(); if (e.matches('button:not(.col1), a, .knew') && /* über die Balken im Diagramm lässt sich mit dem Finger fahren */ (f.height < 37 || f.width < 37)) out.push(`zu klein zum Tippen: ${name(e)} ${Math.round(r.width)}×${Math.round(r.height)}`);
     if (e.matches('button, .chip, .count, .number, .clue, .clue-words') && e.scrollWidth > e.clientWidth + 1) out.push(`Text abgeschnitten: ${name(e)}`);
   }
   const L = [...box].filter(([e, r]) => r.width && r.height && !e.closest('.notice') && !document.querySelector('.notice:not([hidden])'));
@@ -56,6 +56,16 @@ for (const [name, { safe, ...size }] of Object.entries(SIZES)) test.describe(nam
     world.lists['3cEYpjA9oz9GiPac4AsH4n'].items = ALL.slice(0, 10).map((t, i) => ({ ...t.api, name: `${t.api.name.replace(/ - .*/, '')} und die unendlich lange Geschichte vom Regen ${i}`, artists: [{ name: `Das Große Orchester mit ${t.api.artists[0].name}` }] }));
     await ready(page, world); await page.getByRole('radio', { name: /^Titel & Künstler/ }).tap(); await check('Start'); await page.getByRole('radio', { name: '4 Antworten' }).tap(); await begin(page); await running(page); await check('4 Antworten'); await page.locator('.option').first().tap(); await check('Antwort'); await page.waitForTimeout(1200); await page.locator('.option').first().tap(); await page.locator('.play.open').waitFor(); await page.waitForTimeout(500); await check('Aufgedeckt');
     await page.locator('.play.hung').waitFor(); await page.waitForTimeout(500); await check('Lyrics'); const r = await page.locator('.ly-scroll').boundingBox(); expect(r.height, 'Lyrics haben Platz').toBeGreaterThan(size.viewport.height < 500 ? 140 : 150); await tap(page, 'In „Music“ merken'); await check('Herz'); await tap(page, 'Schließen'); await gone(page); await tap(page, 'Runde verlassen'); await tap(page, 'Runde beenden und zurückblicken'); await check('Rückblick');
+    expect(all).toEqual([]);
+  });
+  test('Runde anpassen, Rückblick mit Pausen und Statistik: nichts überlappt', async ({ page, world }) => {
+    const all = [], check = async (where) => { await page.waitForTimeout(420); all.push(...(await problems(page)).map((p) => `${where}: ${p}`)); }, down = async (where) => { await page.locator('.scroll').evaluate((e) => e.scrollTo(0, e.scrollTop + e.clientHeight * 0.8)); await check(where); };
+    for (const t of ['3cEYpjA9oz9GiPac4AsH4n', '5dEUTSCHaaaabbbbcccc01']) world.lists[t].name += ' und die unendlich lange Donaudampfschifffahrtsnacht'; await ready(page, world);
+    await past(page, Array.from({ length: 13 }, (_, i) => ({ ago: 1 + i * 2, set: 'x', mode: i % 4 ? 'year' : 'title', songs: ALL.slice(i * 6, i * 6 + 11).map((s, j) => [s, (i * j) % 23]) })));
+    await begin(page); await running(page); await page.evaluate(() => { const r = JSON.parse(localStorage['jahrgang.round']); Object.assign(r, { ms: 754 * 60000, about: true, size: 0, items: Array.from({ length: 12 }, (_, i) => ({ k: r.cur.k, id: r.cur.id, guess: 1950 + i, year: 1980 })) }); const keep = JSON.stringify(r); addEventListener('pagehide', () => { localStorage['jahrgang.round'] = keep; }); }); await page.reload(); await page.locator('.play').waitFor();
+    await tap(page, 'Runde verlassen'); await check('Menü'); await tap(page, 'Auswahl anpassen'); await check('Anpassen'); await down('Anpassen unten'); await tap(page, 'Fertig'); await page.locator('.play').waitFor(); await tap(page, 'Runde verlassen'); await tap(page, 'Pause machen, Stand bleibt'); await gone(page); await check('Start mit Runde');
+    await tap(page, 'Weiterspielen'); await page.locator('.play').waitFor(); await tap(page, 'Runde verlassen'); await tap(page, 'Runde beenden und zurückblicken'); await gone(page); await check('Rückblick'); await down('Rückblick Mitte'); await down('Rückblick unten'); await tap(page, 'Zur Startseite');
+    await tap(page, 'Statistik'); await page.locator('.stats .fact').first().waitFor(); await check('Statistik'); await down('Statistik Mitte'); await down('Statistik unten'); await page.getByRole('radio', { name: 'Titel & Künstler' }).tap(); await check('Statistik Titel');
     expect(all).toEqual([]);
   });
   test('Tastatur verdeckt nie ein Eingabefeld', async ({ page, world }) => {

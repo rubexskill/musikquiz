@@ -23,11 +23,12 @@ test('Doppeltipp auf der Startseite und bei Blättern: nichts öffnet, schließt
 test('Playlist mit nur einem Song: Die Runde läuft weiter, statt abzustürzen', async ({ page, world }) => {
   world.lists[PARTY].items = [ALL[13].api]; await ready(page, world); await begin(page); for (let i = 1; i < 4; i++) { await running(page); await tap(page, 'Aufdecken'); await tap(page, 'Weiter'); await expect(page.locator('.count')).toHaveText(`${i + 1} von 10`); }
 });
-test('Playlist einer pausierten Runde entfernt: „Weiterspielen“ läuft nicht ins Leere', async ({ page, world }) => {
+test('Playlist einer pausierten Runde entfernt: Die Runde bleibt, und ihr wählt eine andere aus', async ({ page, world }) => {
   await ready(page, world); const leave = async () => { await tap(page, 'Runde verlassen'); await tap(page, 'Pause machen, Stand bleibt'); await tap(page, 'Playlists'); await tap(page, 'Party für alle bearbeiten'); await tap(page, 'Aus der App entfernen'); await tap(page, 'Entfernen'); await gone(page); await addPlaylist(page, 'https://open.spotify.com/playlist/5dEUTSCHaaaabbbbcccc01'); await tap(page, 'Zurück'); await tap(page, 'Weiterspielen'); };
-  await begin(page); await running(page); await leave(); await expect(page.locator('#toast')).toContainText('gibt es nicht mehr'); await expect(page.getByRole('button', { name: 'Runde starten' })).toBeVisible(); await expect(page.getByRole('button', { name: 'Weiterspielen' })).toHaveCount(0);
-  // War schon etwas gespielt, gibt es den Rückblick.
-  await tap(page, 'Playlists'); await addPlaylist(page); await page.getByRole('checkbox', { name: 'Deutsch' }).tap(); await home(page); await tap(page, 'Runde starten'); await running(page); await tap(page, 'Aufdecken'); await tap(page, 'Weiter'); await leave(); await expect(page.locator('.recap h1')).toHaveText('Rückblick');
+  await begin(page); await running(page); await tap(page, 'Aufdecken'); await tap(page, 'Weiter'); await expect(page.locator('.count')).toHaveText('2 von 10'); await leave(); await page.locator('.play').waitFor(); await expect(page.locator('.count')).toHaveText('2 von 10'); await expect(page.locator('.peg')).toHaveCount(1);
+  // Ist gar keine Playlist der Runde mehr da, führt „Weiterspielen“ zur Auswahl. Erst nach dem Häkchen geht es weiter.
+  await tap(page, 'Runde verlassen'); await tap(page, 'Pause machen, Stand bleibt'); await gone(page); await page.evaluate(() => { const r = JSON.parse(localStorage['jahrgang.round']); r.sel.lists = ['weg']; const keep = JSON.stringify(r); addEventListener('pagehide', () => { localStorage['jahrgang.round'] = keep; }); }); await page.reload();
+  await expect(page.locator('#toast')).toContainText('gibt es nicht mehr'); await page.getByRole('checkbox', { name: 'Deutsch' }).tap(); await tap(page, 'Fertig'); await tap(page, 'Weiterspielen'); await page.locator('.play').waitFor(); await expect(page.locator('.count')).toHaveText('2 von 10');
 });
 test('Zurückwischen mitten im Song: Musik geht aus, Spotify steht wieder wie vorher, der Stand bleibt', async ({ page, world }) => {
   world.player.repeat_state = 'context'; world.player.item = ALL[3].api; await ready(page, world); await begin(page); await running(page); await guess(page, 1977); await expect.poll(() => world.player.repeat_state).toBe('track'); await page.goBack(); await page.locator('.home').waitFor();
