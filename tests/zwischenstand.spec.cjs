@@ -6,7 +6,7 @@ const song = async (page, off = 0) => { const s = await current(page); await gue
 const f = (page, t) => page.locator('.fact', { hasText: t }).locator('b');
 const mid = async (page) => { await tap(page, 'Runde verlassen'); await tap(page, 'Zwischenstand'); await expect(page.locator('.recap h1')).toContainText('Zwischenstand'); await page.locator('.scrim').waitFor({ state: 'detached' }); };
 const endless = (page) => page.getByRole('radio', { name: 'Endlos' }).tap();
-const same = ({ ms, ...r }) => ({ ...r, cur: { id: r.cur.id, guess: r.cur.guess, hints: r.cur.hints, artist: r.cur.artist, title: r.cur.title } });
+const same = ({ ms, seen, ...r }) => ({ ...r, cur: { id: r.cur.id, guess: r.cur.guess, hints: r.cur.hints, artist: r.cur.artist, title: r.cur.title } });
 const pin = (page, change) => page.evaluate(([src]) => { const r = JSON.parse(localStorage['jahrgang.round']); new Function('r', src)(r); const keep = JSON.stringify(r); addEventListener('pagehide', () => { localStorage['jahrgang.round'] = keep; }); }, [change]);
 
 test('Zwischenstand im Spiel: verrät den laufenden Song nicht, danach geht es an derselben Stelle weiter', async ({ page, world }) => {

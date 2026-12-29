@@ -8,6 +8,8 @@ Stand: 29. Dezember 2026, **Version 9**. Getestet ist mit nachgebautem Spotify i
 
 ## Neu in Version 9: Spielstände, Fortschritt, bekannte Hits
 
+![Offene Runden, bekannte Hits, Prozent im Spiel und das iPhone](docs/design/9-neu.jpg)
+
 **1. Mehrere Spielstände**
 
 - **Die Startseite zeigt alle offenen Runden,** die zuletzt gespielte oben: Name, Prozent, Modus, Songs und „Zuletzt heute, 21:14“. Antippen spielt weiter.
@@ -422,12 +424,13 @@ So geht die App vor: ISRC bei MusicBrainz nachschlagen, dann nach früheren Aufn
 
 **Version 9**
 
-- **45 Regel-Tests und die ganze Suite mit @@N@@ Tests in WebKit** als Home-Bildschirm-App. Neu:
+- **45 Regel-Tests und die ganze Suite mit 276 Tests in WebKit** als Home-Bildschirm-App. Neu:
   - **8 zu Spielständen und Fortschritt:** parken und genau dort weitermachen, Namen, Löschen, Beenden aus der Liste, eigene Auswahl je Runde, voller Speicher, App mitten im Wechsel beendet, Prozente nach jeder Änderung.
   - **6 zu Hits:** ohne Playlist, gemischt, mitten in der Runde dazu und weg, nicht gefundene Hits, gebremste und gesperrte Suche, falscher Zeitraum.
   - **4 Regel-Tests:** Anteil Hits in 24.000 Ziehungen nachgezählt, Listen geprüft, richtige Aufnahme, Jahr.
   - **Alle neuen Ansichten in 12 Bildschirmgrößen:** nichts überlappt, nichts ist hart abgeschnitten.
-@@F@@
+- **Im Gesamtlauf schlug ein Test fehl,** der Zwischenstand im Spiel. Er verlangte, dass sich an der Runde gar nichts ändert, das neue „zuletzt gespielt“ ändert sich aber mit Absicht. Ich habe ihn angepasst, danach lief er durch. Vorher hatte ich weitere alte Tests an die neue Startseite angepasst, zum Beispiel an die drei Punkte.
+- **Flug an die Schnur:** 6 Flüge, im Mittel 16 ms je Bild (60 fps), längstes Bild 31 ms. Die Prozente rechnet die App bei 1.500 Songs in höchstens 9 ms aus.
 - **Umstieg:** Eine in Version 4 begonnene Endlos-Runde lief über Version 8 bis Version 9. Songs, laufender Song, Spielzeit und Auswahl waren gleich, danach ließ sie sich neben einer zweiten Runde weiterspielen, anpassen und beenden.
 - **Bilder einzeln durchgesehen:** iPad quer, kleines iPad quer, iPhone groß, klein und quer.
 
