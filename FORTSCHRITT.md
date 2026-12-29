@@ -215,7 +215,8 @@ So geht die App vor: ISRC bei MusicBrainz nachschlagen, dann nach früheren Aufn
 - **Bilder von Version 4** einzeln durchgesehen: iPad quer und hoch, iPad mini, Split View, iPhones hoch und quer, jeweils vor dem Aufdecken, aufgedeckt, im Flug und mit Text.
 - **Umstieg von Version 3:** Version 3 mit einer angefangenen Runde gestartet, dann Version 4 bereitgestellt. Die App wechselte nach 1,5 Sekunden von selbst, Runde, Playlists und Verlauf waren noch da.
 - **Flug an die Schnur mit Lyrics:** im Mittel 16 bis 17 ms je Bild (60 fps), in 12 Flügen war das längste Bild 44 ms, sonst höchstens 27 ms. Auf etwa ein Viertel der Rechenleistung gebremst meist 83 bis 154 ms, einmal 328 ms beim allerersten Flug. Ohne Lyrics war es gebremst ähnlich (90 bis 97 ms). Gemessen ohne Grafikchip, das ist langsamer als dein iPad. Wie es sich dort anfühlt, zeigt erst dein Test.
-- **Aus Version 3, nicht wiederholt:** rund 2000 zufällige Aktionen in 8 Größen und beiden Modi ohne Fehler, und alle Server gleichzeitig hängend: Jede Ladeanzeige endete nach spätestens etwa 20 Sekunden.
+- **Zufallstipper mit Lyrics bei „Jahr raten“:** rund 1100 zufällige Aktionen in 7 Bildschirmgrößen, mit App-Wechsel, Drehen und Netzausfall. Kein Absturz, keine Sackgasse. Einmal lief Spotify weiter, obwohl die App „Pause“ zeigte: Ohne Internet kommt der Tipp auf „Pause“ nicht bei Spotify an. Die App zeigt dann „Keine Verbindung“ mit „Nochmal versuchen“, das war auch vorher so.
+- **Aus Version 3, nicht wiederholt:** Zufallstipper im Modus „Titel & Künstler“, und alle Server gleichzeitig hängend (jede Ladeanzeige endete nach spätestens etwa 20 Sekunden).
 
 ## Entscheidungen
 
