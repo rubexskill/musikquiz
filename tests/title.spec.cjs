@@ -27,6 +27,13 @@ for (const [ask, question, none] of [['Titel', 'Wie heißt der Song?', 'Künstle
   await ready(page, world); await mode(page, ask, 'Gewusst?'); await begin(page); await running(page); await expect(page.locator('.question')).toContainText(question); await expect(page.getByRole('button', { name: 'Hinweis: Titel' })).toHaveCount(ask === 'Titel' ? 1 : 0); await tap(page, 'Aufdecken'); await expect(page.getByRole('switch', { name: none })).toHaveCount(0); await expect(page.getByRole('switch')).toHaveCount(1);
 });
 
+test('Farbe und Jahrzehnt stimmen auch ohne Jahr: der laufende Song wird zuerst geprüft', async ({ page, world }) => {
+  // Nur Songs, bei denen Spotify ein ganz anderes Jahrzehnt zeigt als das Original.
+  world.lists['3cEYpjA9oz9GiPac4AsH4n'].items = ALL.filter((t) => parseInt(t.api.album.release_date, 10) - t.orig > 12).map((t) => t.api); await ready(page, world); await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('jahrgang'); r.onsuccess = () => { const t = r.result.transaction('years', 'readwrite'); t.objectStore('years').clear(); t.oncomplete = () => { r.result.close(); ok(); }; }; })); await page.reload();
+  await mode(page, 'Beides', 'Gewusst?'); await begin(page); const s = await current(page), ten = Math.floor(s.orig / 10) * 10; await tap(page, 'Hinweis: Jahrzehnt'); await expect(page.locator('.chip.open b').first()).toHaveText(ten < 2000 ? `${ten % 100}er` : `${ten}er`, { timeout: 12000 }); await tap(page, 'Aufdecken'); await expect(page.locator('.behind .card')).toHaveClass(new RegExp(`d${ten}`)); await tap(page, 'Weiter');
+  await expect.poll(async () => (await current(page)).n).not.toBe(s.n); const b = await current(page); await tap(page, 'Aufdecken'); await expect(page.locator('.behind .card')).toHaveClass(new RegExp(`d${Math.floor(b.orig / 10) * 10}`), { timeout: 15000 });
+});
+
 // ---- Lyrics ----
 const open = async (page, world) => { await ready(page, world); await mode(page, 'Beides', 'Gewusst?'); await begin(page); await running(page); const s = await current(page); return s; };
 test('Lyrics laufen mit: richtige Zeile, folgt dem Spulen, Zeile antippen springt', async ({ page, world }) => {

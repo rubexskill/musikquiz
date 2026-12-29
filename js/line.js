@@ -11,7 +11,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const svgEl = (tag, cls) => { const e = document.createElementNS(NS, tag); e.setAttribute('class', cls); return e; };
 
 // items: [{ id, song, year }]
-export const cardLine = ({ onTap, max = 210, all: fitAll = false, top: TOP = 34 } = {}) => {
+export const cardLine = ({ onTap, max = 210, all: fitAll = false, peek = false, top: TOP = 34 } = {}) => {
   const strip = h('div', { class: 'rope-strip' }), box = h('div', { class: 'rope-scroll' }, strip);
   const svg = svgEl('svg', 'rope-cord'), cord = svgEl('path', 'cord'), span = svgEl('path', 'span'); svg.append(cord, span); svg.setAttribute('aria-hidden', 'true');
   const tip = h('span', { class: 'rope-tip', hidden: true });
@@ -25,9 +25,12 @@ export const cardLine = ({ onTap, max = 210, all: fitAll = false, top: TOP = 34 
   const height = (sx) => { const u = clamp(sx / (W || 1), 0, 1); return TOP + sag.q * 4 * u * (1 - u) + waves.reduce((y, m) => y + m.q * Math.sin(m.n * Math.PI * u), 0); };
 
   const measure = () => {
-    W = el.clientWidth; H = el.clientHeight; el.classList.toggle('tiny', H < TOP + 76); if (!W || !H) return false;
-    s = Math.floor(clamp(H - TOP - HANG - (H < 130 ? 12 : 30), 52, max));
-    if (fitAll) { const each = Math.floor((W - 2 * EDGE) / (nodes.length * 1.13)); if (each >= 72) s = Math.min(s, each); } // alle auf einen Blick, wenn sie groß genug bleiben
+    if (peek) el.style.height = ''; W = el.clientWidth; H = el.clientHeight; el.classList.toggle('tiny', H < TOP + 76); if (!W || !H) return false;
+    s = Math.floor(clamp(H - TOP - HANG - (H < 130 ? 16 : 30), 52, max));
+    if (fitAll) { const each = Math.floor((W - 2 * EDGE) / (nodes.length * 1.13)); s = Math.min(s, each >= 72 ? each : Math.floor(W / 3.44)); } // alle auf einen Blick, sonst drei ganze Karten
+    // Im Rückblick passen alle hin, oder die letzte Karte ist angeschnitten: So sieht man, dass es weitergeht.
+    if (peek && nodes.length) { const room = W - EDGE, each = Math.floor((room - EDGE) / (nodes.length * 1.13)); if (each >= 140) s = Math.min(s, each); else if (nodes.length * s * 1.13 > room) s = Math.max(52, Math.floor(room / ((Math.ceil(room / (s * 1.13) - 0.5) + 0.5) * 1.13))); }
+    if (peek && nodes.length) { H = Math.min(H, TOP + HANG + s + 34); el.style.height = `${H}px`; }
     gap = Math.round(s * 0.13);
     el.style.setProperty('--s', `${s}px`); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     return true;
@@ -38,7 +41,7 @@ export const cardLine = ({ onTap, max = 210, all: fitAll = false, top: TOP = 34 
     wide = Math.max(W, all + 2 * EDGE); strip.style.width = `${wide}px`;
     const start = (wide - all) / 2;
     nodes.forEach((c, i) => { c.to = start + i * (s + gap) + s / 2; if (snap || c.x == null) { c.x = c.to; c.v = 0; } });
-    sag.to = 8 + Math.min(n, 9) * 1.8; if (snap) { sag.q = sag.to; sag.v = 0; }
+    sag.to = (8 + Math.min(n, 9) * 1.8) * (H < 130 ? 0.5 : 1); if (snap) { sag.q = sag.to; sag.v = 0; }
     placeTip(); wake();
   };
   // Wo euer Tipp auf der Schnur liegt: zwischen den Nachbarn nach Jahr.
@@ -104,7 +107,10 @@ export const cardLine = ({ onTap, max = 210, all: fitAll = false, top: TOP = 34 
     return c;
   };
   const nudge = (c) => { c.va += 1.3; const u = clamp((c.x - scroll) / W, 0.05, 0.95); waves.forEach((m) => { m.v += Math.sin(m.n * Math.PI * u) * 34; }); tick(); wake(); };
-  const sort = () => { nodes.sort((a, b) => a.item.year - b.item.year || a.item.n - b.item.n); nodes.forEach((c) => strip.append(c.el)); };
+  const sort = () => { nodes.sort((a, b) => a.item.year - b.item.year || a.item.n - b.item.n); 
+    // Nur umhängen, was nicht schon richtig hängt: Sonst baut der Browser alle Karten neu auf und der Flug ruckelt.
+    let next = null; for (let i = nodes.length - 1; i >= 0; i--) { const e = nodes[i].el; if (e.parentNode !== strip || e.nextElementSibling !== next) strip.insertBefore(e, next); next = e; }
+  };
   const center = (c, smooth) => { const to = clamp(c.to - W / 2, 0, Math.max(0, wide - W)); if (smooth && !calm()) glide = { from: box.scrollLeft, to }; else { glide = null; box.scrollLeft = scroll = to; } };
 
   const set = (items) => {

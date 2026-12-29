@@ -178,6 +178,12 @@ export const checkYears = async (sel) => {
   if (!stop.signal.aborted) { job.stop = null; step('done'); }
 };
 
+// Ein einzelner Song, sofort und vor allen anderen: Im Modus „Titel & Künstler“ läuft er, bevor sein Jahr geprüft ist.
+export const yearNow = async (song) => {
+  if (S.years.has(song.k) || S.fixes.has(song.k)) return;
+  await resolveYears([song], mb, { onResult: (s, r) => { if (S.years.has(s.k)) return; const y = { k: s.k, rules: RULES, ...r }; S.years.set(s.k, y); db.put('years', y); emit('years'); } });
+};
+
 // Herkunft und Genre für den Hinweis, erst bei Bedarf geladen.
 export const originOf = async (song) => {
   const id = S.years.get(song.k)?.mbid;

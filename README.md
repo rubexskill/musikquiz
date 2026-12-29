@@ -1,8 +1,8 @@
 # Jahrgang
 
-Ein ruhiges Musik-Ratespiel mit den eigenen Spotify-Playlists, für ein iPhone und eine Runde Freunde. Ein Song läuft, alle raten gemeinsam das Erscheinungsjahr, dazu Künstler und Titel. Keine Punkte, nur eine Serie.
+Ein ruhiges Musik-Ratespiel mit den eigenen Spotify-Playlists, für ein iPad oder iPhone und eine Runde Freunde. Ein Song läuft, alle raten gemeinsam das Erscheinungsjahr, dazu Künstler und Titel. Aufgedeckte Karten hängen nach Jahr sortiert an einer Schnur. Im zweiten Modus geht es nur um Titel und Künstler. Keine Punkte, nur eine Serie.
 
-![Startseite, Hören, Hinweise, Aufdecken, Rückblick und Set](docs/design/2-fertig.jpg)
+![Startseite, Hinweise, Schnur, Karte, Rückblick, Bibliothek, vier Antworten und Lyrics auf dem iPad, darunter das iPhone](docs/design/2-fertig.jpg)
 
 - **Einrichten, Testliste und Grenzen:** [FORTSCHRITT.md](FORTSCHRITT.md)
 - Vanilla JS ohne Build-Schritt, offline startbar, läuft direkt über GitHub Pages.
@@ -12,8 +12,10 @@ Ein ruhiges Musik-Ratespiel mit den eigenen Spotify-Playlists, für ein iPhone u
 
 | Datei | Aufgabe |
 | --- | --- |
-| `version.js` | Versionsnummer. **Bei jeder Änderung hochzählen**, sonst laden Handys die neue Fassung nicht. |
-| `js/spotify.js`, `js/player.js` | Anmeldung, Playlists, Fernsteuerung der Spotify-App |
+| `version.js` | Versionsnummer. **Bei jeder Änderung hochzählen**, sonst laden iPad und iPhone die neue Fassung nicht. |
+| `js/spotify.js`, `js/player.js`, `js/deck.js` | Anmeldung, Playlists, Fernsteuerung der Spotify-App, Player-Leiste |
+| `js/card.js`, `js/line.js`, `js/picture.js` | Karte, Schnur mit Physik, Rückblick als Bild. Farben stehen in `js/card.js` und `css/cards.css`, beide müssen gleich sein. |
+| `js/detail.js`, `js/heart.js`, `js/lyrics.js` | Blatt zu einer Karte, Herz („Music“), mitlaufende Lyrics |
 | `js/years.js`, `js/text.js` | Original-Erscheinungsjahr über MusicBrainz |
 | `js/pool.js`, `js/game.js` | Doppelte entfernen, Mischen, Serie, Rückblick |
 | `js/state.js`, `js/store.js` | Alles, was gespeichert bleibt |
@@ -27,6 +29,8 @@ npm install && npx playwright install webkit
 npm start          # http://127.0.0.1:4173/musikquiz/
 npm test           # Regeln in Node, dann alle Abläufe in WebKit mit nachgebautem Spotify
 npm run jahre      # Trefferquote der Jahre an echten MusicBrainz-Daten, dauert etwa 1 Minute
+node tests/shots.cjs bilder pad,gross   # Bildschirmfotos, der Ordner darf fehlen
+node tests/farbtafel.cjs                # Farbtafel aller Jahrzehnte
 ```
 
-Songdaten und Cover kommen von Spotify, Erscheinungsjahre von [MusicBrainz](https://musicbrainz.org). Schrift: Jost (SIL Open Font License, siehe `fonts/OFL-Jost.txt`). Dieses Projekt gehört nicht zu Spotify.
+Songdaten und Cover kommen von Spotify, Erscheinungsjahre von [MusicBrainz](https://musicbrainz.org), Lyrics zur Laufzeit von [LRCLIB](https://lrclib.net). Schrift: Jost (SIL Open Font License, siehe `fonts/OFL-Jost.txt`). Dieses Projekt gehört nicht zu Spotify.

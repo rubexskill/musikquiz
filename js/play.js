@@ -1,7 +1,7 @@
 // Die Runde: hören, raten, aufdecken, einordnen, Rückblick. Zwei Modi: „Jahr raten“ und „Titel & Künstler“.
 import { decadeName, decadeOf, draw } from './pool.js';
 import { asks, choices, diffOf, isOver, keeps, newRound, position, recap, verdict } from './game.js';
-import { S, bestOf, candidates, checkYears, findSong, isJobOf, job, lastYear, markPlayed, on, originOf, pref, saveRound, selName, setPref, setStreak, songsOf, startOver, streakOf, yearOf } from './state.js';
+import { S, bestOf, candidates, checkYears, findSong, isJobOf, job, lastYear, markPlayed, on, originOf, pref, saveRound, selName, setPref, setStreak, songsOf, startOver, streakOf, yearNow, yearOf } from './state.js';
 import { button, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
 import { back, go, here, screen } from './nav.js';
 import { AppError } from './errors.js';
@@ -142,8 +142,11 @@ screen('play', () => {
       round.cur.options = Object.fromEntries(wanted.map((w) => { const a = choices(song, pick.year, near, w); return [w, a.length === 4 ? a : choices(song, pick.year, all, w)]; }));
       round.cur.said = {};
     }
-    round.phase = 'play'; saveRound(); deck.load(song, round.cur); paint(); start(at);
+    round.phase = 'play'; saveRound(); deck.load(song, round.cur); paint(); start(at); checkThis();
   };
+  // Ohne Jahr geht es sofort los. Damit Farbe und Jahrzehnt trotzdem stimmen, wird dieser Song zuerst geprüft.
+  const checkThis = () => { if (!years && !yearOf(song).known) yearNow(song).catch(() => {}); };
+  const recolor = () => { const now = decadeClass(yearOf(song).year); for (const e of [el, big.firstElementChild]) if (e && !e.classList.contains(now)) { e.classList.remove(...[...e.classList].filter((x) => /^d\d{4}$/.test(x))); e.classList.add(now); } };
   let waiting = null;
   const waitForYears = () => {
     round.cur = null; saveRound(); el.classList.add('waiting');
@@ -243,7 +246,7 @@ screen('play', () => {
       h('span', { class: 'clue-words', 'aria-hidden': 'true' }, clue(value).map((w) => h('span', { class: 'clue-word' }, w.map((x) => (x === null ? h('i') : /[\p{L}\p{N}]/u.test(x) ? h('i', {}, x) : h('u', {}, x)))))));
     const title = splitTitle(song.title).base, artist = song.artists[0], letters = (w) => !choose && wanted.includes(w);
     put(hints, h('span', { class: 'bulb', 'aria-hidden': 'true' }, icon('bulb', 20)),
-      chip('decade', 'Jahrzehnt', () => decadeName(decadeOf(yearOf(song).year))),
+      chip('decade', 'Jahrzehnt', async () => { if (!y.known) await withLimit(yearNow(song), 9000, new AppError('timeout')).catch(() => {}); return decadeName(decadeOf(yearOf(song).year)); }),
       letters('artist') && chip('artist', 'Künstler', () => clueText(artist), false), letters('title') && chip('title', 'Titel', () => clueText(title), false),
       y.mbid && chip('origin', 'Herkunft', () => withLimit(originOf(song), 12000, new AppError('timeout')).then((o) => [o?.genres?.[0] && capital(o.genres[0]), o?.country && LAND(o.country)].filter(Boolean).join(', '))));
     put(clues, slots('artist', artist), slots('title', title));
@@ -320,11 +323,11 @@ screen('play', () => {
   };
   const keepScreenOn = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch { /* Stromsparmodus */ } };
   document.addEventListener('visibilitychange', awake); addEventListener('pageshow', awake);
-  const offYears = on('years', () => { if (round.cur && song && round.phase === 'play' && !ask.querySelector('.chip.load')) paintHints(); });
+  const offYears = on('years', () => { if (!years && round.cur && song && round.phase === 'reveal') recolor(); if (round.cur && song && round.phase === 'play' && !ask.querySelector('.chip.load')) paintHints(); });
 
   if (line) line.set(cards());
   if (!round.cur || !song) queueMicrotask(nextSong);
-  else { deck.load(song, round.cur); paint(); if (round.phase === 'reveal') queueMicrotask(() => settle(false)); queueMicrotask(awake); }
+  else { deck.load(song, round.cur); paint(); checkThis(); if (round.phase === 'reveal') queueMicrotask(() => settle(false)); queueMicrotask(awake); }
   keepScreenOn();
   el.leave = () => {
     document.removeEventListener('visibilitychange', awake); removeEventListener('pageshow', awake);
@@ -343,7 +346,7 @@ screen('recap', () => {
   const fact = (big, text, cls = '') => h('div', { class: `fact ${cls}` }, h('b', {}, big), h('span', {}, text));
   const done = () => { saveRound(null); };
   const open = (it) => songSheet(it.song, { note: years ? resultOf(it.item, it.year) : '', from: it.item.from ?? 0, onYear: () => go('recap', null, { replace: true }) });
-  const line = years && all.length ? cardLine({ onTap: open, max: 320 }) : null;
+  const line = years && all.length ? cardLine({ onTap: open, max: 320, peek: true }) : null;
   if (line) line.set(sorted);
 
   // Das Bild wird vorab gemalt, damit das Teilen-Menü direkt beim Antippen aufgehen darf.

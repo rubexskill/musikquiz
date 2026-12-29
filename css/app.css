@@ -119,7 +119,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 .mark { color: var(--lamp); } .row:disabled { opacity: .7; }
 
 /* Karten im Raster: Verlauf und Rückblick */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px; } .grid h2 { grid-column: 1 / -1; font-size: 18px; color: var(--dim); padding-top: 12px; } .grid h2:first-child { padding-top: 0; } .cell { display: grid; gap: 4px; min-width: 0; } .cell:active { transform: scale(.97); } .cell small { color: var(--dim); font-size: 14px; line-height: 1.2; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 14px; } .grid h2 { grid-column: 1 / -1; font-size: 18px; color: var(--dim); padding-top: 12px; } .grid h2:first-child { padding-top: 0; } .cell { display: grid; gap: 4px; min-width: 0; } .cell:active { transform: scale(.97); } .cell small { color: var(--dim); font-size: 14px; line-height: 1.2; }
 .history .scroll { gap: 18px; } .history .find { width: min(100%, 560px); justify-self: center; }
 .row > .card { width: 64px; flex: none; }
 
@@ -130,6 +130,8 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 @media (max-height: 740px) and (orientation: portrait) { :root { --gap: 11px; --btn: 56px; } .brand h1 { font-size: 48px; } .hero { gap: 14px; } .cta { gap: 10px; } .mode { min-height: 66px; } .homefoot { padding-top: 8px; } }
 @media (max-width: 380px) { :root { --side: 18px; } .chip { padding: 4px 9px; font-size: 15px; } .tool { min-width: 0; } }
 
+/* Hohes, schmales Fenster (Split View): Inhalt mittig statt unten */
+@media (max-width: 699px) and (min-height: 980px) { .home { grid-template-rows: minmax(150px, .8fr) minmax(0, auto) minmax(110px, .5fr); } .homefoot { align-content: end; } }
 /* iPad und breite Fenster */
 @media (min-width: 700px) and (min-height: 600px) {
   :root { --side: 32px; --btn: 68px; }
@@ -138,8 +140,9 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   .scroll, .foot { padding-inline: max(var(--side), calc((100% - 720px) / 2)); } .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px; } .history .scroll { padding-inline: max(var(--side), calc((100% - 1160px) / 2)); }
   .scrim { align-items: center; } .sheet, .sheet.tall { border-radius: 28px; max-height: min(calc(100% - var(--sat) - var(--sab) - 40px - var(--kb)), 860px); } .sheet::after { display: none; } .sheet header { padding: 20px 16px 6px 30px; } .sheet-body { padding: 10px 30px 30px; } .sheet.mid { width: min(100% - 64px, 760px); } .detail { grid-template-columns: 280px minmax(0, 1fr); gap: 30px; } .detail > .card { width: 280px; }
 }
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 600px) { .detail { grid-template-columns: 250px minmax(0, 1fr); gap: 26px; } .detail > .card { width: 250px; } .detail .cov { display: none; } .detail .song { grid-template-columns: minmax(0, 1fr) auto; } }
 @media (min-width: 700px) and (min-height: 600px) and (max-height: 900px) {
-  :root { --btn: 60px; } .home { grid-template-rows: minmax(0, 1fr) auto auto; } .hero { gap: 18px; } .hero > * { width: min(100%, 640px); } .cta { gap: 11px; } .brand h1 { font-size: 62px; } .best { margin-top: 4px; font-size: 18px; } .mode { min-height: 72px; } .mode b { font-size: 21px; } .mode span { font-size: 16px; } .pickset { min-height: 62px; } .duo { grid-template-columns: 1.2fr 1fr; } .homefoot { padding-top: 10px; }
+  :root { --btn: 60px; } .home { grid-template-rows: minmax(0, 1fr) auto auto; } .hero { gap: 18px; } .hero > .brand { padding-top: 10px; } .hero > * { width: min(100%, 640px); } .cta { gap: 11px; } .brand h1 { font-size: 62px; } .best { margin-top: 4px; font-size: 18px; } .mode { min-height: 72px; } .mode b { font-size: 21px; } .mode span { font-size: 16px; } .pickset { min-height: 62px; } .duo { grid-template-columns: 1.2fr 1fr; } .homefoot { padding-top: 10px; }
 }
 @media (min-width: 960px) and (min-height: 600px) and (min-aspect-ratio: 9/10) {
   .library .scroll { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px; padding-inline: max(var(--side), calc((100% - 1160px) / 2)); } .library .sumfoot { padding-inline: max(var(--side), calc((100% - 1160px) / 2)); grid-template-columns: minmax(0, 1fr) 320px; } .library.none .scroll { grid-template-columns: minmax(0, 1fr); }

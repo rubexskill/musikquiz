@@ -126,14 +126,19 @@ export const fillScreen = () => {
 
 // ---- Tastatur: Das aktive Feld bleibt immer sichtbar ----
 export const watchKeyboard = () => {
-  const vv = window.visualViewport;
+  const vv = window.visualViewport; let lifted = null;
   const field = () => (document.activeElement?.matches?.('input:not([type=range]):not([type=checkbox]), textarea') ? document.activeElement : null);
   const fit = () => {
     const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
     const el = field();
     document.documentElement.style.setProperty('--kb', `${el && kb > 80 ? kb : 0}px`);
+    // Bildschirme ohne eigenes Scrollen (Startseite mit Client ID) rücken so weit hoch, dass das Feld über der Tastatur steht.
+    const page = el && !el.closest('.scroll, .sheet-body') ? el.closest('.screen') : null;
+    if (lifted && lifted !== page) lifted.style.translate = '';
+    lifted = page;
     if (!el) return;
     const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight, r = el.getBoundingClientRect();
+    if (page) { const up = -parseFloat(page.style.translate.split(' ')[1] ?? 0); page.style.translate = `0px ${-Math.max(0, Math.round(r.bottom + up - bottom + 24))}px`; return; }
     if (r.bottom > bottom - 16 || r.top < (vv?.offsetTop ?? 0) + 60) {
       const box = el.closest('.scroll, .sheet-body');
       if (box) box.scrollTop += r.top - ((vv?.offsetTop ?? 0) + Math.min(140, (vv?.height ?? 600) * 0.3));
