@@ -41,7 +41,8 @@ test('Hinweise sind frei: Jahrzehnt, Buchstaben, Genre und Land', async ({ page,
 test('Player-Leiste: ziehen, antippen, 15 Sekunden vor und zurück, Pause, Überspringen', async ({ page, world }) => {
   await ready(page, world); await begin(page); await running(page); const s = await current(page), len = s.api.duration_ms, bar = page.getByRole('slider', { name: 'Stelle im Song' }), box = await bar.boundingBox(), at = () => bar.getAttribute('aria-valuenow').then(Number), near = async (ms, why) => { await expect.poll(() => Math.abs(world.progress() - ms), { message: why }).toBeLessThan(2500); expect(Math.abs((await at()) * 1000 - world.progress()), 'Anzeige = Spotify').toBeLessThan(2500); };
   await expect(page.locator('.deck')).not.toContainText(s.api.artists[0].name); await expect(page.locator('.deck img')).toHaveCount(0);
-  await page.touchscreen.tap(box.x + box.width * 0.25, box.y + box.height / 2); await near(len * 0.25, 'antippen'); const plays = world.count(/player\/play/);
+  const none = world.count(/player\/seek/); await page.touchscreen.tap(box.x + box.width * 0.25, box.y + box.height / 2);
+  await expect.poll(() => world.count(/player\/seek/), 'erst der Befehl, dann vergleichen: Der Song startet zufällig, manchmal schon neben dem Ziel').toBe(none + 1); await near(len * 0.25, 'antippen'); const plays = world.count(/player\/play/);
   // Ziehen: Während des Ziehens läuft nur die Anzeige mit, erst beim Loslassen geht ein Befehl raus.
   const seeks = () => world.count(/player\/seek/), before = seeks(), y = box.y + box.height / 2; await page.mouse.move(box.x + box.width * 0.25, y); await page.mouse.down(); for (let i = 1; i <= 10; i++) await page.mouse.move(box.x + box.width * (0.25 + i * 0.04), y);
   await expect.poll(async () => (await at()) * 1000 / len).toBeGreaterThan(0.6); expect(seeks()).toBe(before); await page.mouse.up(); await near(len * 0.65, 'ziehen'); expect(seeks()).toBe(before + 1);

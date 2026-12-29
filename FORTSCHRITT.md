@@ -1,12 +1,87 @@
-# Jahrgang: Fortschritt
+# Music: Fortschritt
 
-Stand: 29. Dezember 2026, **Version 4**. Neu: Die Lyrics laufen jetzt auch im Modus „Jahr raten“ mit. Getestet ist mit nachgebautem Spotify und nachgebauten Lyrics in WebKit. **Nicht getestet:** echtes iPad, echtes Spotify-Konto, AirPlay und Sonos. Dafür ist die Prüfliste da.
+Stand: 29. Dezember 2026, **Version 5**. Die App heißt jetzt „Music“, vorher „Jahrgang“. Getestet ist mit nachgebautem Spotify in WebKit, auch Relinking und ein gerade erst aufgewachtes Spotify. **Nicht getestet:** echtes iPad, echtes Spotify-Konto, AirPlay und Sonos. Dafür ist die Prüfliste da.
 
 > **Vorab, bitte lesen:** Spotifys Regeln für Entwickler verbieten Spiele, wörtlich „Do not create a game, including trivia quizzes“. Sie verbieten auch, Spotify-Inhalte mit **Songtexten** anderer Dienste zu verbinden. Beides gilt auch privat. Technisch funktioniert es trotzdem. Spotify kann deine Developer-App aber jederzeit sperren. Ob du das möchtest, entscheidest du.
 
 ![So sieht es aus](docs/design/2-fertig.jpg)
 
-## Neu in Version 4: Lyrics bei „Jahr raten“
+## Neu in Version 5
+
+**1. Kein Hänger mehr bei alten Songs**
+
+- **Ursache:** Dein Verdacht passt. Spotify spielt manche Songs in Deutschland unter einer anderen Nummer, oft auch mit anderem Zusatz im Titel. Die App verglich nur Nummer und Titel, hielt den Song für fremd und hörte auf nachzusehen. Dasselbe konnte passieren, wenn Spotify kurz nach dem Start noch den Song davor meldete.
+- **Jetzt derselbe Song:** gleiche Playlist-Nummer, gleiche Ursprungsnummer (`linked_from`), gleiche ISRC, oder gleicher Titel vom selben Künstler. Passt nichts davon, fragt die App Spotify nach genau diesem Song und merkt sich die andere Nummer.
+- **Wichtig zu `linked_from`:** Spotify hat das Feld im Februar 2026 für private Apps gestrichen. Die ISRC ist geblieben, sie trägt jetzt die Hauptlast.
+- **Nicht abspielbare Songs** fallen schon beim Hinzufügen einer Playlist heraus. Deine vorhandenen Playlists prüft die App einmal pro Woche leise nach. Wie viele es sind, steht unter „…“ bei der Playlist.
+- **Rutscht doch einer durch,** geht es nach ein paar Sekunden mit dem nächsten Song weiter, mit kurzem Hinweis oben. Der Song zählt nicht. Nach drei Fehlversuchen hintereinander kommt eine Meldung mit Knopf.
+- **Läuft in Spotify wirklich etwas anderes,** sieht die App weiter nach und macht von selbst weiter, wenn euer Song zurückkommt.
+
+**2. Cover im Vollbild**
+
+- Cover antippen: nach dem Aufdecken, oder im Blatt „Karte“, das sich an der Schnur, im Rückblick und im Verlauf öffnet. Dunkler Hintergrund, X oben links, weich ein und aus. Tippen neben das Bild schließt auch.
+- Vor dem Aufdecken steht auf dem Spielbildschirm kein Cover, das man antippen könnte.
+- Auf dem iPad hochkant fehlte das Cover im Blatt „Karte“ bisher ganz. Jetzt ist es da.
+
+**3. Ruhigerer Start, wenn Spotify ganz zu war**
+
+- Findet die App kein Gerät oder meldet Spotify einen Fehler, versucht sie es erst selbst noch einmal, je nach Fehler ein- bis dreimal. So lange steht nur „Spotify braucht einen Moment …“ da.
+- Kommst du aus Spotify zurück, steht „Spotify wird gesucht …“ da, und die Musik startet von selbst. Das klappt jetzt auch in Split View, ohne App-Wechsel.
+- **Was bleibt:** War Spotify ganz geschlossen, musst du es einmal öffnen. Das kann keine Web-App für dich tun.
+
+**4. Name „Music“**
+
+- Überschrift, Titel, Name für den Home-Bildschirm, alle Texte und das Rückblick-Bild.
+- **Dein vorhandenes Symbol heißt weiter „Jahrgang“.** iPadOS liest den Namen nur beim Hinzufügen. Ein neues Symbol heißt „Music“, hat aber einen eigenen Speicher: neu anmelden, Playlists neu hinzufügen, Serie und Bestwert beginnen bei 0.
+- Playlists, Sets, Verlauf und Bestwert bleiben beim Update erhalten.
+
+**5. Ausgleich zwischen den Playlists**
+
+- Unter „Mischen“ steht ein zweiter Regler „Playlists ausgleichen“, von „Nach Songanzahl“ bis „Alle gleich oft“. Er steht auf 85 von 100 und ist nur da, wenn mehr als eine Playlist ausgewählt ist. Er gehört wie die anderen zum Set.
+- Für jeden Song wird erst die Playlist gelost, dann darin das Jahrzehnt, dann der Song. Steht ein Song in zwei Playlists, ist er nur einmal dabei und zählt zu jeder zur Hälfte.
+- Darunter zeigt ein Balken je Playlist, wie oft sie ungefähr drankommt. Die Jahrzehnt-Balken rechnen das mit ein.
+- Beispiel mit 70, 20 und 6 Songs: nach Songanzahl 73, 21 und 6 Prozent, mit dem Standard 40, 33 und 27 Prozent.
+- **Gut zu wissen:** Es gibt weiter keine Wiederholung, bis alles durch ist. Eine kleine Playlist ist dadurch früher aufgebraucht, danach kommen nur noch die anderen.
+
+## Bitte auf dem iPad prüfen
+
+**So kommt Version 5 aufs iPad:** Die App mit Internet öffnen und kurz auf der Startseite lassen. **Lösch sie dabei nicht**, sonst sind Anmeldung, Playlists und Bestwert weg.
+
+**Neu in Version 5**
+
+1. **Update:** Steht unten „Version 5“ und oben „Music“? Sind Playlists, Sets und Bestwert noch da?
+2. **Alte Songs:** Eine Runde mit der Playlist, bei der es hing. Laufen die Songs über 0:02 hinaus weiter, ohne „In Spotify läuft gerade etwas anderes“?
+3. **Nicht abspielbar:** Auf der Startseite ein paar Sekunden warten, dann „Playlists“, „…“ bei einer alten Playlist. Steht dort, wie viele Songs hier nicht abspielbar sind? In Spotify sind solche Songs grau.
+4. **Hinweis:** Kommt oben „Nicht abspielbar, übersprungen“, sag mir bitte, welcher Song es war und ob er in Spotify normal läuft.
+5. **Etwas anderes antippen:** Mitten im Song in Spotify einen anderen Song starten, dann zurück. Steht dort weiterhin ehrlich, dass etwas anderes läuft?
+6. **Cover:** Aufdecken, Cover antippen. Ist es groß und scharf, und geht es weich auf und zu? Dann dasselbe über eine Karte an der Schnur und im Verlauf, iPad quer und hoch, und auf dem iPhone.
+7. **Kaltstart:** Spotify ganz schließen, dann „Runde starten“. Spotify öffnen, einen Song antippen, zurück. Startet die Musik von selbst, ohne „Spotify hat gerade ein Problem“?
+8. **Mischen:** Eine große und zwei kleine Playlists ankreuzen. Den neuen Regler ganz nach links und rechts ziehen: Passen die Balken zu dem, was du erwartest?
+9. **Runde mit drei Playlists:** Kommen die kleinen jetzt oft genug dran? Falls nicht, sag mir, wo der Regler stehen sollte.
+10. **Name, nur wenn du willst:** In Safari noch einmal „Zum Home-Bildschirm“. Heißt das neue Symbol „Music“? Lösch das alte erst, wenn im neuen alles eingerichtet ist.
+
+**Noch offen aus Version 4**
+
+11. **Mitlaufen:** Passt nach dem Aufdecken die helle Zeile zur Musik? Falls nicht: mit − oder + verschieben.
+12. **Von Hand und Springen:** Hoch und runter wischen, 15 Sekunden springen, eine Zeile antippen. Folgt der Text jedes Mal?
+13. **iPhone:** Ist der Text groß genug, und sind dir die Karten an der Schnur noch groß genug?
+
+**Noch offen aus Version 3**
+
+14. **Schleier:** Läuft der Hintergrund oben nahtlos weiter, auch über dem Anfang der Schnur? Falls nicht, hilft vielleicht ein neues Symbol (Punkt 10), denn iPadOS liest eine der Einstellungen nur beim Hinzufügen. Sag mir dann auch deine iPadOS-Version.
+15. **Flug an die Schnur:** Fliegt die Karte ohne Ruck los, auch bei der zehnten Karte?
+16. **App beenden:** Mitten in der Runde wegwischen und neu öffnen. Ist die Runde noch da? Ist in Spotify „Wiederholen“ aus, wenn du sie beendest?
+17. **AirPlay:** In Spotify einen Lautsprecher über AirPlay wählen. Startet jeder Song nur einmal, und klappen Pause und Spulen?
+18. **Sonos direkt:** Dasselbe mit dem Lautsprecher aus Spotifys Geräteliste. Falls Spotify das sperrt, sagt es die App.
+19. **Schlechtes Netz:** Flugmodus an, „Weiter“ tippen, Flugmodus aus. Geht es von selbst weiter?
+20. **Große Playlist:** Eine mit 500 oder mehr Songs hinzufügen. Bleibt alles flott?
+21. **Rückblick:** „Als Bild sichern“. Landet das Bild in Fotos?
+
+## Frühere Versionen
+
+<details><summary>Was in Version 3 und 4 neu war</summary>
+
+### Version 4: Lyrics bei „Jahr raten“
 
 - **Wann:** Sobald die aufgedeckte Karte zur Schnur geflogen ist, blendet der Text ein. Mit „Weiter“ oder „Überspringen“ ist er weg.
 - **Wie:** Genau wie bei „Titel & Künstler“: aktuelle Zeile hell, läuft von selbst mit, von Hand nur hoch und runter, nach 3,5 Sekunden zurück zur aktuellen Zeile. Tippt ihr eine Zeile an, springt der Song dorthin. Die Verzögerung mit − und + gilt für beide Modi gemeinsam.
@@ -28,14 +103,14 @@ Stand: 29. Dezember 2026, **Version 4**. Neu: Die Lyrics laufen jetzt auch im Mo
 - „Jahr ändern“ fehlte auf dem iPhone zuerst ganz, daher jetzt der Stift.
 - Der Text wurde mitten im Umdrehen der Karte aufgebaut. Jetzt wartet er, bis sie umgedreht ist.
 
-## Version 3: deine vier Punkte
+### Version 3: deine vier Punkte
 
 1. **Grauer Schleier oben:** Den legt iPadOS ab Version 26 selbst über den oberen Rand von Home-Bildschirm-Apps. Apple beschreibt das nirgends, und **bei mir lässt er sich nicht nachstellen.** Ich habe das eingebaut, was laut mehreren Berichten hilft: eine Fläche in genau der Hintergrundfarbe ganz oben. Ob der Schleier weg ist, zeigt nur dein iPad (Prüfliste, Punkt 2).
 2. **Versionsnummer:** Sie steht jetzt ganz sichtbar unter den drei Knöpfen, mit Abstand zum Home-Balken.
 3. **Lyrics:** Sie stehen fest. Von Hand geht nur hoch und runter, nach 3,5 Sekunden springt die Ansicht zur aktuellen Zeile zurück.
 4. **Haken am Anfang:** Es gab mehrere Ursachen. Kam der Ton spät, startete der Song zweimal. Schrift und Cover wurden erst beim ersten Aufdecken geladen. Und solange die Jahre luden, wurden die Hinweis-Knöpfe jede Sekunde neu gebaut. Jetzt lädt die App alles auf der Startseite vor und zeichnet das Aufdecken einmal unsichtbar.
 
-## Version 3: selbst gefunden und behoben
+### Version 3: selbst gefunden und behoben
 
 **Tippen und Bedienen**
 
@@ -75,40 +150,11 @@ Stand: 29. Dezember 2026, **Version 4**. Neu: Die Lyrics laufen jetzt auch im Mo
 - Vor dem Abflug zur Schnur stand das Bild bis zu 78 ms still, jetzt höchstens 38 ms.
 - Beim Öffnen der Startseite hing die Schnur für ein Bild falsch.
 - Das Schild „Tipp 1963“ war am Bildschirmrand abgeschnitten.
-- Im Modus „Titel & Künstler“ klebte der Name „Jahrgang“ an den Karten, auf dem kleinen iPhone lag er darüber.
+- Im Modus „Titel & Künstler“ klebte der Name der App an den Karten, auf dem kleinen iPhone lag er darüber.
 - Auf dem iPhone quer verdeckte der Spotify-Hinweis den Knopf „Aufdecken“.
 - Alte Meldungen blieben über dem nächsten Bildschirm stehen.
 
-## Bitte auf dem iPad prüfen
-
-**So kommt Version 4 aufs iPad:** Jahrgang mit Internet öffnen und kurz auf der Startseite lassen. **Lösch die App dabei nicht**, sonst sind Anmeldung, Playlists und Bestwert weg.
-
-**Neu in Version 4**
-
-1. **Update:** Steht unten „Version 4“? Sind Playlists, Sets und Bestwert noch da?
-2. **Mitlaufen:** Runde „Jahr raten“ starten, aufdecken. Blendet der Text ein, wenn die Karte hängt, und passt die helle Zeile zur Musik? Falls nicht: mit − oder + verschieben.
-3. **Platz:** iPad quer und hoch: Siehst du Schnur, Karte, Text und Ergebnis gleichzeitig, und ist der Text vom Sofa aus lesbar?
-4. **Von Hand:** Hoch und runter wischen, loslassen. Kommt nach ein paar Sekunden die aktuelle Zeile zurück? Bleibt seitlich alles stehen?
-5. **Springen:** 15 Sekunden vor und zurück, dann eine Zeile antippen. Folgt der Text jedes Mal?
-6. **Weiter:** Ist der Text beim nächsten Song sofort weg, und verrät nichts den neuen Song?
-7. **Ohne Text:** Einen Song ohne Lyrics oder ein Instrumentalstück aufdecken. Steht dort ruhig, dass es keinen Text gibt?
-8. **Aus:** Einstellungen, „Lyrics bei Jahr raten“ auf „Aus“. Sieht das Aufdecken aus wie vorher?
-9. **iPhone:** Eine kurze Runde, hoch und quer. Ist der Text groß genug, und sind dir die Karten an der Schnur noch groß genug?
-
-**Noch offen aus Version 3**
-
-10. **Schleier:** Läuft der Hintergrund oben nahtlos weiter, auch über dem Anfang der Schnur? **Falls nicht:** Jahrgang in Safari öffnen und ein zweites Mal „Zum Home-Bildschirm“ hinzufügen. iPadOS liest eine der Einstellungen nur beim Hinzufügen. Das neue Symbol hat einen eigenen Speicher, du musst dich dort neu anmelden. Lösch das alte erst, wenn das neue besser ist, und sag mir, welche iPadOS-Version du hast.
-11. **Erste Runde:** Jahrgang und Spotify ganz schließen. Jahrgang öffnen und sofort eine Runde starten. Läuft das erste Abspielen und Aufdecken glatt?
-12. **Flug an die Schnur:** Fliegt die Karte ohne Ruck los, auch bei der zehnten Karte?
-13. **Doppelt tippen:** Zweimal schnell auf „Aufdecken“, dann auf „Weiter“. Geht es jedes Mal nur einen Schritt?
-14. **App-Wechsel:** Mitten im Song und mitten im Aufdecken zu Spotify und zurück. Geht es richtig weiter?
-15. **App beenden:** Mitten in der Runde wegwischen und neu öffnen. Ist die Runde noch da? Ist in Spotify „Wiederholen“ aus, wenn du sie beendest?
-16. **AirPlay:** In Spotify einen Lautsprecher über AirPlay wählen. Startet jeder Song nur einmal, und klappen Pause und Spulen?
-17. **Sonos direkt:** Dasselbe mit dem Lautsprecher aus Spotifys Geräteliste. Falls Spotify das sperrt, sagt es die App.
-18. **Schlechtes Netz:** Flugmodus an, „Weiter“ tippen, Flugmodus aus. Geht es von selbst weiter?
-19. **Große Playlist:** Eine mit 500 oder mehr Songs hinzufügen. Bleibt alles flott?
-20. **Split View:** Jahrgang neben eine andere App legen und die Größe ändern. Ist alles lesbar?
-21. **Rückblick:** „Als Bild sichern“. Landet das Bild in Fotos?
+</details>
 
 ## Anleitung
 
@@ -123,7 +169,7 @@ Stand: 29. Dezember 2026, **Version 4**. Neu: Die Lyrics laufen jetzt auch im Mo
 
 5. <https://developer.spotify.com/dashboard> öffnen und mit deinem Premium-Konto anmelden.
 6. **Create app** klicken.
-7. „App name“ und „App description“ ausfüllen, zum Beispiel beide Male „Jahrgang“.
+7. „App name“ und „App description“ ausfüllen, zum Beispiel beide Male „Music“.
 8. Bei „Redirect URIs“ genau `https://rubexskill.github.io/musikquiz/` eintragen (mit Schrägstrich am Ende) und **Add** klicken.
 9. Falls gefragt wird, welche API du nutzt: **Web API** ankreuzen.
 10. Bedingungen annehmen, **Save** klicken.
@@ -133,25 +179,25 @@ Stand: 29. Dezember 2026, **Version 4**. Neu: Die Lyrics laufen jetzt auch im Mo
 
 12. <https://rubexskill.github.io/musikquiz/> in Safari öffnen.
 13. Teilen-Symbol antippen, **Zum Home-Bildschirm**, **Hinzufügen**.
-14. „Jahrgang“ vom Home-Bildschirm öffnen.
+14. „Music“ vom Home-Bildschirm öffnen.
 15. Client ID einfügen, **Mit Spotify verbinden**, bei Spotify zustimmen.
 16. In Spotify eine Playlist öffnen, **Teilen**, **Link kopieren**.
-17. In Jahrgang **Playlist hinzufügen**, **Einfügen**. Oder **Aus meinem Spotify auswählen**, dann brauchst du keinen Link.
+17. In Music **Playlist hinzufügen**, **Einfügen**. Oder **Aus meinem Spotify auswählen**, dann brauchst du keinen Link.
 18. Zurück zur Startseite, **Runde starten**.
-19. Einmal Spotify öffnen, irgendeinen Song antippen, zurück zu Jahrgang. Ab jetzt läuft alles von dort.
+19. Einmal Spotify öffnen, irgendeinen Song antippen, zurück zu Music. Ab jetzt läuft alles von dort.
 
 ## Was wegen Spotify nicht geht
 
 - **Spiele sind laut Spotifys Regeln verboten** (siehe oben). Die App kann das nicht umgehen.
 - **Lyrics neben Spotify-Musik sind laut den Regeln ebenfalls nicht erlaubt.** Sie kommen von [LRCLIB](https://lrclib.net), einer freien Sammlung. Sie werden nur zum Anzeigen geladen und nirgends gespeichert. Bei manchen Songs fehlen sie oder passen nicht genau.
-- **Sonos:** Über **AirPlay** bleibt das iPad das Abspielgerät, deshalb sollte die Steuerung klappen. Wählst du den Lautsprecher direkt in Spotify (Spotify Connect), sperrt Spotify bei Sonos laut Berichten oft die Steuerung durch andere Apps. Jahrgang erkennt das, erklärt es und schaltet nicht heimlich um. Beides kann ich hier nicht mit echten Geräten prüfen.
+- **Sonos:** Über **AirPlay** bleibt das iPad das Abspielgerät, deshalb sollte die Steuerung klappen. Wählst du den Lautsprecher direkt in Spotify (Spotify Connect), sperrt Spotify bei Sonos laut Berichten oft die Steuerung durch andere Apps. Die App erkennt das, erklärt es und schaltet nicht heimlich um. Beides kann ich hier nicht mit echten Geräten prüfen.
 - **Von Spotify erstellte Playlists** („Today’s Top Hits“, „Mix der Woche“) sind für alle Apps gesperrt. Lösung: die Songs in eine eigene Playlist kopieren.
 - **Kein Ton direkt aus der App.** Die Musik läuft in der Spotify-App, und die muss vorher wach sein. Eine Web-App kann sie nicht selbst wecken.
 - **Der Titel lässt sich nicht überall verstecken.** Auch die Player-Leiste kann daran nichts ändern. Er steht in Spotify, auf dem Sperrbildschirm, im Kontrollzentrum und in der Dynamic Island.
 - **Höchstens 5 weitere Nutzer** neben dir, die du im Dashboard einträgst. Zum gemeinsamen Spielen an deinem iPad braucht niemand sonst ein Konto.
 - **Limit an Anfragen:** Spotify nennt die Höhe nicht. Ist es erreicht, sagt die App, ab wann es wieder geht.
 - **Alle 180 Tage neu anmelden.**
-- **Timer im Hintergrund:** Ist Jahrgang nicht offen, hält iPadOS die App an. Die Musik stoppt dann erst, wenn du zurückkommst.
+- **Timer im Hintergrund:** Ist die App nicht offen, hält iPadOS die App an. Die Musik stoppt dann erst, wenn du zurückkommst.
 - **Zoom:** In der App ist er aus. Den systemweiten Zoom aus den iPad-Bedienungshilfen kann keine App sperren.
 - **Genre** liefert Spotify nicht mehr. Genre und Land kommen deshalb von MusicBrainz und fehlen bei manchen Songs.
 
@@ -210,19 +256,28 @@ So geht die App vor: ISRC bei MusicBrainz nachschlagen, dann nach früheren Aufn
 
 ## Was getestet ist
 
-- **29 Regel-Tests:** Titel, Doppelte, Jahre, Serie, Links, Geräte, Hinweise, falsche Antworten, Lyrics-Zeilen, Farben mit Kontrast, Mischen.
-- **164 Tests in WebKit** (dem Browser hinter Safari) als Home-Bildschirm-App, davon 21 neu für die Lyrics bei „Jahr raten“: Mitlaufen, Spulen, Pause, Verzögerung, Scrollen von Hand, kein Text, Dienst nicht erreichbar, Abschalten, Neuöffnen, Jahr ändern. In 12 Bildschirmgrößen wird nachgemessen, dass Schnur, Karte, Text, Leiste und Ergebnis getrennt liegen.
-- **Bilder von Version 4** einzeln durchgesehen: iPad quer und hoch, iPad mini, Split View, iPhones hoch und quer, jeweils vor dem Aufdecken, aufgedeckt, im Flug und mit Text.
-- **Umstieg von Version 3:** Version 3 mit einer angefangenen Runde gestartet, dann Version 4 bereitgestellt. Die App wechselte nach 1,5 Sekunden von selbst, Runde, Playlists und Verlauf waren noch da.
-- **Flug an die Schnur mit Lyrics:** im Mittel 16 bis 17 ms je Bild (60 fps), in 12 Flügen war das längste Bild 44 ms, sonst höchstens 27 ms. Auf etwa ein Viertel der Rechenleistung gebremst meist 83 bis 154 ms, einmal 328 ms beim allerersten Flug. Ohne Lyrics war es gebremst ähnlich (90 bis 97 ms). Gemessen ohne Grafikchip, das ist langsamer als dein iPad. Wie es sich dort anfühlt, zeigt erst dein Test.
-- **Zufallstipper mit Lyrics bei „Jahr raten“:** rund 1100 zufällige Aktionen in 7 Bildschirmgrößen, mit App-Wechsel, Drehen und Netzausfall. Kein Absturz, keine Sackgasse. Einmal lief Spotify weiter, obwohl die App „Pause“ zeigte: Ohne Internet kommt der Tipp auf „Pause“ nicht bei Spotify an. Die App zeigt dann „Keine Verbindung“ mit „Nochmal versuchen“, das war auch vorher so.
-- **Aus Version 3, nicht wiederholt:** Zufallstipper im Modus „Titel & Künstler“, und alle Server gleichzeitig hängend (jede Ladeanzeige endete nach spätestens etwa 20 Sekunden).
+- **36 Regel-Tests:** Titel, Doppelte, Jahre, Serie, Links, Geräte, Hinweise, falsche Antworten, Lyrics-Zeilen, Farben mit Kontrast, Mischen. Neu: Song-Vergleich und die Statistik mit drei verschieden großen Playlists.
+- **198 Tests in WebKit** (dem Browser hinter Safari) als Home-Bildschirm-App, davon 34 neu:
+  - **Relinking nachgebaut:** Spotify spielt eine andere Nummer, mit und ohne `linked_from`, mit anderem Titel, mit verspäteter Antwort. Dazu gesperrte Songs, die Spotify erst annimmt und dann nicht spielt.
+  - **Start mit geschlossenem Spotify:** kein Gerät, Serverfehler, langsame Antwort, Rückkehr aus Spotify, Split View.
+  - **Cover im Vollbild** in 8 Bildschirmgrößen, und dass es vor dem Aufdecken kein Cover gibt.
+  - **Regler „Playlists ausgleichen“:** nur bei mehreren Playlists, Vorschau stimmt, bleibt gespeichert.
+- **Ein Test schlug beim letzten Durchlauf einmal fehl** (Player-Leiste). Ursache war der Test selbst: Er verglich die Zeit, bevor der Spulbefehl gesendet war. Das habe ich nachgestellt, den Test strenger gemacht und ihn dreimal wiederholt, ohne Fehler.
+- **Bilder von Version 5** einzeln durchgesehen: iPad quer und hoch, iPad mini, Split View, iPhones hoch und quer, auch mit extrem langen Namen.
+- **Umstieg von Version 4:** Version 4 mit einer angefangenen Runde gestartet, dann Version 5 bereitgestellt. Die App wechselte nach 1,5 Sekunden von selbst. Runde, Playlist und Verlauf waren noch da.
+- **Flug an die Schnur:** 6 Flüge, im Mittel 16 ms je Bild (60 fps), längstes Bild 32 ms. Gemessen ohne Grafikchip und ohne Bremse. Wie es sich auf deinem iPad anfühlt, zeigt erst dein Test.
+- **Zufallstipper:** rund 450 zufällige Aktionen in 4 Bildschirmgrößen, mit App-Wechsel, Drehen und Netzausfall. Kein Absturz, keine Sackgasse.
+- **Aus Version 3 und 4, nicht wiederholt:** Flug mit gebremster Rechenleistung, und alle Server gleichzeitig hängend (jede Ladeanzeige endete nach spätestens etwa 20 Sekunden).
 
 ## Entscheidungen
 
-- **Name „Jahrgang“**, Design „Radio-Skala“: Von drei Richtungen ist es die ruhigste ([Vergleich](docs/design/1-drei-richtungen.jpg)). Aus der zweiten kommt das Aufdecken mit dem großen farbigen Label.
+- **Name „Music“** auf deinen Wunsch, bis Version 4 „Jahrgang“. Der alte Name steckt noch unsichtbar in den Namen der gespeicherten Daten, sonst wären deine Playlists nach dem Update weg.
+- **Design „Radio-Skala“:** Von drei Richtungen ist es die ruhigste ([Vergleich](docs/design/1-drei-richtungen.jpg)). Aus der zweiten kommt das Aufdecken mit dem großen farbigen Label.
 - **Die Serie läuft über Runden hinweg weiter.** Liegt ihr daneben, geht die Flamme erst aus. Mit „gewusst“ rettet ihr sie noch, sonst beginnt sie beim nächsten Song bei 0.
 - **Voller Ausgleich und keine Wiederholung** vertragen sich nur, solange kleine Jahrzehnte noch Songs haben. Sind alle 60er gespielt, kommen erst wieder welche, wenn der ganze Pool durch ist.
+- **Playlists ausgleichen steht auf 85, nicht auf 100:** So kommt eine große Playlist noch etwas öfter dran, verdrängt die kleinen aber nicht.
+- **Das Vollbild zeigt nur das Cover,** ohne Titel darunter und ohne Schatten oder Logo darauf. Spotify verlangt, dass nichts auf dem Cover liegt.
+- **Nicht abspielbare Songs** stehen nicht im Rückblick und nicht im Verlauf, denn ihr habt sie nie gehört.
 - **Serie und Bestwert zählen je Modus getrennt**, ebenso, welche Songs schon dran waren.
 - **Falsche Antworten** kommen aus derselben Playlist und möglichst aus einer ähnlichen Zeit. Hat sie weniger als 4 Songs, hilft die übrige Auswahl aus.
 - **Das Herz fragt nur eine Erlaubnis zusätzlich an:** private Playlists ändern, oder öffentliche, falls dein „Music“ öffentlich ist. Es fasst nur diese eine Playlist an.
