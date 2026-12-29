@@ -61,3 +61,49 @@ test('Playlists abhaken: Cover flackern nicht, weil sie nicht neu geladen werden
   await ready(page, world); await tap(page, 'Playlists'); await addPlaylist(page, 'https://open.spotify.com/playlist/5dEUTSCHaaaabbbbcccc01'); await page.evaluate(() => { window.pics = [...document.querySelectorAll('.pls img')]; }); await page.getByRole('checkbox', { name: 'Deutsch' }).tap(); await page.getByRole('checkbox', { name: 'Party für alle' }).tap(); await page.getByRole('checkbox', { name: 'Party für alle' }).tap();
   expect(await page.evaluate(() => { const now = [...document.querySelectorAll('.pls img')]; return now.length === 2 && now.every((x, i) => x === window.pics[i] && x.complete); })).toBe(true);
 });
+const LONG = 'Supercalifragilisticexpialidocious Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft', WORD = 'Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetz';
+const odd = (n, change) => { const b = ALL[n].api; return { ...b, id: `odd${n}aaaabbbbccccdddd`.slice(0, 22), uri: `spotify:track:odd${n}aaaabbbbccccdddd`.slice(0, 36), ...change }; };
+const nowhere = odd(30, { name: 'Ganz ohne Jahr', artists: [{ name: 'Niemand kennt sie' }], external_ids: {}, album: { name: '', release_date: null, images: [] } });
+const put = (page, song) => page.evaluate((id) => { const r = JSON.parse(localStorage['jahrgang.round']); Object.assign(r.cur, { id, k: id, guess: null, hints: {} }); r.phase = 'play'; localStorage['jahrgang.round'] = JSON.stringify(r); }, song.id);
+
+test('Song ganz ohne Jahr: Er wird nicht mit einem erfundenen Jahr zum Raten gezogen, bis ihr eins eintragt', async ({ page, world }) => {
+  world.lists[PARTY].items = [ALL[13].api, ALL[11].api, nowhere]; await ready(page, world); await expect.poll(async () => (await store(page, 'years')).length, { timeout: 15000 }).toBe(3);
+  await begin(page); for (let i = 0; i < 5; i++) { expect((await round(page)).cur.id).not.toBe(nowhere.id); await tap(page, 'Aufdecken'); await tap(page, 'Weiter'); await page.waitForTimeout(500); }
+  await page.goBack(); await page.locator('.home').waitFor(); await tap(page, 'Playlists'); await page.getByText('Jahre prüfen').tap(); const row = page.locator('.check', { hasText: 'Ganz ohne Jahr' }); await expect(row.locator('.yr')).toHaveText('?'); await expect(row).toContainText('kennen das Jahr');
+  await row.getByRole('button', { name: 'Jahr eintragen' }).tap(); await expect(page.getByRole('heading', { name: 'Jahr eintragen' })).toBeVisible(); await tap(page, 'Ein Jahr früher'); await tap(page, 'Speichern'); await expect(row.locator('.yr')).toHaveText(String(new Date().getFullYear() - 1));
+});
+test('Ohne Cover und mit kaputtem Bild: ein ruhiger Platzhalter statt einer Lücke', async ({ page, world }) => {
+  world.lists[PARTY].items = [nowhere, ALL[13].api]; await ready(page, world); await page.route(/i\.scdn\.co/, (r) => r.abort()); await begin(page); for (const s of [nowhere, ALL[13].api]) { await put(page, s); await page.reload(); await page.locator('.ask .chip').first().waitFor(); await page.waitForTimeout(500); await tap(page, 'Aufdecken'); await expect(page.locator('.names h1')).toHaveText(s.name); await expect(page.locator('.song .nocover .icon')).toBeVisible(); await expect(page.locator('.song img')).toHaveCount(0); }
+});
+for (const size of ['pad', 'klein']) test(`650 Songs und sehr lange Namen (${size}): schnell da, nichts ragt heraus, nichts ist hart abgeschnitten`, async ({ page, world }) => {
+  const { SIZES } = require('./mock.cjs'); await page.setViewportSize(SIZES[size].viewport); const hard = odd(1, { name: LONG, artists: [{ name: WORD }] }), name = 'Die allerbeste Playlist für unseren gemeinsamen Spieleabend mit Freunden und Familie im Ferienhaus';
+  Object.assign(world.lists[PARTY], { name, items: [hard, ...Array.from({ length: 649 }, (_, i) => { const b = ALL[i % 100].api, id = `vie${String(i).padStart(5, '0')}aaaabbbbcccc`.slice(0, 22); return { ...b, id, uri: `spotify:track:${id}`, name: `${b.name} ${i}`, external_ids: {} }; })] });
+  await world.attach(page); await signIn(page); const t0 = Date.now(); await addPlaylist(page); expect(Date.now() - t0).toBeLessThan(6000); expect((await store(page, 'lists'))[0].ids.length).toBe(650);
+  await tap(page, 'Auswahl als Set speichern'); await tap(page, 'Speichern'); await gone(page); expect((await page.locator('.chip.set').boundingBox()).height).toBeLessThan(70);
+  await page.getByText('Songs ansehen').tap(); await page.locator('.list li').nth(20).waitFor(); await page.waitForTimeout(400); await expect(page.locator('#toast')).not.toHaveClass(/on/); await tap(page, 'Zurück'); await page.locator('.library').waitFor(); await home(page); await begin(page); await put(page, hard); await page.reload(); await page.locator('.ask .chip').first().waitFor(); await page.waitForTimeout(500);
+  await tap(page, 'Hinweis: Künstler'); await tap(page, 'Hinweis: Titel'); const over = () => page.evaluate(() => [...document.querySelectorAll('.clue-word, .names h1, .names p, .c-in > *, .btn, .fix')].filter((e) => e.offsetWidth && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1)).map((e) => `${e.className || e.tagName} ${e.scrollWidth}>${e.clientWidth}`)); expect(await over()).toEqual([]);
+  // Ein Wort mit 34 Buchstaben steht in einer Zeile, es bleibt kein einzelnes Kästchen übrig.
+  expect(await page.locator('.clue').last().locator('.clue-word').first().evaluate((e) => new Set([...e.children].map((x) => x.offsetTop)).size)).toBe(1); await tap(page, 'Aufdecken'); await page.waitForTimeout(600); expect(await over()).toEqual([]);
+});
+test('Blatt zu, während die Playlist noch liest: Sie ist danach trotzdem da, mit kurzer Meldung', async ({ page, world }) => {
+  await ready(page, world); await tap(page, 'Playlists'); let hold; const real = world.spotify.bind(world); world.spotify = async (r) => { if (/5dEUTSCH.*items/.test(r.request().url())) await new Promise((ok) => { hold = ok; }); return real(r); };
+  await page.getByRole('button', { name: 'Playlist hinzufügen' }).first().tap(); await page.getByLabel('Playlist-Links').fill('https://open.spotify.com/playlist/5dEUTSCHaaaabbbbcccc01'); await tap(page, 'Hinzufügen'); await expect.poll(() => !!hold).toBe(true); await tap(page, 'Schließen'); await gone(page); hold(); await expect(page.locator('#toast')).toContainText('ist jetzt dabei'); await expect(page.getByRole('checkbox', { name: 'Deutsch' })).toBeVisible();
+});
+test('Mehrere Links, einer klemmt: „Nochmal versuchen“ lässt die anderen Ergebnisse stehen', async ({ page, world }) => {
+  await ready(page, world); await tap(page, 'Playlists'); world.fail['5dEUTSCH'] = { status: 500 }; await page.getByRole('button', { name: 'Playlist hinzufügen' }).first().tap(); await page.getByLabel('Playlist-Links').fill(`https://open.spotify.com/playlist/5dEUTSCHaaaabbbbcccc01 ${LINK}`); await tap(page, 'Hinzufügen'); await expect(page.locator('.results .ok')).toHaveCount(1, { timeout: 20000 }); await expect(page.locator('.results .err, .results .card-err, .results button')).not.toHaveCount(0);
+  world.fail = {}; await tap(page, 'Nochmal versuchen'); await expect(page.locator('.results .ok')).toHaveCount(2);
+});
+test('Alle Server hängen: Jede Ladeanzeige endet von selbst und bietet einen Ausweg', async ({ page, world }) => {
+  test.setTimeout(70000); await ready(page, world); await begin(page); await running(page); const at = () => page.locator('.p-time').first().innerText(); world.spotify = () => new Promise(() => {});
+  await tap(page, 'Überspringen'); await expect(page.getByText('Startet …')).toBeVisible(); const t0 = await at(); await expect(page.getByText('Spotify braucht einen Moment')).toBeVisible({ timeout: 6000 }); expect(await at(), 'ohne Ton läuft die Zeit nicht weiter').toBe(t0);
+  await expect(page.getByText('Spotify antwortet nicht')).toBeVisible({ timeout: 14000 }); await expect(page.getByRole('button', { name: 'Nochmal versuchen' })).toBeVisible(); await tap(page, 'Aufdecken'); await page.waitForTimeout(700); await page.locator('.heart').first().tap(); await expect(page.locator('#toast')).toContainText('Nicht gespeichert', { timeout: 22000 });
+  await page.goBack(); await page.locator('.home').waitFor(); await tap(page, 'Playlists'); await tap(page, 'Party für alle bearbeiten'); await tap(page, 'Neu laden'); await expect(page.getByRole('button', { name: 'Nochmal versuchen' })).toBeVisible({ timeout: 14000 });
+});
+test('MusicBrainz hängt: Man kann sofort mit den Jahren von Spotify spielen', async ({ page, world }) => {
+  world.musicbrainz = () => new Promise(() => {}); await world.attach(page); await signIn(page); await addPlaylist(page); await home(page); await tap(page, 'Runde starten'); await tap(page, 'Verstanden, los'); await expect(page.getByText('Die ersten Erscheinungsjahre werden geprüft')).toBeVisible(); await tap(page, 'Mit Spotify-Jahren spielen'); await page.locator('.play.playing').waitFor(); await running(page);
+  await tap(page, 'Hinweis: Jahrzehnt'); await expect(page.locator('.chip.open')).toBeVisible({ timeout: 11000 });
+});
+test('Sehr schnell gestartet: Das unsichtbare Aufwärmen hört sofort auf und stört die Runde nicht', async ({ page, world }) => {
+  await ready(page, world); await page.reload(); await page.evaluate(() => { window.most = 0; new MutationObserver(() => { if (document.querySelector('#app .play')) window.most = Math.max(window.most, document.querySelectorAll('.warm').length); }).observe(document.body, { childList: true, subtree: true }); });
+  await page.locator('.warm').waitFor({ state: 'attached', timeout: 4000 }).catch(() => {}); await page.getByRole('button', { name: 'Runde starten' }).evaluate((b) => b.click()); await tap(page, 'Verstanden, los'); await page.locator('.play.playing').waitFor(); await page.waitForTimeout(1200); expect(await page.evaluate(() => window.most)).toBe(0);
+});

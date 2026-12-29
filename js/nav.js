@@ -1,10 +1,10 @@
 // Wechsel zwischen den Bildschirmen. Nutzt den Browser-Verlauf, damit „Wischen zum Zurückgehen“ klappt.
-import { closeSheets } from './ui.js';
+import { closeSheets, oldToast } from './ui.js';
 const screens = {};
 let leave = null, current = null;
 export const screen = (name, build) => { screens[name] = build; };
 const render = (name, arg, dir) => {
-  closeSheets(); leave?.(); leave = null; current = name;
+  closeSheets(); oldToast(); leave?.(); leave = null; current = name;
   const el = screens[name](arg);
   if (!el) return;
   leave = el.leave ?? null;

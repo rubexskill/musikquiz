@@ -62,12 +62,14 @@ export const tick = () => {
 };
 
 // ---- Meldung unten ----
-let toastTimer;
+let toastTimer, toastAt = 0;
 export const toast = (text) => {
   const t = document.getElementById('toast');
-  t.textContent = text; t.classList.add('on');
+  t.replaceChildren(h('span', {}, text)); t.classList.add('on'); toastAt = Date.now();
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 3200);
 };
+// Auf dem nächsten Bildschirm hat eine alte Meldung nichts mehr zu suchen. Eine ganz frische gehört zum Wechsel und bleibt.
+export const oldToast = () => { if (Date.now() - toastAt > 500) document.getElementById('toast').classList.remove('on'); };
 
 // ---- Blatt von unten ----
 let closeSheet = null;

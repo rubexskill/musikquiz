@@ -126,9 +126,12 @@ export const startOver = (mode, fits) => {
 };
 
 // ---- Jahre ----
+// „none“: Weder Spotify noch die ISRC noch MusicBrainz kennen ein Jahr. So ein Song wird nicht zum Jahrraten gezogen, bis ihr eins eintragt.
+const NONE = 'Weder Spotify noch MusicBrainz kennen das Jahr';
 export const yearOf = (song) => {
-  const fixed = S.fixes.get(song.k), y = S.years.get(song.k);
-  if (fixed) return { year: fixed, flag: null, why: '', fixed: true, known: true, alts: y ? [y.year, ...(y.alts ?? [])] : [song.shownYear] };
+  const fixed = S.fixes.get(song.k), y = S.years.get(song.k), blank = !song.shownYear && !isrcYear(song.isrc) && (!y || /nicht gefunden/.test(y.why));
+  if (fixed) return { year: fixed, flag: null, why: '', fixed: true, known: true, alts: y ? blank ? [] : [y.year, ...(y.alts ?? [])] : [song.shownYear] };
+  if (blank) return { year: new Date().getFullYear(), flag: 'unsicher', why: y ? NONE : 'Noch nicht geprüft', known: !!y, none: true, alts: [] };
   if (y) return { ...y, known: true };
   const code = isrcYear(song.isrc);
   return { year: Math.min(song.shownYear || 9999, code || 9999) % 9999 || new Date().getFullYear(), flag: 'unsicher', why: 'Noch nicht geprüft, Jahr von Spotify', known: false, alts: [] };
@@ -205,7 +208,7 @@ export const saveRound = (r = S.round) => { S.round = r; if (r) local.set('round
 export const candidates = (sel, { unchecked = false, mode = 'year' } = {}) => {
   const old = new Set(S.played[mode]);
   const all = songsOf(sel).filter((s) => !S.excluded.has(s.k)).map((s) => ({ k: s.k, song: s, ...yearOf(s) }));
-  const fits = all.filter((e) => (e.known || unchecked) && e.year >= sel.from && e.year <= sel.to);
+  const fits = all.filter((e) => (e.known || unchecked) && !(e.none && mode === 'year') && e.year >= sel.from && e.year <= sel.to);
   return { fits, fresh: fits.filter((e) => !old.has(e.k)), open: all.filter((e) => !e.known).length };
 };
 export const findSong = (k, id) => { const t = S.tracks.get(id); return t ? { ...t, k } : null; };

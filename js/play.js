@@ -43,7 +43,8 @@ export const startRound = () => {
 let warmed = false;
 export const warmUp = async () => {
   if (warmed || here() !== 'home') return; warmed = true;
-  await document.fonts?.ready; const song = { id: 'warm', title: 'Ein Lied Äöü (Live)', artists: ['Künstler & Freunde'], img: '', k: '' };
+  await document.fonts?.ready; if (here() !== 'home') { warmed = false; return; }
+  const song = { id: 'warm', title: 'Ein Lied Äöü (Live)', artists: ['Künstler & Freunde'], img: '', k: '' };
   const wheel = dial({ from: 1950, to: new Date().getFullYear(), value: 1985, onInput: () => {} }), deck = createDeck({}), line = cardLine();
   const face = (kind) => h('div', { class: 'stage' }, h('div', { class: 'disc' }, h('div', { class: 'flip' }, h('div', { class: 'face front' }, h('span', { class: 'vinyl' }, h('i', { class: 'shine' }), h('i', { class: 'label' }))), h('div', { class: 'face behind' }, card(song, 1985, { kind })))));
   const shell = (cls, ...kids) => h('div', { class: `screen play ${cls}` }, h('header', { class: 'bar' }, iconButton('close', ''), h('span', { class: 'count' }, '1234567890 von 10'), flame(3)), kids);
@@ -51,9 +52,10 @@ export const warmUp = async () => {
   const answer = h('section', { class: 'panel answer' }, h('div', { class: 'verdict' }, h('b', {}, 'Genau! 12 Jahre daneben'), h('span', {}, 'Euer Tipp: 1234567890')), h('div', { class: 'song' }, h('div', { class: 'names' }, h('h1', {}, song.title), h('p', {}, song.artists[0])), h('button', { class: 'heart' }, icon('heart', 26))),
     h('div', { class: 'links' }, h('button', { class: 'fix' }, icon('pen', 18), 'Jahr ändern')), h('div', { class: 'knows' }, ['Künstler', 'Titel'].map((x) => h('label', { class: 'knew' }, h('span', {}, x), h('b', {}, 'nicht gewusst')))), button('Weiter', null, 'main'));
   const box = h('div', { class: 'warm', 'aria-hidden': 'true', inert: true }, shell('m-year', face('year'), deck.el, h('div', { class: 'panels' }, ask)), shell('m-year open', line.el, face('year'), h('div', { class: 'panels' }, answer)));
-  document.body.append(box); wheel.set(1985); line.set([{ id: 'w1', song, year: 1965 }, { id: 'w2', song, year: 1995 }]);
+  document.body.append(box); addEventListener('bildschirm', () => box.remove(), { once: true }); // geht es schon los, ist sofort Schluss damit
+  wheel.set(1985); line.set([{ id: 'w1', song, year: 1965 }, { id: 'w2', song, year: 1995 }]);
   const frame = () => new Promise((ok) => { requestAnimationFrame(ok); setTimeout(ok, 300); });
-  await frame(); await frame(); await frame();
+  for (let i = 0; i < 3 && box.isConnected; i++) await frame();
   box.remove(); wheel.stop(); deck.end(); line.stop();
 };
 
@@ -197,7 +199,7 @@ screen('play', () => {
       button('Mit Spotify-Jahren spielen', () => { round.unchecked = true; finish1(); }, 'small quiet'), button('Zurück', () => back(), 'small quiet'))));
     count.textContent = ''; look();
   };
-  const nothing = () => { el.classList.add('waiting'); showNotice(h('div', { class: 'errcard' }, h('strong', {}, 'Kein Song passt'), h('p', {}, `Im Zeitraum ${sel.from} bis ${end} gibt es in „${sel.name}“ keine Songs.`), button('Auswahl anpassen', () => { saveRound(null); go('library', null, { replace: true }); }, 'small'))); };
+  const nothing = () => { el.classList.add('waiting'); showNotice(h('div', { class: 'errcard' }, h('strong', {}, 'Kein Song passt'), h('p', {}, sel.from <= 1900 && years ? `Bei keinem Song in „${sel.name}“ ist das Jahr bekannt. Unter „Jahre prüfen“ könnt ihr es eintragen.` : `Im Zeitraum ${sel.from} bis ${end} gibt es in „${sel.name}“ keine Songs.`), button('Auswahl anpassen', () => { saveRound(null); go('library', null, { replace: true }); }, 'small'))); };
 
   const remember = (skipped) => {
     const c = round.cur;
@@ -280,7 +282,7 @@ screen('play', () => {
       } }, h('span', {}, text), open && h('b', {}, open));
     };
     // Anfangsbuchstaben und Wortlängen, groß in einer eigenen Zeile. Lange Titel brechen zwischen den Wörtern um.
-    const slots = (key, value) => c.hints[key] && h('div', { class: `clue ${value.length > 48 ? 'huge' : value.length > 26 ? 'long' : ''}`, role: 'text', 'aria-label': `${WHAT[key]}: ${clueText(value)}` }, h('span', { class: 'clue-name' }, WHAT[key]),
+    const slots = (key, value) => c.hints[key] && h('div', { vars: { '--w': Math.max(...clue(value).map((w) => w.length)) }, class: `clue ${value.length > 48 ? 'huge' : value.length > 26 ? 'long' : ''}`, role: 'text', 'aria-label': `${WHAT[key]}: ${clueText(value)}` }, h('span', { class: 'clue-name' }, WHAT[key]),
       h('span', { class: 'clue-words', 'aria-hidden': 'true' }, clue(value).map((w) => h('span', { class: 'clue-word' }, w.map((x) => (x === null ? h('i') : /[\p{L}\p{N}]/u.test(x) ? h('i', {}, x) : h('u', {}, x)))))));
     const title = splitTitle(song.title).base, artist = song.artists[0], letters = (w) => !choose && wanted.includes(w);
     put(hints, h('span', { class: 'bulb', 'aria-hidden': 'true' }, icon('bulb', 20)),

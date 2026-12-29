@@ -23,7 +23,7 @@ export const createDeck = ({ onState = () => {}, onFail, onSkip, save = () => {}
   const dur = () => song?.durationMs || 0;
   const where = () => {
     if (!c) return 0;
-    const p = c.pos + (playing ? Date.now() - c.t : 0);
+    const p = c.pos + (playing && !busy ? Date.now() - c.t : 0); // solange Spotify noch startet, steht die Zeit
     return dur() ? (player.looping() ? p % dur() : Math.min(p, dur())) : p;
   };
   const paint = () => {
@@ -79,7 +79,7 @@ export const createDeck = ({ onState = () => {}, onFail, onSkip, save = () => {}
   };
   const stop = async (text = 'Pause') => {
     if (!song) return;
-    busy = false; stand(where()); clearTimeout(seekT); sent = Date.now(); setPlaying(false, text);
+    stand(where()); busy = false; clearTimeout(seekT); sent = Date.now(); setPlaying(false, text);
     await player.pause();
   };
   const toggle = () => { if (!song) return; tick(); if (playing) stop().catch((e) => onFail?.(e)); else begin(c.pos); };
@@ -128,7 +128,7 @@ export const createDeck = ({ onState = () => {}, onFail, onSkip, save = () => {}
     get playing() { return playing; }, get busy() { return !!busy; },
     load: (s, state) => { song = s; c = state; busy = false; clearTimeout(checkT); clearTimeout(seekT); playing = false; setPlaying(false); el.inert = !s; },
     // Ein anderer Song darf kurz dazwischen. Danach geht es an derselben Stelle weiter.
-    lend: () => { if (lent) return; lent = { playing }; busy = false; if (playing) { stand(where()); setPlaying(false, 'Pause'); } },
+    lend: () => { if (lent) return; lent = { playing }; if (playing) { stand(where()); busy = false; setPlaying(false, 'Pause'); } busy = false; },
     get lending() { return !!lent; },
     giveBack: (other) => { const l = lent; lent = false; if (gone || !song) return; if (l?.playing) begin(c.pos); else if (other) player.pause().catch(() => {}); },
     end: () => { gone = true; clearInterval(clock); clearTimeout(checkT); clearTimeout(seekT); if (main === deck) main = null; },

@@ -11,7 +11,7 @@ import * as player from './player.js';
 export const yearSheet = (song, onDone) => {
   const y = yearOf(song), now = new Date().getFullYear();
   let value = y.year;
-  sheet('Jahr korrigieren', (close) => {
+  sheet(y.none ? 'Jahr eintragen' : 'Jahr korrigieren', (close) => {
     const num = h('output', { class: 'bignum' }, String(value));
     const step = (d) => { value = Math.max(1900, Math.min(now, value + d)); num.textContent = value; tick(); };
     const save = (v) => { fixYear(song, v); close(); onDone?.(); toast(`Gespeichert: ${v}`); };
@@ -26,7 +26,8 @@ export const yearSheet = (song, onDone) => {
   });
 };
 
-export const cover = (song) => (song.img ? h('img', { src: song.img, alt: '', width: 640, height: 640, decoding: 'async', class: 'cov' }) : h('span', { class: 'nocover cov' }));
+const blankCover = () => h('span', { class: 'nocover cov' }, icon('notes', 26));
+export const cover = (song) => (song.img ? h('img', { src: song.img, alt: '', width: 640, height: 640, decoding: 'async', class: 'cov', onerror: (e) => e.target.replaceWith(blankCover()) }) : blankCover());
 
 // „note“ ist eine kurze Zeile, zum Beispiel „3 Jahre daneben“. „from“ die Stelle, an der ihr den Song gehört habt.
 export const songSheet = (song, { note, from = 0, onYear } = {}) => {

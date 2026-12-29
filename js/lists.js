@@ -6,7 +6,7 @@ import { back, go, here, screen } from './nav.js';
 import { db } from './store.js';
 import { login, myPlaylists, parseLinks, playlistHead, readPlaylist, signedIn } from './spotify.js';
 import { norm, splitTitle } from './text.js';
-import { AppError } from './errors.js';
+import { AppError, explain } from './errors.js';
 import { card } from './card.js';
 import { songSheet, yearSheet } from './detail.js';
 
@@ -22,9 +22,11 @@ export const art = (img, lazy = true) => { if (!img) return tile(); const el = h
 const addSheet = () => {
   const box = h('textarea', { rows: 1, placeholder: 'Playlist-Link einfügen', 'aria-label': 'Playlist-Links', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', inputmode: 'url' });
   const out = h('div', { class: 'results' }), mine = h('div', { class: 'mine' });
-  let loading = false;
+  let loading = false, closed = false;
   const grow = () => { box.style.height = 'auto'; box.style.height = `${Math.min(140, box.scrollHeight + 3)}px`; addBtn.hidden = !box.value.trim(); };
-  const read = async (pid, info, bar) => { const p = await readPlaylist(pid, (n, total) => { info.textContent = `${n} von ${total} Songs gelesen`; if (bar) { bar.max = total || 1; bar.value = n; } }); await keepList(p); checkYears(S.sel); return p; };
+  const read = async (pid, info, bar) => { const p = await readPlaylist(pid, (n, total) => { info.textContent = `${n} von ${total} Songs gelesen`; if (bar) { bar.max = total || 1; bar.value = n; } }); await keepList(p); checkYears(S.sel); if (closed) toast(`„${p.name}“ ist jetzt dabei`); return p; };
+  // Blatt zu, bevor alles gelesen ist: Es wird fertig gelesen, und das Ergebnis kommt als kurze Meldung.
+  const failed = (e) => { console.warn(e); if (closed) toast(`${explain(e).title}. Playlist nicht hinzugefügt.`); };
   const add = async (text) => {
     if (loading) return;
     put(out);
@@ -32,12 +34,13 @@ const addSheet = () => {
     let ids; try { ids = parseLinks(text); } catch (e) { return put(out, errorCard(e)); }
     loading = true; addBtn.disabled = pasteBtn.disabled = true; box.blur();
     let good = 0;
-    for (const pid of ids) {
+    const one = async (pid, place) => {
       const bar = h('progress', { max: 1 }), info = h('p', {}, 'Playlist wird gelesen …'), wait = h('div', { class: 'loading' }, info, bar);
-      out.append(wait);
+      if (place) place.replaceWith(wait); else out.append(wait);
       try { const p = await read(pid, info, bar); good++; wait.replaceWith(h('p', { class: 'ok' }, icon('check', 20), `${p.name}: ${plural(p.tracks.length, 'Song', 'Songs')}`)); }
-      catch (e) { console.warn(e); wait.replaceWith(errorCard(e, { login: () => login(), settings: () => go('settings'), retry: () => add(`spotify:playlist:${pid}`) })); }
-    }
+      catch (e) { failed(e); const err = errorCard(e, { login: () => login(), settings: () => go('settings'), retry: () => one(pid, err) }); wait.replaceWith(err); }
+    };
+    for (const pid of ids) await one(pid);
     loading = false; addBtn.disabled = pasteBtn.disabled = false;
     if (good) box.value = '';
     grow();
@@ -58,7 +61,7 @@ const addSheet = () => {
         li.append(h('button', { type: 'button', class: 'row', onclick: async (e) => {
           const b = e.currentTarget; if (b.disabled || S.lists.some((l) => l.id === p.id)) return;
           b.disabled = true; sub.textContent = 'Wird gelesen …';
-          try { const r = await read(p.id, sub); sub.textContent = plural(r.tracks.length, 'Song', 'Songs'); tick(); } catch (x) { put(li, errorCard(x, { login: () => login(), retry: () => li.replaceWith(row(p)) })); }
+          try { const r = await read(p.id, sub); sub.textContent = plural(r.tracks.length, 'Song', 'Songs'); tick(); } catch (x) { failed(x); put(li, errorCard(x, { login: () => login(), retry: () => li.replaceWith(row(p)) })); }
           b.disabled = false; draw();
         } }, art(p.img), h('div', {}, h('b', {}, p.name), sub), mark));
         draw(); return li;
@@ -67,7 +70,7 @@ const addSheet = () => {
     } catch (e) { put(mine, errorCard(e, { login: () => login(), retry: showMine })); }
   };
   if (signedIn()) put(mine, button('Aus meinem Spotify auswählen', showMine, 'quiet'));
-  sheet('Playlist hinzufügen', () => [h('p', { class: 'dimtext' }, 'In Spotify: Playlist öffnen, „Teilen“, „Link kopieren“.'), h('div', { class: 'addrow' }, box, pasteBtn), addBtn, out, mine], { cls: 'tall' });
+  sheet('Playlist hinzufügen', () => [h('p', { class: 'dimtext' }, 'In Spotify: Playlist öffnen, „Teilen“, „Link kopieren“.'), h('div', { class: 'addrow' }, box, pasteBtn), addBtn, out, mine], { cls: 'tall', onClose: () => { closed = true; } });
 };
 
 const nameField = (value, label) => h('input', { type: 'text', value, maxlength: '40', 'aria-label': label, autocomplete: 'off', enterkeyhint: 'done' });
@@ -78,7 +81,7 @@ const editSheet = (l) => sheet('Playlist', (close) => {
   const again = button('Neu laden', async () => {
     again.disabled = true; put(out);
     try { const p = await readPlaylist(l.id, (n, t) => { info.textContent = `${n} von ${t} Songs gelesen`; }); await keepList(p, { select: false }); checkYears(S.sel); close(); toast(`Neu geladen: ${plural(p.tracks.length, 'Song', 'Songs')}`); }
-    catch (e) { put(out, errorCard(e, { login: () => login(), retry: () => again.click() })); info.textContent = plural(l.ids.length, 'Song', 'Songs'); }
+    catch (e) { if (!again.isConnected) toast(`${explain(e).title}. Nicht neu geladen.`); put(out, errorCard(e, { login: () => login(), retry: () => again.click() })); info.textContent = plural(l.ids.length, 'Song', 'Songs'); }
     again.disabled = false;
   }, 'quiet');
   return [h('div', { class: 'field' }, h('span', { class: 'lab' }, 'Name in der App'), f), info, out,
@@ -86,7 +89,7 @@ const editSheet = (l) => sheet('Playlist', (close) => {
       button('Aus der App entfernen', () => confirmSheet('Playlist entfernen?', `„${nameOf(l)}“ verschwindet nur aus dieser App, nicht aus Spotify.`, 'Entfernen', () => dropList(l), 'danger'), 'quiet'))];
 });
 const setSheet = (set) => sheet(set ? 'Set' : 'Als Set speichern', (close) => {
-  const f = nameField(set?.name ?? suggest(), 'Name des Sets'), save = () => { const v = f.value.trim() || suggest(); if (set) renameSet(set, v); else { saveAsSet(v); toast(`Gespeichert: ${v}`); } close(); };
+  const f = nameField(set?.name ?? suggest(), 'Name des Sets'), save = () => { const v = f.value.trim() || suggest(); if (set) renameSet(set, v); else { saveAsSet(v); toast(`Gespeichert: ${v.length > 40 ? `${v.slice(0, 38)}…` : v}`); } close(); };
   f.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
   return [h('p', { class: 'dimtext' }, set ? 'Playlists und Mischen-Einstellungen dieses Sets merkt sich die App.' : 'So wählt ihr diese Playlists samt Mischen-Einstellungen später mit einem Tipp.'), f,
     h('div', { class: 'stack' }, button('Speichern', save, 'main'), set && button('Set löschen', () => confirmSheet('Set löschen?', `„${set.name}“ wird gelöscht. Die Playlists bleiben in der Bibliothek.`, 'Löschen', () => deleteSet(set), 'danger'), 'quiet'))];
@@ -97,7 +100,7 @@ const mixer = () => {
   const el = h('section', { class: 'mix' }), now = new Date().getFullYear(), range = h('b'), amount = h('span');
   let bars;
   const paintBars = () => {
-    const sel = S.sel, end = lastYear(sel), all = songsOf(sel).filter((s) => !S.excluded.has(s.k)).map((s) => ({ year: yearOf(s).year }));
+    const sel = S.sel, end = lastYear(sel), all = songsOf(sel).filter((s) => !S.excluded.has(s.k) && !yearOf(s).none).map((s) => ({ year: yearOf(s).year }));
     const inside = all.filter((e) => e.year >= sel.from && e.year <= sel.to), share = shares(countDecades(inside), sel.balance / 100), counts = countDecades(all);
     const top = Math.max(...share.values(), 0.01), first = Math.min(1950, ...Object.keys(counts).map(Number)), list = [];
     for (let d = first; d <= decadeOf(now); d += 10) list.push(h('div', { class: `bar-d d${Math.max(1950, d)} ${share.has(d) ? '' : 'off'}`, vars: { '--h': (share.get(d) ?? 0) / top }, title: plural(counts[d] ?? 0, 'Song', 'Songs') }, h('i'), h('span', {}, String(d % 100).padStart(2, '0'))));
@@ -134,7 +137,7 @@ screen('library', (arg) => {
   const paintSets = () => {
     const cur = S.sets.find((s) => s.id === S.sel.set);
     put(sets, h('div', { class: 'split' }, h('h2', {}, 'Sets'), cur && button('Bearbeiten', () => setSheet(cur), 'small quiet')),
-      S.sets.length > 0 && h('div', { class: 'chips' }, S.sets.map((s) => h('button', { type: 'button', class: `chip set ${s === cur ? 'on' : ''}`, 'aria-pressed': s === cur, onclick: () => { useSet(s); tick(); } }, s.name))),
+      S.sets.length > 0 && h('div', { class: 'chips' }, S.sets.map((s) => h('button', { type: 'button', class: `chip set ${s === cur ? 'on' : ''}`, 'aria-pressed': s === cur, onclick: () => { useSet(s); tick(); } }, h('span', {}, s.name)))),
       !cur && S.sel.lists.length > 0 && button('Auswahl als Set speichern', () => setSheet(), 'quiet'),
       !S.sets.length && !S.sel.lists.length && h('p', { class: 'dimtext' }, 'Playlists anhaken und als Set merken, zum Beispiel „Party“.'));
   };
@@ -190,7 +193,7 @@ screen('songs', () => {
     const y = yearOf(s), li = h('li'), draw = () => {
       const off = S.excluded.has(s.k);
       li.className = off ? 'dim' : '';
-      put(li, h('div', { class: 'row' }, h('b', { class: 'yr' }, String(y.year)), h('div', {}, h('b', {}, splitTitle(s.title).base), h('span', {}, s.artists.join(', ')))),
+      put(li, h('div', { class: 'row' }, h('b', { class: 'yr' }, y.none ? '?' : String(y.year)), h('div', {}, h('b', {}, splitTitle(s.title).base), h('span', {}, s.artists.join(', ')))),
         h('button', { type: 'button', class: 'btn small quiet', 'aria-pressed': off, onclick: () => { exclude(s.k, !off); draw(); } }, off ? 'Wieder dabei' : 'Ausschließen'));
     };
     draw(); return li;
@@ -205,8 +208,8 @@ screen('years', () => {
   const row = ({ s }) => {
     const li = h('li', { class: 'check' }), draw = () => {
       const y = yearOf(s), alts = [...new Set([...(y.alts ?? []), s.shownYear])].filter((v) => v && v !== y.year).slice(0, 2);
-      li.replaceChildren(h('button', { type: 'button', class: 'row', onclick: () => yearSheet(s, draw) }, h('b', { class: 'yr' }, String(y.year)), h('div', {}, h('b', {}, splitTitle(s.title).base), h('span', {}, s.artists[0]), h('small', {}, y.fixed ? 'Von euch festgelegt' : y.why))),
-        y.fixed ? icon('check', 22) : h('div', { class: 'quick' }, button('Stimmt', () => { fixYear(s, y.year); tick(); draw(); }, 'small'), alts.map((v) => button(String(v), () => { fixYear(s, v); tick(); draw(); }, 'small quiet', { 'aria-label': `Auf ${v} ändern` }))));
+      li.replaceChildren(h('button', { type: 'button', class: 'row', onclick: () => yearSheet(s, draw) }, h('b', { class: 'yr' }, y.none ? '?' : String(y.year)), h('div', {}, h('b', {}, splitTitle(s.title).base), h('span', {}, s.artists[0]), h('small', {}, y.fixed ? 'Von euch festgelegt' : y.why))),
+        y.fixed ? icon('check', 22) : h('div', { class: 'quick' }, y.none ? button('Jahr eintragen', () => yearSheet(s, draw), 'small') : button('Stimmt', () => { fixYear(s, y.year); tick(); draw(); }, 'small'), alts.map((v) => button(String(v), () => { fixYear(s, v); tick(); draw(); }, 'small quiet', { 'aria-label': `Auf ${v} ändern` }))));
     };
     draw(); return li;
   };
@@ -229,6 +232,10 @@ screen('history', () => {
       return [head, h('button', { type: 'button', class: 'cell', 'aria-label': `${i.title}, ${i.artists[0]}, ${year}`, onclick: () => songSheet(songOf(i), { onYear: () => show(q) }) }, card(i, year, { tag: 'span' }))].filter(Boolean);
     }, q ? 'Nichts gefunden.' : 'Noch keine Songs gespielt.', { tag: 'div', cls: 'grid', step: 48 }));
   };
-  db.all('history').then((l) => { items = l.sort((a, b) => b.at - a.at); show(''); });
+  const read = () => {
+    put(host, h('p', { class: 'empty late' }, 'Einen Moment …'));
+    withLimit(db.all('history'), 8000).then((l) => { items = l.sort((a, b) => b.at - a.at); show(''); }, () => put(host, h('p', { class: 'empty' }, 'Der Verlauf ist gerade nicht lesbar.'), button('Nochmal versuchen', read, 'quiet')));
+  };
+  read();
   return el;
 });
