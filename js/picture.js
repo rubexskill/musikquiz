@@ -34,7 +34,8 @@ export const drawPicture = async (items, { title = 'Unsere Runde', sub = '', kin
   await Promise.all(['700 40px Jost', '800 40px Jost', '500 40px Jost', 'italic 500 40px Jost', '400 40px Jost'].map((f) => document.fonts.load(f, 'Aä1±').catch(() => {})));
   const n = items.length, cols = Math.max(Math.min(n, 3), Math.min(8, Math.ceil(Math.sqrt(n * 1.7)))), rows = Math.ceil(n / cols);
   const pad = 110, gap = 44, s = Math.min(420, (W - 2 * pad - (cols - 1) * gap) / cols), rowH = s * 1.09 + 118, head = 620, foot = 470, H = Math.round(head + rows * rowH + foot + 110);
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), TEXT = '#f1f1e9', DIM = '#a3b5b1';
+  const c = document.createElement('canvas'); const z = Math.min(1, Math.sqrt(16e6 / (W * H))); c.width = Math.floor(W * z); c.height = Math.floor(H * z); const g = c.getContext('2d'), TEXT = '#f1f1e9', DIM = '#a3b5b1';
+  g.scale(z, z); // Safari malt höchstens 16,7 Millionen Bildpunkte: Bei sehr langen Runden wird das Bild kleiner statt leer
   const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0c1719'); bg.addColorStop(1, '#17312f'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   g.fillStyle = TEXT; g.textBaseline = 'alphabetic'; g.font = '400 104px Jost, sans-serif'; g.letterSpacing = '-3px'; g.fillText(title, pad, 178); g.letterSpacing = '0px';
   g.fillStyle = DIM; g.font = '400 42px Jost, sans-serif'; g.fillText(sub, pad + 4, 246);

@@ -1,4 +1,4 @@
-const { test, expect, ALL, home, begin, ready, guess, tap, round, current, store, allYears, running, sure } = require('./base.cjs');
+const { test, expect, ALL, home, begin, ready, guess, tap, round, current, store, allYears, running, sure, finish } = require('./base.cjs');
 const streak = (page) => page.locator('.play .flame b');
 // Die Karten an der Schnur von links nach rechts, nach ihrer echten Lage auf dem Bildschirm.
 const order = (page) => page.locator('.peg').evaluateAll((l) => l.map((e) => ({ x: new DOMMatrix(e.style.transform).m41, y: +e.querySelector('.c-year').textContent })).sort((a, b) => a.x - b.x).map((e) => e.y));
@@ -72,7 +72,7 @@ test('Karte an der Schnur antippen: Details, nochmal hören, danach läuft der R
 test('Rückblick als Bild sichern', async ({ page, world }) => {
   sure(world); await ready(page, world); await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async (d) => { const f = d.files[0], b = await createImageBitmap(f); window.__bild = { type: f.type, name: f.name, w: b.width, h: b.height, size: f.size }; }; });
   await begin(page); for (let i = 0; i < 3; i++) { const s = await current(page); await guess(page, s.orig); await reveal(page); await tap(page, 'Weiter'); await expect(page.locator('.play:not(.open)')).toBeVisible(); }
-  await tap(page, 'Runde verlassen'); await tap(page, 'Runde beenden und zurückblicken'); await tap(page, 'Als Bild sichern'); await expect.poll(() => page.evaluate(() => window.__bild)).toMatchObject({ type: 'image/png', w: 2048 }); expect((await page.evaluate(() => window.__bild)).size).toBeGreaterThan(40000);
+  await tap(page, 'Runde verlassen'); await finish(page); await tap(page, 'Als Bild sichern'); await expect.poll(() => page.evaluate(() => window.__bild)).toMatchObject({ type: 'image/png', w: 2048 }); expect((await page.evaluate(() => window.__bild)).size).toBeGreaterThan(40000);
 });
 test('Jahr beim Aufdecken korrigieren: gilt sofort, für die Serie und für immer', async ({ page, world }) => {
   sure(world); await ready(page, world); await begin(page); const s = await current(page); await guess(page, s.orig - 3 >= 1950 ? s.orig - 3 : s.orig + 3); await reveal(page); await expect(streak(page)).toHaveText('0');
@@ -112,6 +112,6 @@ test('Zweite Runde: Serie läuft weiter, nichts wiederholt sich; Pool zu Ende �
 });
 test('Endlos: Runde beenden zeigt den Rückblick, auch nach dem Schließen', async ({ page, world }) => {
   sure(world); await ready(page, world); await page.getByRole('radio', { name: 'Endlos' }).or(page.getByRole('button', { name: 'Endlos' })).first().tap(); await begin(page); await expect(page.locator('.count')).toHaveText('Song 1');
-  const s = await current(page); await guess(page, s.orig); await reveal(page); await tap(page, 'Weiter'); await expect(page.locator('.count')).toHaveText('Song 2'); await tap(page, 'Runde verlassen'); await tap(page, 'Runde beenden und zurückblicken');
+  const s = await current(page); await guess(page, s.orig); await reveal(page); await tap(page, 'Weiter'); await expect(page.locator('.count')).toHaveText('Song 2'); await tap(page, 'Runde verlassen'); await finish(page);
   await expect(page.getByText('Längste Serie')).toBeVisible(); await expect(page.locator('.recap .peg')).toHaveCount(1); await page.reload(); await expect(page.getByText('Längste Serie')).toBeVisible();
 });

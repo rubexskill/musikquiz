@@ -107,6 +107,7 @@
 
 /* ---- Rückblick ---- */
 .recap { display: grid; grid-template-rows: auto minmax(0, 1fr); } .recap .scroll { gap: 24px; } .recap .rope { height: 250px; margin: 0 calc(var(--side) * -1); }
+.mid-note { text-align: center; color: var(--dim); }
 .after, .guesses { display: grid; gap: 24px; } .guesses .row { margin-top: 10px; width: 100%; }
 .far .row { background: var(--raise); border-radius: 20px; padding: 12px 18px 12px 12px; } .far .row b, .far .row small { white-space: normal; overflow-wrap: break-word; } .recap-end { display: grid; gap: 12px; }
 

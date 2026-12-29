@@ -1,5 +1,5 @@
 // Zweiter Modus „Titel & Künstler“, Lyrics und das Herz.
-const { test, expect, ALL, signIn, addPlaylist, home, begin, ready, tap, round, current, store, running } = require('./base.cjs');
+const { test, expect, ALL, signIn, addPlaylist, home, begin, ready, tap, round, current, store, running, finish } = require('./base.cjs');
 const mode = async (page, ask, how) => { await page.getByRole('radio', { name: /^Titel & Künstler/ }).tap(); await page.getByRole('radio', { name: ask, exact: true }).tap(); await page.getByRole('radio', { name: how, exact: true }).tap(); };
 const streak = (page) => page.locator('.play .flame b'), name = (s) => s.api.name.replace(/ - .*/, ''), option = (page, text) => page.locator('.option').filter({ hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) });
 
@@ -8,7 +8,7 @@ test('Nur gewusst oder nicht: kein Jahr, keine Schnur, eigene Serie und eigener 
   await expect(page.locator('.rope, .dial-rail, .number')).toHaveCount(0); const s = await current(page), html = await page.evaluate(() => document.getElementById('app').innerHTML); expect(html).not.toContain(name(s)); expect(html).not.toContain(String(s.orig));
   await tap(page, 'Aufdecken'); await expect(page.locator('.behind .c-song')).toHaveText(name(s)); await expect(page.locator('.behind .c-artist')).toHaveText(s.api.artists[0].name); await expect(page.locator('.behind .c-year')).toHaveCount(0);
   await page.getByRole('switch', { name: 'Titel gewusst' }).tap(); await expect(streak(page)).toHaveText('1'); await tap(page, 'Weiter'); await expect(page.locator('.play:not(.open)')).toBeVisible(); await tap(page, 'Aufdecken'); await expect(page.locator('.play .flame.cold')).toBeVisible(); await tap(page, 'Weiter'); await expect(streak(page)).toHaveText('0');
-  await tap(page, 'Runde verlassen'); await tap(page, 'Runde beenden und zurückblicken'); await expect(page.locator('.facts')).toContainText('1 von 2'); await expect(page.locator('.recap .rope')).toHaveCount(0); await expect(page.locator('.recap .cell')).toHaveCount(2); await tap(page, 'Zur Startseite');
+  await tap(page, 'Runde verlassen'); await finish(page); await expect(page.locator('.facts')).toContainText('1 von 2'); await expect(page.locator('.recap .rope')).toHaveCount(0); await expect(page.locator('.recap .cell')).toHaveCount(2); await tap(page, 'Zur Startseite');
   await expect(page.locator('.best')).toContainText('1'); await page.getByRole('radio', { name: /^Jahr raten/ }).tap(); await expect(page.locator('.best')).toContainText('9'); expect(await page.evaluate(() => JSON.parse(localStorage['jahrgang.pref']).streak), 'die andere Serie bleibt').toBe(5);
 });
 test('4 Antworten: falsche aus derselben Playlist, beide Fragen, Runde bis zum Ende', async ({ page, world }) => {

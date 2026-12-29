@@ -3,7 +3,7 @@ import { countDecades, decadeName, decadeOf, draw } from './pool.js';
 import { asks, choices, diffOf, isOver, keeps, newRound, position, recap, verdict } from './game.js';
 import { stopwatch, span, one } from './stats.js';
 import { S, bestOf, candidates, checkYears, evenOf, findSong, isJobOf, job, lastYear, logRound, markPlayed, nameOf, on, originOf, pref, saveRound, selName, setPref, setStreak, songsOf, startOver, streakOf, yearNow, yearOf } from './state.js';
-import { button, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
+import { button, confirmSheet, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
 import { back, cameFrom, go, here, screen } from './nav.js';
 import { AppError } from './errors.js';
 import { calm, confetti } from './fx.js';
@@ -64,8 +64,25 @@ export const warmUp = async () => {
 const cardsOf = (round) => round.items.filter((i) => !i.skipped).map((i) => ({ id: i.id, item: i, song: findSong(i.k, i.id) })).filter((x) => x.song).map((x) => ({ ...x, year: yearOf(x.song).year }));
 const resultOf = (i, year) => (i.guess == null ? '' : `${verdict(diffOf(i.guess, year))}${i.guess === year ? '' : `, Tipp ${i.guess}`}`);
 
+// Aus dem aufgedeckten Song wird ein Eintrag der Runde. Hält er die Serie, zählt sie eins weiter.
+const itemOf = (c, song) => ({ k: c.k, id: c.id, guess: c.guess, year: yearOf(song).year, artist: c.artist, title: c.title, from: c.from });
+const streakWith = (round, item) => (keeps(item) ? streakOf(round.mode) + 1 : 0);
+const openSong = (round) => (round.phase === 'reveal' && round.cur ? findSong(round.cur.k, round.cur.id) : null);
+// Die Runde bis jetzt, für den Zwischenstand. Ein schon aufgedeckter Song gehört dazu, ein noch geratener nie. Die Runde selbst bleibt unberührt.
+const soFar = (round) => { const song = openSong(round); if (!song) return round; const item = itemOf(round.cur, song); return { ...round, items: [...round.items, item], longest: Math.max(round.longest, streakWith(round, item)) }; };
+export const played = (round) => round.items.some((i) => !i.skipped) || round.phase === 'reveal';
+// Runde beenden: auf dem Spielbildschirm und auf der Startseite. Danach gibt es kein Weiterspielen, deshalb wird einmal gefragt.
+export const askEnd = () => confirmSheet('Runde beenden?', 'Danach seht ihr den endgültigen Rückblick. Weiterspielen geht dann nicht mehr. Nur kurz nachsehen könnt ihr mit „Zwischenstand“.', 'Beenden und zurückblicken', () => {
+  const round = S.round, c = round?.cur, song = round && openSong(round); if (!round || round.done) return;
+  if (song) {
+    const item = itemOf(c, song), n = streakWith(round, item); setStreak(round.mode, n); round.longest = Math.max(round.longest, n); round.items.push(item);
+    db.get('history', c.log).then((e) => e && db.put('history', { ...e, year: item.year, knows: Object.fromEntries(asks(round).map((w) => [w, !!c[w]])) })).catch(() => {});
+  }
+  round.cur = null; round.done = true; saveRound(); logRound(round); if (here() === 'play') player.finish(); go('recap', null, { replace: true });
+});
+
 // ---- Spielbildschirm ----
-let goOn = false; // lief die Musik, als ihr „Auswahl anpassen“ getippt habt? Dann geht sie danach von selbst weiter.
+let goOn = false; // lief die Musik, als ihr „Auswahl anpassen“ oder „Zwischenstand“ getippt habt? Dann geht sie danach von selbst weiter.
 screen('play', () => {
   const round = S.round, sel = round?.sel;
   if (!round || !sel || !songsOf(sel).length) {
@@ -277,8 +294,7 @@ screen('play', () => {
   const openCard = (it) => songSheet(it.song, { note: resultOf(it.item, it.year), from: it.item.from ?? 0, onYear: () => { if (years) line.update(cards(), song?.id); if (round.phase === 'reveal') { paintAnswer(); paintStreak(); } } });
   const next = () => {
     const c = round.cur; if (!c || round.phase !== 'reveal') return;
-    const item = { k: c.k, id: c.id, guess: c.guess, year: yearOf(song).year, artist: c.artist, title: c.title, from: c.from };
-    remember(false, true); const n = keeps(item) ? streakOf(round.mode) + 1 : 0;
+    const item = itemOf(c, song), n = streakWith(round, item); remember(false, true);
     setStreak(round.mode, n);
     round.longest = Math.max(round.longest, n); round.items.push(item); round.cur = null; watch.touch(); logRound(round);
     if (isOver(round)) return finish();
@@ -286,9 +302,8 @@ screen('play', () => {
   };
   const finish = () => { round.cur = null; round.done = true; saveRound(); player.finish(); go('recap', null, { replace: true }); };
   const leaveSheet = () => sheet('Runde', (close) => h('div', { class: 'stack' },
-    button('Weiterspielen', close), button('Auswahl anpassen', () => { close(); goOn = deck.playing; go('library'); }, 'quiet'), button('Pause machen, Stand bleibt', () => { close(); if (deck.playing) deck.stop().catch(() => {}); go('home', null, { replace: true }); }, 'quiet'),
-    round.items.some((i) => !i.skipped) || round.phase === 'reveal'
-      ? button('Runde beenden und zurückblicken', () => { close(); if (round.phase === 'reveal') { round.size = position(round); next(); } else finish(); }, 'quiet')
+    button('Weiterspielen', close), h('div', { class: 'twin' }, button('Auswahl anpassen', () => { close(); goOn = deck.playing; go('library'); }, 'quiet'), button('Zwischenstand', () => { close(); goOn = deck.playing; go('interim', { game: true }); }, 'quiet')), button('Pause machen, Stand bleibt', () => { close(); if (deck.playing) deck.stop().catch(() => {}); go('home', null, { replace: true }); }, 'quiet'),
+    played(round) ? button('Runde beenden', () => { close(); askEnd(); }, 'quiet')
       : button('Runde abbrechen', () => { close(); player.finish(); saveRound(null); go('home', null, { replace: true }); }, 'quiet')));
 
   // ---- Zeichnen ----
@@ -403,11 +418,11 @@ screen('play', () => {
 
   if (line) line.set(cards());
   if (!round.cur || !song) queueMicrotask(nextSong);
-  else { deck.load(song, round.cur); paint(); checkThis(); if (round.phase === 'reveal') queueMicrotask(() => settle(false)); queueMicrotask(goOn && cameFrom() === 'library' ? () => start(deck.where()) : awake); }
+  else { deck.load(song, round.cur); paint(); checkThis(); if (round.phase === 'reveal') queueMicrotask(() => settle(false)); queueMicrotask(goOn && ['library', 'interim'].includes(cameFrom()) ? () => start(deck.where()) : awake); }
   goOn = false;
   keepScreenOn();
   el.leave = () => {
-    const playing = deck.playing;
+    const playing = deck.playing, c = round.cur; if (c?.until && round.phase === 'play') { c.left = Math.max(1000, c.until - Date.now()); c.until = 0; } // das Zeitlimit wartet mit
     document.removeEventListener('visibilitychange', awake); removeEventListener('pageshow', awake);
     watch.tick(); clearInterval(beat); document.removeEventListener('pointerdown', alive, true); clearTimeout(timer); clearTimeout(scout); asleep = false; clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); clearTimeout(settling); removeEventListener('online', online); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
     if (S.round === round) { saveRound(); if (round.items.length || round.phase === 'reveal') logRound(round); }
@@ -423,20 +438,28 @@ export const facts = (...list) => { const l = list.flat().filter(Boolean); retur
 // Balken je Jahrzehnt. list: [{ d, value (0 bis 1), text }]
 export const decadeBars = (list, label) => h('div', { class: 'bars told', role: 'group', 'aria-label': label }, list.map((x) => h('div', { class: `bar-d ${decadeClass(x.d)} ${x.text ? '' : 'off'}`, vars: { '--h': x.value }, role: 'img', 'aria-label': `${decadeName(x.d)}: ${x.say ?? (x.text || 'nichts')}` }, h('b', {}, x.text), h('i'), h('span', {}, String(x.d % 100).padStart(2, '0')))));
 
+// Zwischenstand: derselbe Rückblick mitten in der Runde. Er ändert nichts an ihr.
+screen('interim', (arg) => {
+  if (!S.round || S.round.done) { queueMicrotask(() => go(S.round ? 'recap' : 'home', null, { replace: true })); return null; }
+  return review(soFar(S.round), arg ?? {});
+});
 screen('recap', () => {
-  const round = S.round;
-  if (!round) { queueMicrotask(() => go('home', null, { replace: true })); return null; }
+  if (!S.round) { queueMicrotask(() => go('home', null, { replace: true })); return null; }
+  return review(S.round);
+});
+// mid: nur beim Zwischenstand. mid.game: aus dem Spiel geöffnet, dann führt „Weiterspielen“ einfach zurück.
+const review = (round, mid = null) => {
   const years = round.mode !== 'title', all = cardsOf(round), now = new Map(all.map((x) => [x.item, x.year])), wanted = asks(round);
   const r = recap({ ...round, items: round.items.map((i) => (now.has(i) ? { ...i, year: now.get(i) } : i)) }), skipped = round.items.filter((i) => i.skipped).map((i) => findSong(i.k, i.id)).filter(Boolean);
   const sorted = years ? [...all].sort((a, b) => a.year - b.year) : all, cardOf = (i) => i && all.find((x) => x.id === i.id && x.item.guess === i.guess);
   const best = cardOf(r.best), far = cardOf(r.far), counts = countDecades(all.map((x) => ({ year: Math.max(1950, x.year) }))), most = Math.max(1, ...Object.values(counts));
   const done = () => { saveRound(null); };
-  const open = (it) => songSheet(it.song, { note: years ? resultOf(it.item, it.year) : '', from: it.item.from ?? 0, onYear: () => go('recap', null, { replace: true }) });
+  const open = (it) => songSheet(it.song, { note: years ? resultOf(it.item, it.year) : '', from: it.item.from ?? 0, onYear: () => go(here(), mid, { replace: true }) });
   const line = years && all.length ? cardLine({ onTap: open, max: 320, peek: true }) : null;
   if (line) line.set(sorted);
 
   // Die Werte stehen auf dem Bildschirm und auf dem Bild gleich: [groß, darunter]
-  const word = round.how === 'choice' ? 'richtig' : 'gewusst', record = r.longest === bestOf(round.mode) && r.longest > 1;
+  const word = round.how === 'choice' ? 'richtig' : 'gewusst', record = r.longest >= bestOf(round.mode) && r.longest > 1;
   const time = [span(round.ms ?? 0), round.about ? 'Spielzeit, geschätzt' : 'Spielzeit'], songs = [String(r.songs), r.songs === 1 ? 'Song' : 'Songs'], of = (n) => `${n} von ${r.songs}`;
   const values = years
     ? [time, songs, [r.rated ? `${r.near} von ${r.rated}` : '–', 'Jahr auf ±2 getroffen'], [String(r.exact), 'Genau getroffen'], [r.avg == null ? '–' : one(r.avg), r.avg != null && one(r.avg) === '1' ? 'Jahr daneben im Schnitt' : 'Jahre daneben im Schnitt']]
@@ -445,22 +468,23 @@ screen('recap', () => {
   const bars = Array.from({ length: 8 }, (_, i) => 1950 + i * 10).map((d) => ({ d, value: (counts[d] ?? 0) / most, text: counts[d] ? String(counts[d]) : '', say: counts[d] === 1 ? '1 Song' : `${counts[d] ?? 0} Songs` }));
 
   // Das Bild wird vorab gemalt, damit das Teilen-Menü direkt beim Antippen aufgehen darf.
-  let blob = null; const when = new Date(round.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
-  const save = button([icon('image', 22), 'Als Bild sichern'], async () => { try { blob ??= await withLimit(picture, 10000, new AppError('timeout')); await savePicture(blob, 'music-runde.png'); } catch { toast('Das Bild ließ sich nicht erstellen.'); } }, 'quiet');
+  let blob = null; const when = new Date(mid ? Date.now() : round.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+  const save = button([icon('image', 22), 'Als Bild sichern'], async () => { try { blob ??= await withLimit(picture, 10000, new AppError('timeout')); await savePicture(blob, mid ? 'music-zwischenstand.png' : 'music-runde.png'); } catch { toast('Das Bild ließ sich nicht erstellen.'); } }, 'quiet');
   const guessLine = (name, x) => x && { name, item: x, text: resultOf(x.item, x.year) };
-  const picture = all.length ? new Promise((ok) => setTimeout(ok, 500)).then(() => drawPicture(sorted, { sub: `${when}  ·  ${years ? 'Jahr raten' : 'Titel & Künstler'}`, kind: years ? 'year' : 'title', values: [[String(r.longest), streak], ...values], guesses: [guessLine('Beste Schätzung', best), guessLine('Am weitesten daneben', far)].filter(Boolean), bars })).then((b) => (blob = b)) : null; picture?.catch(() => {});
+  const picture = all.length ? new Promise((ok) => setTimeout(ok, 500)).then(() => drawPicture(sorted, { ...(mid && { title: 'Zwischenstand' }), sub: `${when}  ·  ${years ? 'Jahr raten' : 'Titel & Künstler'}`, kind: years ? 'year' : 'title', values: [[String(r.longest), streak], ...values], guesses: [guessLine('Beste Schätzung', best), guessLine('Am weitesten daneben', far)].filter(Boolean), bars })).then((b) => (blob = b)) : null; picture?.catch(() => {});
 
   const guessCard = (name, x) => x && h('section', { class: 'far' }, h('h2', {}, name), h('button', { type: 'button', class: 'row', onclick: () => open(x) }, card(x.song, x.year, { tag: 'span' }), h('div', {}, h('b', {}, splitTitle(x.song.title).base), h('span', {}, x.song.artists[0]), h('small', {}, resultOf(x.item, x.year)))));
   const el = h('div', { class: 'recap' },
-    h('header', { class: 'bar' }, h('span'), h('h1', {}, 'Rückblick'), h('span')),
+    h('header', { class: 'bar' }, mid ? iconButton('back', 'Zurück', back) : h('span'), h('h1', {}, mid ? 'Zwischenstand' : 'Rückblick'), h('span')),
     h('div', { class: 'scroll wide' },
-      facts(fact([icon('flame', 36), String(r.longest)], streak, 'hot'), values.map(([a, b]) => fact(a, b))),
+      mid && h('p', { class: 'mid-note' }, all.length ? 'Euer Stand bis jetzt. Die Runde läuft weiter.' : 'Noch ist kein Song aufgedeckt. Danach steht hier euer Stand.'),
+      (!mid || r.songs > 0) && facts(fact([icon('flame', 36), String(r.longest)], streak, 'hot'), values.map(([a, b]) => fact(a, b))),
       line?.el,
       !years && h('div', { class: 'grid' }, sorted.map((it) => h('button', { type: 'button', class: 'cell', 'aria-label': `${it.song.title}, ${it.song.artists[0]}`, onclick: () => open(it) }, card(it.song, it.year, { kind: 'title', tag: 'span' }), h('small', {}, wanted.some((w) => it.item[w]) ? (wanted.length > 1 && !wanted.every((w) => it.item[w]) ? `${WHAT[wanted.find((w) => it.item[w])]} ${word}` : word) : `nicht ${word}`)))),
       all.length > 0 && h('div', { class: 'after' }, (best || far) && h('div', { class: 'guesses' }, guessCard('Beste Schätzung', best), guessCard('Am weitesten daneben', far)),
         h('section', {}, h('h2', {}, 'Eure Jahrzehnte'), decadeBars(bars, 'Wie viele Songs aus jedem Jahrzehnt'))),
       skipped.length > 0 && h('section', {}, h('h2', {}, 'Übersprungen'), h('ul', { class: 'list' }, skipped.map((s) => h('li', {}, h('button', { type: 'button', class: 'row', onclick: () => songSheet(s) }, card(s, yearOf(s).year, { tag: 'span' }), h('div', {}, h('b', {}, splitTitle(s.title).base), h('span', {}, s.artists[0]))))))),
-      h('div', { class: 'recap-end' }, all.length > 0 && save, button('Noch eine Runde', () => { const { mode, ask, how, size } = round; done(); Object.entries({ mode, ask, how }).forEach(([k, v]) => v && setPref(k, v)); if (size) setPref('size', [10, 20].includes(size) ? size : pref('size')); startRound(); }, 'main'), button('Zur Startseite', () => { done(); go('home', null, { replace: true }); }, 'quiet'))));
+      h('div', { class: 'recap-end' }, all.length > 0 && save, mid ? button('Weiterspielen', () => (mid.game ? back() : go('play', null, { replace: true })), 'main') : button('Noch eine Runde', () => { const { mode, ask, how, size } = round; done(); Object.entries({ mode, ask, how }).forEach(([k, v]) => v && setPref(k, v)); if (size) setPref('size', [10, 20].includes(size) ? size : pref('size')); startRound(); }, 'main'), button('Zur Startseite', () => { goOn = false; if (!mid) done(); go('home', null, { replace: true }); }, 'quiet'))));
   el.leave = () => line?.stop();
   return el;
-});
+};

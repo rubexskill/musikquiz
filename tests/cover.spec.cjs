@@ -1,5 +1,5 @@
 // Cover antippen: groß im Vollbild, auf iPad und iPhone. Vor dem Aufdecken ist nirgends ein Cover zu sehen oder anzutippen.
-const { test: base, expect, SIZES, ready, begin, tap, current, running, guess } = require('./base.cjs');
+const { test: base, expect, SIZES, ready, begin, tap, current, running, guess, finish } = require('./base.cjs');
 const box = (l) => l.evaluate((e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; });
 const big = (page) => page.getByRole('button', { name: 'Cover groß zeigen' }), view = (page) => page.locator('.viewer');
 const open = async (page) => { await big(page).last().tap(); await expect(page.locator('.viewer.on')).toBeVisible(); await expect.poll(() => view(page).evaluate((e) => +getComputedStyle(e).opacity)).toBe(1); await page.waitForTimeout(120); };
@@ -30,7 +30,7 @@ test('Cover weich ein und aus, größeres Bild wird nachgeladen, daneben tippen 
 const size0 = SIZES.gross.viewport;
 test('Cover an der Schnur, im Rückblick und im Verlauf: über dem Blatt, danach ist das Blatt noch da', async ({ page, world }) => {
   await ready(page, world); await begin(page); await tap(page, 'Aufdecken'); await page.locator('.play.hung').waitFor(); const s = await current(page), check = async () => { await page.locator('.scrim.on:not(.new)').waitFor(); await expect(page.locator('.sheet .cov')).toBeVisible(); await open(page); await expect(view(page).locator('img')).toHaveAttribute('src', s.api.album.images[0].url); await close(page); await expect(page.locator('.sheet')).toBeVisible(); await tap(page, 'Schließen'); await page.locator('.scrim').waitFor({ state: 'detached' }); };
-  await page.locator('.peg .card').first().tap(); await check(); await tap(page, 'Runde verlassen'); await tap(page, 'Runde beenden und zurückblicken'); await page.locator('.recap .peg .card').first().tap(); await check();
+  await page.locator('.peg .card').first().tap(); await check(); await tap(page, 'Runde verlassen'); await finish(page); await page.locator('.recap .peg .card').first().tap(); await check();
   await tap(page, 'Zur Startseite'); await tap(page, 'Verlauf'); await page.locator('.cell').first().tap(); await check();
 });
 test('Nie zu früh: Auch bei „Titel & Künstler“ gibt es vor dem Aufdecken und beim nächsten Song kein Cover', async ({ page, world }) => {

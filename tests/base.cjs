@@ -13,6 +13,8 @@ const test = base.extend({
 const round = (page) => page.evaluate(() => JSON.parse(localStorage['jahrgang.round'] ?? 'null'));
 const current = async (page) => { let r; await expect.poll(async () => (r = await round(page))?.cur?.id).toBeTruthy(); return M.ALL.find((t) => t.api.id === r.cur.id); };
 const tap = (page, name) => page.getByRole('button', { name, exact: true }).tap();
+// Runde vorzeitig beenden: Knopf, dann einmal bestätigen.
+const finish = async (page) => { await tap(page, 'Runde beenden'); await tap(page, 'Beenden und zurückblicken'); };
 const store = (page, name) => page.evaluate((s) => new Promise((ok) => { const r = indexedDB.open('jahrgang'); r.onsuccess = () => { const q = r.result.transaction(s).objectStore(s).getAll(); q.onsuccess = () => { r.result.close(); ok(q.result); }; }; }), name);
 // Wartet, bis alle Jahre geprüft sind (100 Songs brauchen echt etwa 20 Sekunden, weil höchstens 1 Anfrage/s erlaubt ist).
 const allYears = (page, n = 100) => expect.poll(async () => (await store(page, 'years')).length, { timeout: 60000 }).toBeGreaterThanOrEqual(n);
@@ -32,4 +34,4 @@ const asV4 = (page) => page.evaluate(async () => {
   h.getAll().onsuccess = (e) => e.target.result.forEach((x) => { delete x.r; delete x.knows; delete x.in; h.put(x); }); m.getAllKeys().onsuccess = (e) => e.target.result.filter((k) => /^round-/.test(k)).forEach((k) => m.delete(k));
   await new Promise((ok) => { t.oncomplete = ok; }); d.close();
 });
-module.exports = { ...M, past, asV4, sure, test, expect, round, current, tap, store, allYears, running };
+module.exports = { ...M, finish, past, asV4, sure, test, expect, round, current, tap, store, allYears, running };

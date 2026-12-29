@@ -34,7 +34,7 @@ const dir = process.argv[2] ?? 'test-results/bilder', only = process.argv[3]?.sp
         await p.getByRole('switch', { name: 'Künstler gewusst' }).tap(); if (i === 6) { await p.locator('.peg.new').tap(); await shot('karte', 600); await tap('Nochmal hören'); await shot('karte-spielt', 700); await tap('Schließen'); await p.waitForTimeout(400); }
         if (i < 6) await tap('Weiter'); await p.waitForTimeout(250);
       }
-      await tap('Runde verlassen'); await shot('verlassen'); await tap('Runde beenden und zurückblicken'); await shot('rueckblick', 1200); await tap('Zur Startseite'); await tap('Verlauf'); await shot('verlauf', 800); await tap('Zurück');
+      await tap('Runde verlassen'); await shot('verlassen'); await tap('Runde beenden'); await tap('Beenden und zurückblicken'); await shot('rueckblick', 1200); await tap('Zur Startseite'); await tap('Verlauf'); await shot('verlauf', 800); await tap('Zurück');
       w.devices = []; w.player.is_playing = false; await tap('Runde starten'); await p.locator('.errcard').waitFor(); await shot('kein-geraet');
     } catch (e) { console.log(name, what, 'ABBRUCH', e.message.slice(0, 400)); await shot('abbruch'); } finally { await c.close(); }
   };

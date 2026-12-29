@@ -4,7 +4,7 @@ import { button, confirmSheet, errorCard, h, icon, iconButton, put, segmented, s
 import { back, go, screen } from './nav.js';
 import { clientId, finishLogin, login, redirectUri, setClientId, signOut, signedIn, validClientId } from './spotify.js';
 import { devices, forget, isPad, thisDevice, usable } from './player.js';
-import { flame, startRound } from './play.js';
+import { askEnd, flame, played, startRound } from './play.js';
 import { plural } from './lists.js';
 import { local } from './store.js';
 import { position } from './game.js';
@@ -57,7 +57,7 @@ screen('home', () => {
     put(set,
       live ? [
         h('div', { class: 'resume' }, h('b', {}, r.mode === 'title' ? 'Titel & Künstler' : 'Jahr raten'), h('span', {}, `${selName(r.sel)} · Song ${Math.max(1, position(r))}${r.size ? ` von ${r.size}` : ''}`)),
-        button('Weiterspielen', () => go('play'), 'main'), h('div', { class: 'twin' }, button('Auswahl anpassen', () => go('library'), 'quiet'), button('Neue Runde', () => confirmSheet('Neue Runde?', 'Die laufende Runde wird beendet. Eure Serie bleibt.', 'Neue Runde beginnen', () => { saveRound(null); go('home', null, { replace: true }); }), 'quiet'))]
+        button('Weiterspielen', () => go('play'), 'main'), h('div', { class: 'twin' }, button('Auswahl anpassen', () => go('library'), 'quiet'), button('Zwischenstand', () => go('interim'), 'quiet'), played(r) && button('Runde beenden', askEnd, 'quiet'), button('Neue Runde', () => confirmSheet('Neue Runde?', 'Die laufende Runde wird beendet. Eure Serie bleibt.', 'Neue Runde beginnen', () => { saveRound(null); go('home', null, { replace: true }); }), 'quiet'))]
         : [
           h('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Spielart' }, mode('year', 'Jahr raten', 'Karten an der Schnur'), mode('title', 'Titel & Künstler', 'Ohne Jahr, mit Lyrics')),
           h('button', { type: 'button', class: 'pickset', onclick: () => go('library') }, h('span', { class: 'covs' }, icon('notes', 24)), h('div', {}, h('small', {}, 'Playlists'), h('b', {}, n ? selName() : 'Bitte auswählen')), h('span', { class: 'num' }, n ? plural(n, 'Song', 'Songs') : ''), icon('next', 20)),
