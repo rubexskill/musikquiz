@@ -13,6 +13,8 @@ import { pickDevice } from '../js/player.js';
 import { explain, AppError } from '../js/errors.js';
 import { parseLrc } from '../js/lyrics.js';
 import { COLORS } from '../js/card.js';
+import { cleanCode, mqtt, newCode } from '../js/link.js';
+import { qr } from '../js/qr.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const T = (title, artist, shownYear = 2000, isrc = '', id = title) => ({ id, title, artists: [].concat(artist), shownYear, isrc });
@@ -265,6 +267,23 @@ test('25 Songs brauchen nur wenige Anfragen', async () => {
   let n = 0; const mb = new MusicBrainz({ gap: 1, fetch: async () => { n++; return new Response('{"count":0,"recordings":[]}'); } }), got = [];
   await resolveYears(Array.from({ length: 25 }, (_, i) => T(`Song ${i}`, `Band ${i}`, 2000, `DEUM7000${String(i).padStart(4, '0')}`)), mb, { onResult: (t, y) => got.push(y) });
   assert.equal(got.length, 25); assert.ok(n <= 5, `${n} Anfragen`);
+});
+
+// ---- Party ----
+test('QR-Code: feste Muster stimmen, jede Länge passt oder wird abgelehnt', () => {
+  const link = 'https://rubexskill.github.io/musikquiz/mit.html#ABCD2345', g = qr(link); assert.equal(g.length, 33); assert.deepEqual(g, qr(link), 'immer gleich');
+  // Der fertige Code wurde einmal mit einem fremden Programm (ZXing) gelesen. Diese Prüfsumme hält ihn fest.
+  assert.equal(g.flat().reduce((h, x) => (h * 31 + x + 1) >>> 0, 7), 3843837689);
+  for (const [y, x] of [[0, 0], [0, 26], [26, 0]]) assert.equal(g.slice(y, y + 7).map((r) => r.slice(x, x + 7).join('')).join(' '), '1111111 1000001 1011101 1011101 1011101 1000001 1111111');
+  assert.equal(qr('x').length, 21); assert.equal(qr('x'.repeat(106)).length, 41); assert.throws(() => qr('x'.repeat(107)));
+});
+test('Code der Runde: ohne verwechselbare Zeichen, Eingabe verzeiht Kleinbuchstaben und Striche', () => {
+  for (let i = 0; i < 50; i++) assert.match(newCode(), /^[A-HJ-NP-Z2-9]{8}$/); assert.equal(cleanCode(' abcd-2345 '), 'ABCD2345'); assert.equal(cleanCode('ABCD'), ''); assert.equal(cleanCode('ABCD234O'), ''); assert.equal(cleanCode(null), '');
+});
+test('MQTT: Pakete zerlegen, auch in Stücken und mehrere auf einmal', () => {
+  const a = mqtt.publish('music/x/g', new Uint8Array(300).fill(7)), b = mqtt.ping(), all = new Uint8Array([...a, ...b]);
+  const r = mqtt.read(all); assert.equal(r.out.length, 2); assert.equal(r.out[0].topic, 'music/x/g'); assert.equal(r.out[0].body.length, 300); assert.equal(r.rest.length, 0);
+  const s = mqtt.read(all.slice(0, 100)); assert.equal(s.out.length, 0); assert.equal(s.rest.length, 100); assert.equal(mqtt.read(new Uint8Array([0x30])).rest.length, 1);
 });
 
 // ---- Spotify ----

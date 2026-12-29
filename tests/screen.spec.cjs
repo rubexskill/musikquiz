@@ -191,10 +191,10 @@ raw.describe('Service Worker', () => {
     await tap(page, 'Runde verlassen'); await tap(page, 'Pause machen, Stand bleibt'); await expect(page.locator('.version'), 'auf der Startseite kommt sie dann').toHaveText('Version 9', { timeout: 8000 }); await expect(page.getByRole('button', { name: /^Weiterspielen/ })).toBeVisible();
   });
   raw('Neue Version kommt von selbst, aber nie mitten im Spiel', async ({ page }, info) => {
-    const port = 4400 + info.workerIndex, url = `http://127.0.0.1:${port}/musikquiz/`; let stop = await serve(port, 8); await open(page, url); await page.reload(); await expect(page.locator('.version')).toHaveText('Version 8');
+    const port = 4400 + info.workerIndex, url = `http://127.0.0.1:${port}/musikquiz/`; let stop = await serve(port, '9.1'); await open(page, url); await page.reload(); await expect(page.locator('.version')).toHaveText('Version 9');
     await seed(page); await page.reload(); await expect(page.locator('.play .number')).toHaveText('1984');
-    await page.waitForTimeout(1200); await stop(); stop = await serve(port, 9); await page.evaluate(() => { window.__app('hidden'); window.__app('visible'); }); await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting), { timeout: 15000 }).toBe(true);
+    await page.waitForTimeout(1200); await stop(); stop = await serve(port, '9.2'); await page.evaluate(() => { window.__app('hidden'); window.__app('visible'); }); await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting), { timeout: 15000 }).toBe(true);
     await page.waitForTimeout(500); await expect(page.locator('.play .number')).toHaveText('1984'); await tap(page, 'Runde verlassen'); await tap(page, 'Pause machen, Stand bleibt'); await page.evaluate(() => { window.__app('hidden'); window.__app('visible'); });
-    await expect(page.locator('.version')).toHaveText('Version 9', { timeout: 15000 }); expect(await page.evaluate(() => caches.keys())).toEqual(['jahrgang-v9']); await expect(page.getByRole('button', { name: /^Weiterspielen/ })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => caches.keys()), { message: 'auch bei gleicher Version zählt die Baunummer', timeout: 15000 }).toEqual(['jahrgang-v9.2']); await expect(page.getByRole('button', { name: /^Weiterspielen/ })).toBeVisible();
   });
 });

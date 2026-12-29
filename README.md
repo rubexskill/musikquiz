@@ -12,7 +12,7 @@ Ein ruhiges Musik-Ratespiel mit den eigenen Spotify-Playlists, für ein iPad ode
 
 | Datei | Aufgabe |
 | --- | --- |
-| `version.js` | Versionsnummer. **Bei jeder Änderung hochzählen**, sonst laden iPad und iPhone die neue Fassung nicht. |
+| `version.js` | Versionsnummer und Baunummer. **Die Baunummer bei jeder Änderung hochzählen**, sonst laden iPad und iPhone die neue Fassung nicht. |
 | `js/spotify.js`, `js/player.js`, `js/deck.js` | Anmeldung, Playlists, Fernsteuerung der Spotify-App, Player-Leiste |
 | `js/card.js`, `js/line.js`, `js/picture.js` | Karte, Schnur mit Physik, Rückblick als Bild. Farben stehen in `js/card.js` und `css/cards.css`, beide müssen gleich sein. |
 | `js/detail.js`, `js/heart.js`, `js/lyrics.js` | Blatt zu einer Karte, Herz („Music“), mitlaufende Lyrics |
@@ -20,6 +20,7 @@ Ein ruhiges Musik-Ratespiel mit den eigenen Spotify-Playlists, für ein iPad ode
 | `js/pool.js`, `js/game.js` | Doppelte entfernen, Mischen (erst Hits oder eigene, dann Playlist, dann Jahrzehnt, dann Song), Serie, Rückblick |
 | `js/hitdata.js`, `js/hits.js`, `js/hunt.js` | Bekannte Hits je Jahrzehnt: Listen mit Quellen, Auswahl der richtigen Aufnahme, Suche bei Spotify |
 | `js/stats.js`, `js/statsview.js` | Spielzeit und Statistik: Rechnung und Ansicht |
+| `js/link.js`, `js/qr.js` | Party-Modus: verschlüsselte Verbindung über öffentliche Vermittler, QR-Code |
 | `js/state.js`, `js/store.js` | Alles, was gespeichert bleibt, auch die offenen Runden |
 | `js/play.js`, `js/lists.js`, `js/setup.js` | Bildschirme |
 | `sw.js` | Offline-Start und Updates. Neue Dateien dort in `FILES` eintragen. |

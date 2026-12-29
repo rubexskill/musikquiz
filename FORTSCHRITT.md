@@ -1,10 +1,31 @@
 # Music: Fortschritt
 
-Stand: 29. Dezember 2026, **Version 9**. Getestet ist mit nachgebautem Spotify in WebKit als Home-Bildschirm-App, auch mit dem Umstieg einer Endlos-Runde aus Version 4. **Nicht getestet:** echtes iPad, echtes Spotify-Konto, AirPlay, Sonos und die Suche nach den Hits im echten Spotify. Dafür ist die Prüfliste da.
+Stand: 30. Dezember 2026, **Version 10**. Getestet ist mit nachgebautem Spotify in WebKit als Home-Bildschirm-App, auch mit dem Umstieg einer Endlos-Runde aus Version 4. **Nicht getestet:** echtes iPad, echtes Spotify-Konto, AirPlay, Sonos und die Suche nach den Hits im echten Spotify. Dafür ist die Prüfliste da.
 
 > **Vorab, bitte lesen:** Spotifys Regeln für Entwickler verbieten Spiele, wörtlich „Do not create a game, including trivia quizzes“. Sie verbieten auch, Spotify-Inhalte mit **Songtexten** anderer Dienste zu verbinden. Beides gilt auch privat. Technisch funktioniert es trotzdem. Spotify kann deine Developer-App aber jederzeit sperren. Ob du das möchtest, entscheidest du.
 
 ![So sieht es aus](docs/design/2-fertig.jpg)
+
+## Neu in Version 10
+
+Version 10 kommt in Teilen. Fertige Punkte sind sofort live, die Liste hier wächst mit.
+
+### Teil 1: Party-Modus mit Beamer
+
+**1. Technik: Wie iPad und Handys miteinander reden**
+
+- **Du musst nichts einrichten.** Kein Konto, kein Server, keine Kosten.
+- **So geht es:** iPad und Handys schicken sich kurze Nachrichten über öffentliche Vermittler im Internet (Technik: MQTT über WebSocket). Drei unabhängige laufen gleichzeitig: [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker), [Mosquitto](https://test.mosquitto.org/) und [shiftr.io](https://www.shiftr.io/try). Solange einer davon geht, läuft die Party.
+- **Datensparsam:** Alles ist auf den Geräten verschlüsselt. Den Schlüssel ergibt der Code im QR-Code, die Vermittler sehen nur Zeichensalat. Dort wird nichts abgelegt. Wie bei jeder Internetseite sehen sie die Internet-Adresse der Geräte.
+- **Warum nicht etwas anderes?**
+
+| Weg | Warum nicht |
+| --- | --- |
+| WebRTC (Geräte direkt verbunden) | Scheitert oft, wenn ein Handy im Mobilfunk oder im Gäste-WLAN ist. Dagegen hilft nur ein Zusatzdienst mit Konto. |
+| Supabase | Legt [kostenlose Projekte nach einer Woche ohne Nutzung still](https://supabase.com/docs/guides/platform/free-project-pausing). Für eine Party alle paar Wochen unbrauchbar. |
+| Firebase | Zuverlässig und [gratis bis 100 Geräte](https://firebase.google.com/pricing), aber du bräuchtest ein Google-Projekt und müsstest Regeln einrichten. Das wäre der Plan B. |
+
+- **Ehrlich:** Die drei Vermittler sind kostenlose Dienste zum Ausprobieren. Niemand garantiert, dass sie immer laufen. Deshalb sind es drei. Von hier aus konnte ich nur shiftr.io echt testen, hin und zurück in etwa 0,25 Sekunden. Die beiden anderen sind von meinem Testrechner aus gesperrt und nur nachgebaut getestet.
 
 ## Neu in Version 9: Spielstände, Fortschritt, bekannte Hits
 
