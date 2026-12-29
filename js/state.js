@@ -1,6 +1,8 @@
 // Gemeinsamer Zustand: Bibliothek, Auswahl, Sets, Songs, Jahre, laufende Runde. Alles überlebt Schließen und App-Wechsel.
-import { db, local } from './store.js';
+import { db, health, local } from './store.js';
 import { dedupe } from './pool.js';
+import { asks } from './game.js';
+import { guessTime } from './stats.js';
 import { MusicBrainz, RULES, isrcYear, resolveYears } from './years.js';
 
 export const bus = new EventTarget();
@@ -31,6 +33,7 @@ export const boot = async () => {
   S.lists.sort((a, b) => a.at - b.at); S.sets.sort((a, b) => a.at - b.at);
   const have = new Set(S.lists.map((l) => l.id));
   S.sel = { ...freshSel(), ...S.sel }; S.sel.lists = S.sel.lists.filter((id) => have.has(id));
+  await adopt().catch((e) => console.warn('Runde ohne Spielzeit', e)); // die Runde läuft auch ohne
 };
 
 // Version 1 kannte nur Sets mit eigenen Playlists. Daraus wird die gemeinsame Bibliothek; nichts geht verloren.
@@ -61,11 +64,14 @@ export const lastYear = (sel) => Math.min(new Date().getFullYear(), sel.to);
 
 // ---- Auswahl: welche Playlists dran sind und wie gemischt wird ----
 const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+const sameMix = (a, b) => (a.balance ?? 100) === (b.balance ?? 100) && evenOf(a) === evenOf(b) && a.from === b.from && a.to === b.to;
 export const saveSel = () => {
-  local.set('sel', S.sel);
   const set = S.sets.find((s) => s.id === S.sel.set);
-  if (set) { Object.assign(set, { balance: S.sel.balance, even: S.sel.even, from: S.sel.from, to: S.sel.to }); db.put('sets', set); }
-  emit('sel');
+  // Wer nur die laufende Runde anpasst, will sein gespeichertes Set nicht verändern: Dann löst sich die Auswahl vom Set.
+  if (set && live() && !sameMix(set, S.sel)) S.sel.set = null;
+  local.set('sel', S.sel);
+  if (set && S.sel.set) { Object.assign(set, { balance: S.sel.balance, even: S.sel.even, from: S.sel.from, to: S.sel.to }); db.put('sets', set); }
+  tuneRound(); emit('sel');
 };
 export const choose = (ids) => {
   const set = S.sets.find((s) => same(s.lists, ids));
@@ -222,6 +228,40 @@ export const originOf = async (song) => {
 
 // ---- Runde ----
 export const saveRound = (r = S.round) => { S.round = r; if (r) local.set('round', r); else local.del('round'); };
+
+// Solange eine Runde läuft, zeigt „Playlists“ die Auswahl dieser Runde, und jede Änderung gilt für sie ab dem nächsten Song.
+export const live = () => (S.round?.sel && !S.round.done ? S.round : null);
+export const takeRound = () => {
+  const r = live()?.sel; if (!r) return;
+  const lists = r.lists.filter((id) => S.lists.some((l) => l.id === id)), balance = r.balance ?? 100, even = evenOf(r);
+  // Zum Set gehört sie nur, solange beide gleich sind. Sonst würde die Runde das Set verändern.
+  const set = S.sets.find((s) => s.id === r.set && same(s.lists, lists) && sameMix(s, r));
+  S.sel = { lists, balance, even, from: r.from, to: r.to, set: set?.id ?? null }; local.set('sel', S.sel);
+};
+// Ohne Playlist geht es nicht weiter: Dann behält die Runde ihre letzte Auswahl.
+const tuneRound = () => {
+  const r = live(); if (!r || !S.sel.lists.length) return;
+  if (r.cur) r.cur.span ??= [r.sel.from, r.sel.to]; // der laufende Song kam noch aus dem alten Zeitraum, sein Jahresrad bleibt
+  r.sel = { ...S.sel, lists: [...S.sel.lists], name: selName() }; saveRound();
+};
+
+// Was von einer Runde bleibt, auch wenn sie längst vorbei ist: für die Statistik.
+export const logRound = (r) => db.put('meta', { id: `round-${r.at}`, at: r.at, end: Date.now(), mode: r.mode, ask: r.ask, how: r.how, ms: Math.round(r.ms ?? 0), about: !!r.about, songs: r.items.filter((i) => !i.skipped).length, longest: r.longest, name: r.sel?.name ?? '' });
+export const readStats = async () => { const [history, meta] = await Promise.all([db.all('history'), db.all('meta')]); return { history, rounds: meta.filter((m) => String(m.id).startsWith('round-')) }; };
+
+// Eine Runde aus einer Version vor 6: Spielzeit aus dem Verlauf schätzen und dort nachtragen, was nur die Runde selbst noch weiß.
+const adopt = async () => {
+  const r = S.round; if (!r?.items || r.ms != null || !health.ok) return;
+  r.at ??= Date.now();
+  const mine = (await db.all('history')).filter((e) => e.at >= r.at && e.r == null).sort((a, b) => a.at - b.at), left = r.items.filter((i) => !i.skipped);
+  for (const e of mine) {
+    e.r = r.at; const i = e.skipped ? -1 : left.findIndex((x) => x.id === e.id); if (i < 0) continue;
+    const [item] = left.splice(i, 1); e.knows = Object.fromEntries(asks(r).map((w) => [w, !!item[w]]));
+  }
+  const open = r.phase === 'reveal' && r.cur && mine.findLast((e) => e.id === r.cur.id && !e.knows && !e.skipped); if (open) r.cur.log ??= open.at;
+  r.ms = guessTime(mine.map((e) => e.at), r.at); r.about = true;
+  if (mine.length) { await db.putAll('history', mine); await logRound(r); } saveRound(r);
+};
 
 // Songs, die jetzt gezogen werden dürfen.
 export const candidates = (sel, { unchecked = false, mode = 'year' } = {}) => {

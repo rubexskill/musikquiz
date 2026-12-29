@@ -1,4 +1,5 @@
 // Regeln, Mischen, Jahre: alles ohne Browser.   node --test tests/logic.test.mjs
+import { guessTime, overTime, roundsOf, span, stopwatch, summary } from '../js/stats.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { akin, cleanTitle, clueText, dedupeKey, kindOf, norm, sameArtist, sameSong, sameTitle, splitTitle } from '../js/text.js';
@@ -136,6 +137,33 @@ test('Rückblick', () => {
   r.items = [{ guess: 1985, year: 1985 }, { guess: 1990, year: 1992 }, { skipped: true, year: 1960 }, { guess: 2000, year: 1970 }];
   const x = recap(r); assert.deepEqual([x.songs, x.longest, x.near, x.exact, x.rated, x.far.year], [3, 6, 2, 1, 3, 1970]);
   assert.ok(isOver(r)); assert.equal(position(r), 3); assert.ok(!isOver(newRound({ sel: {}, size: 0 })), 'endlos endet nie von selbst');
+});
+
+test('Rückblick: Schnitt, beste und schlechteste Schätzung', () => {
+  const r = newRound({ sel: {}, size: 0, streak: 0 }); r.items = [{ id: 'a', guess: 1985, year: 1984 }, { id: 'b', guess: 1990, year: 1996 }, { id: 'c', skipped: true, year: 1960 }, { id: 'd', guess: null, year: 1970, title: true, artist: true }];
+  const x = recap(r); assert.equal(x.avg, 3.5); assert.equal(x.best.id, 'a'); assert.equal(x.far.id, 'b'); assert.deepEqual([x.songs, x.rated, x.title, x.artist, x.both], [3, 2, 1, 1, 1]);
+  r.items = [{ id: 'a', guess: 1985, year: 1985 }]; assert.equal(recap(r).far, null, 'eine einzige Schätzung ist nicht zugleich die schlechteste'); r.items = []; assert.equal(recap(r).avg, null);
+});
+const MIN = 60000, T0 = new Date(2026, 5, 1, 20).getTime();
+test('Spielzeit: Stoppuhr und Schätzung aus dem Verlauf', () => {
+  let ms = 0; const w = stopwatch((x) => { ms += x; }, 0); w.tick(2 * MIN); assert.equal(ms, 2 * MIN); w.tick(30 * MIN); assert.equal(ms, 10 * MIN, 'nach 10 Minuten ohne Tippen ist Pause'); w.touch(60 * MIN); w.tick(61 * MIN); assert.equal(ms, 11 * MIN);
+  assert.equal(guessTime([MIN, 2 * MIN, 50 * MIN, 51 * MIN], 0), 3 * MIN); assert.equal(guessTime([0, MIN, 2 * MIN]), 3 * MIN); assert.ok(guessTime([5]) > 0); assert.equal(guessTime([], 7), 0);
+  assert.deepEqual([20000, 5 * MIN, 60 * MIN, 96 * MIN, 101 * 60 * MIN + MIN].map(span), ['< 1 min', '5 min', '1 h', '1 h 36 min', '101 h']);
+});
+const E = (at, x = {}) => ({ at: T0 + at * MIN, k: `k${at}`, id: `k${at}`, year: 1985, guess: 1985, skipped: false, set: 'A', mode: 'year', ...x });
+test('Statistik: Runden aus altem Verlauf, neue Runden genau', () => {
+  assert.equal(roundsOf([E(0), E(1), E(90), E(91, { mode: 'title' }), E(92, { mode: 'title', set: 'B' })]).size, 4); assert.equal(roundsOf([E(0, { mode: undefined }), E(1)]).size, 1, 'ganz alte Einträge ohne Spielart sind „Jahr raten“');
+  const h = [E(0), E(1, { guess: 1989 }), E(200, { r: 5, knows: {} }), E(201, { r: 5, knows: {}, skipped: true, guess: null }), E(400, { r: 6, mode: 'title', guess: null, knows: { title: true, artist: false } })], s = summary(h, [{ at: 5, ms: 7 * MIN }, { at: 6, ms: 2 * MIN }, { at: 99, ms: 99 * MIN }]);
+  assert.deepEqual([s.rounds, s.songs, s.ms, s.about], [3, 4, 7 * MIN + 2 * MIN + 2 * MIN, true]); assert.deepEqual([s.year.songs, s.year.near, s.year.exact, s.year.rated], [3, 2, 2, 3]); assert.deepEqual([s.title.titles, s.title.artists], [{ n: 1, ok: 1 }, { n: 1, ok: 0 }]);
+  assert.equal(summary([E(0, { r: 5 })], [{ at: 5, ms: MIN }]).about, false); assert.equal(summary([], []).songs, 0);
+});
+test('Statistik: Playlists anteilig, Jahrzehnte erst ab 3 Songs, korrigiertes Jahr zählt', () => {
+  const s = summary([E(0, { in: [['a', 'A']] }), E(1, { in: [['a', 'A'], ['b', 'B']] }), E(2)], [], { listsOf: () => [['b', 'B']] }); assert.deepEqual(s.lists.map((l) => [l.id, l.n]), [['a', 1.5], ['b', 1.5]]);
+  const l = [0, 1, 2].map((i) => E(i)), x = [3, 4, 5].map((i) => E(i, { year: 1995 })), y = [E(6, { year: 1965 })]; const d = summary([...l, ...x, ...y]).year; assert.deepEqual([d.ends.top.d, d.ends.low.d], [1980, 1990]); assert.equal(summary(l).year.ends, null); assert.equal(summary(l, [], { yearOf: () => 1985 + 9 }).year.near, 0);
+});
+test('Entwicklung: Tage, dann Wochen, dann Monate, nie mehr als 14 Balken', () => {
+  const at = (d, h = 20) => ({ at: new Date(2026, 0, 1 + d, h).getTime(), hit: 1 }); assert.deepEqual(overTime([at(0, 23), at(1, 1), at(1, 20)]).buckets.map((b) => b.n), [2, 1], 'nach Mitternacht zählt noch der Abend davor');
+  for (const [n, unit] of [[14, 'day'], [60, 'week'], [300, 'month'], [900, 'month']]) { const o = overTime(Array.from({ length: n }, (_, i) => at(i))); assert.equal(o.unit, unit); assert.ok(o.buckets.length <= 14); }
 });
 
 test('Titel & Künstler: Was gefragt wird und was die Serie hält', () => {

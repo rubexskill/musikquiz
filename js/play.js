@@ -1,9 +1,10 @@
 // Die Runde: hören, raten, aufdecken, einordnen, Rückblick. Zwei Modi: „Jahr raten“ und „Titel & Künstler“.
-import { decadeName, decadeOf, draw } from './pool.js';
+import { countDecades, decadeName, decadeOf, draw } from './pool.js';
 import { asks, choices, diffOf, isOver, keeps, newRound, position, recap, verdict } from './game.js';
-import { S, bestOf, candidates, checkYears, evenOf, findSong, isJobOf, job, lastYear, markPlayed, on, originOf, pref, saveRound, selName, setPref, setStreak, songsOf, startOver, streakOf, yearNow, yearOf } from './state.js';
+import { stopwatch, span, one } from './stats.js';
+import { S, bestOf, candidates, checkYears, evenOf, findSong, isJobOf, job, lastYear, logRound, markPlayed, nameOf, on, originOf, pref, saveRound, selName, setPref, setStreak, songsOf, startOver, streakOf, yearNow, yearOf } from './state.js';
 import { button, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
-import { back, go, here, screen } from './nav.js';
+import { back, cameFrom, go, here, screen } from './nav.js';
 import { AppError } from './errors.js';
 import { calm, confetti } from './fx.js';
 import { db } from './store.js';
@@ -64,13 +65,13 @@ const cardsOf = (round) => round.items.filter((i) => !i.skipped).map((i) => ({ i
 const resultOf = (i, year) => (i.guess == null ? '' : `${verdict(diffOf(i.guess, year))}${i.guess === year ? '' : `, Tipp ${i.guess}`}`);
 
 // ---- Spielbildschirm ----
+let goOn = false; // lief die Musik, als ihr „Auswahl anpassen“ getippt habt? Dann geht sie danach von selbst weiter.
 screen('play', () => {
   const round = S.round, sel = round?.sel;
   if (!round || !sel || !songsOf(sel).length) {
-    // Die Playlists dieser Runde wurden entfernt: ehrlich beenden, statt „Weiterspielen“ ins Leere laufen zu lassen.
-    const some = round && !round.done && round.items.some((i) => !i.skipped);
-    if (round && !round.done) { toast('Die Playlist dieser Runde gibt es nicht mehr.'); if (some) Object.assign(round, { cur: null, done: true }); saveRound(some ? round : null); }
-    queueMicrotask(() => go(some ? 'recap' : 'home', null, { replace: true })); return null;
+    // Die Playlists dieser Runde wurden entfernt: Die Runde bleibt, und ihr wählt eine andere aus.
+    const lost = round && !round.done && sel; if (lost) toast('Die Playlist dieser Runde gibt es nicht mehr. Wählt eine andere.');
+    queueMicrotask(() => go(round?.done ? 'recap' : lost && S.lists.length ? 'library' : 'home', null, { replace: true })); return null;
   }
   if (!round.cur && (round.done || isOver(round))) { queueMicrotask(() => go('recap', null, { replace: true })); return null; }
   const years = round.mode !== 'title', wanted = asks(round), choose = !years && round.how === 'choice', sings = years && pref('yearLyrics');
@@ -78,9 +79,9 @@ screen('play', () => {
 
   let song = round.cur ? findSong(round.cur.k, round.cur.id) : null;
   let asleep = false, looking = false, scout = 0, misses = 0, timer = 0, lastCheck = 0, wake = null, hang = 0, ready1 = 0, settling = 0, since = 0;
-  const now = new Date().getFullYear(), end = lastYear(sel);
-  const lo = sel.from > 1950 ? sel.from : Math.min(1950, decadeOf(sel.from) || 1950), from = Math.max(1950, lo);
-  const middle = Math.round((Math.max(from, 1960) + Math.min(now, end)) / 2);
+  const now = new Date().getFullYear();
+  const watch = stopwatch((ms) => { round.ms = (round.ms ?? 0) + ms; });
+  const alive = () => watch.touch(), beat = setInterval(() => { watch.tick(); saveSoon(); }, 10000); document.addEventListener('pointerdown', alive, true);
 
   // Bausteine
   const count = h('span', { class: 'count' }), streak = h('span', { class: 'streak' });
@@ -93,10 +94,19 @@ screen('play', () => {
   const notice = h('div', { class: 'notice', hidden: true });
   const hints = h('div', { class: 'hints', role: 'group', 'aria-label': 'Hinweise' }), clues = h('div', { class: 'clues' });
   const number = h('div', { class: 'number', 'aria-hidden': 'true' });
-  const wheel = years && dial({ from: lo < 1950 ? lo : from, to: Math.min(now, end), value: middle, onInput: (y, touched) => {
-    number.textContent = y; number.classList.toggle('faint', !touched);
-    if (touched && round.cur && round.phase === 'play' && round.cur.guess !== y) { round.cur.guess = y; saveSoon(); }
-  } });
+  // Das Jahresrad zeigt den Zeitraum, aus dem der Song gezogen wurde. Ändert ihr ihn mitten in der Runde, gibt es beim nächsten Song ein neues.
+  let wheel = null, middle = 0, wheelOf = '';
+  const setWheel = () => {
+    if (!years) return; const [a, b] = round.cur?.span ?? [sel.from, sel.to], key = `${a}-${b}`; if (key === wheelOf) return; wheelOf = key;
+    const end = Math.min(now, lastYear({ to: b })), lo = a > 1950 ? a : Math.min(1950, decadeOf(a) || 1950), from = Math.max(1950, lo), old = wheel;
+    middle = Math.round((Math.max(from, 1960) + end) / 2);
+    wheel = dial({ from: lo < 1950 ? lo : from, to: end, value: middle, onInput: (y, touched) => {
+      number.textContent = y; number.classList.toggle('faint', !touched);
+      if (touched && round.cur && round.phase === 'play' && round.cur.guess !== y) { round.cur.guess = y; saveSoon(); }
+    } });
+    if (old) { old.stop(); old.el.replaceWith(wheel.el); }
+  };
+  setWheel();
   const question = h('div', { class: 'question' });
   const ask = h('section', { class: 'panel ask' }, hints, clues, years ? h('div', { class: 'pick' }, number, wheel.el) : question, !choose && button('Aufdecken', () => reveal(), 'main'));
   const answer = h('section', { class: 'panel answer' });
@@ -161,20 +171,26 @@ screen('play', () => {
   };
 
   // ---- Ablauf ----
+  // Was in dieser Runde schon lief, kommt nicht wieder, auch wenn ihr die Playlists ändert. Dieselbe Aufnahme kann in einer anderen
+  // Playlist anders heißen, deshalb zählen auch Nummer und ISRC. Erst wenn wirklich alles dran war, beginnt es von vorn.
+  const options = () => {
+    const c = candidates(sel, { unchecked: round.unchecked || !years, mode: round.mode }), seen = new Set(round.items.flatMap((i) => [i.k, i.id, S.tracks.get(i.id)?.isrc].filter(Boolean)));
+    const unseen = (e) => ![e.k, e.song.id, e.song.isrc].some((x) => seen.has(x)), isNew = c.fits.some(unseen) ? unseen : () => true;
+    return { ...c, isNew, fresh: c.fresh.filter(isNew) };
+  };
   const nextSong = () => {
     round.cur = null; song = null; clearTimeout(hang); clearTimeout(ready1); line?.calmDown(); lyrics?.clear();
     if (el.classList.contains('hung')) { el.classList.add('rest'); void disc.offsetWidth; } // sonst dreht sich die alte Karte sichtbar zurück
     el.classList.remove('hung', 'flown', 'rest', 'open'); deck.load(null);
-    const c = candidates(sel, { unchecked: round.unchecked || !years, mode: round.mode });
-    let pool = c.fresh;
+    const c = options(); let pool = c.fresh;
     if (!pool.length && c.open && !round.unchecked && years) return waitForYears();
     if (!c.fits.length) return nothing();
-    if (!pool.length) { pool = startOver(round.mode, c.fits); toast('Alle Songs waren dran. Ab jetzt wird neu gemischt.'); }
+    if (!pool.length) { const all = startOver(round.mode, c.fits), news = all.filter(c.isNew); pool = news.length ? news : all; toast('Alle Songs waren dran. Ab jetzt wird neu gemischt.'); }
     const pick = draw(pool, { even: evenOf(sel) / 100, balance: sel.balance / 100, recent: round.items.slice(-3).map((i) => decadeOf(i.year)) });
     markPlayed(round.mode, pick.k);
     song = pick.song;
     const len = song.durationMs || 180000, at = pref('start') === 'random' ? Math.round(len * (0.15 + Math.random() * 0.45)) : 0;
-    round.cur = { k: song.k, id: song.id, guess: null, hints: {}, artist: false, title: false, from: at, pos: at, t: Date.now(), until: 0 };
+    round.cur = { k: song.k, id: song.id, in: (song.in ?? []).map((l) => [l, nameOf(S.lists.find((x) => x.id === l) ?? { name: '' })]), span: [sel.from, sel.to], guess: null, hints: {}, artist: false, title: false, from: at, pos: at, t: Date.now(), until: 0 };
     if (choose) {
       const all = songsOf(sel).filter((s) => !S.excluded.has(s.k)).map((s) => ({ song: s, year: yearOf(s).year }));
       // Falsche Antworten kommen aus derselben Playlist wie der Song. Reicht das nicht, aus der ganzen Auswahl.
@@ -182,7 +198,7 @@ screen('play', () => {
       round.cur.options = Object.fromEntries(wanted.map((w) => { const a = choices(song, pick.year, near, w); return [w, a.length === 4 ? a : choices(song, pick.year, all, w)]; }));
       round.cur.said = {};
     }
-    since = Date.now(); round.phase = 'play'; saveRound(); deck.load(song, round.cur); paint(); start(at); checkThis();
+    since = Date.now(); round.phase = 'play'; watch.touch(); saveRound(); setWheel(); deck.load(song, round.cur); paint(); start(at); checkThis();
   };
   // Ohne Jahr geht es sofort los. Damit Farbe und Jahrzehnt trotzdem stimmen, wird dieser Song zuerst geprüft.
   const checkThis = () => {
@@ -196,7 +212,7 @@ screen('play', () => {
     const bar = h('progress', { max: 1, value: 0 }), text = h('p', {}, 'Die ersten Erscheinungsjahre werden geprüft. Das dauert nur ein paar Sekunden.');
     const finish1 = () => { waiting?.(); waiting = null; el.classList.remove('waiting'); hideNotice(); nextSong(); };
     const look = () => {
-      const c = candidates(sel);
+      const c = options();
       if (c.fresh.length || !c.open) return finish1();
       bar.max = job.total || 1; bar.value = job.done;
       if (job.status === 'waiting') text.textContent = 'MusicBrainz ist gerade nicht erreichbar. Es wird weiter versucht. Ihr könnt auch sofort mit den Jahren von Spotify spielen.';
@@ -207,11 +223,13 @@ screen('play', () => {
       button('Mit Spotify-Jahren spielen', () => { round.unchecked = true; finish1(); }, 'small quiet'), button('Zurück', () => back(), 'small quiet'))));
     count.textContent = ''; look();
   };
-  const nothing = () => { el.classList.add('waiting'); showNotice(h('div', { class: 'errcard' }, h('strong', {}, 'Kein Song passt'), h('p', {}, !songsOf(sel).length ? `Von den Songs in „${sel.name}“ spielt Spotify hier gerade keinen ab.` : sel.from <= 1900 && years ? `Bei keinem Song in „${sel.name}“ ist das Jahr bekannt. Unter „Jahre prüfen“ könnt ihr es eintragen.` : `Im Zeitraum ${sel.from} bis ${end} gibt es in „${sel.name}“ keine Songs.`), button('Auswahl anpassen', () => { saveRound(null); go('library', null, { replace: true }); }, 'small'))); };
+  const nothing = () => { el.classList.add('waiting'); showNotice(h('div', { class: 'errcard' }, h('strong', {}, 'Kein Song passt'), h('p', {}, !songsOf(sel).length ? `Von den Songs in „${sel.name}“ spielt Spotify hier gerade keinen ab.` : sel.from <= 1900 && years ? `Bei keinem Song in „${sel.name}“ ist das Jahr bekannt. Unter „Jahre prüfen“ könnt ihr es eintragen.` : `Im Zeitraum ${sel.from} bis ${lastYear(sel)} gibt es in „${sel.name}“ keine Songs.`), button('Auswahl anpassen', () => go('library'), 'small'))); };
 
-  const remember = (skipped) => {
+  // Beim Aufdecken kommt der Song in den Verlauf. Ob ihr Titel und Künstler wusstet, steht erst bei „Weiter“ fest und wird dann ergänzt.
+  const remember = (skipped, sure = false) => {
     const c = round.cur;
-    db.put('history', { at: c.log ??= Date.now(), k: c.k, id: c.id, title: song.title, artists: song.artists, img: song.img, url: song.url, year: yearOf(song).year, guess: skipped ? null : c.guess, skipped, set: sel.name, mode: round.mode });
+    db.put('history', { at: c.log ??= Date.now(), k: c.k, id: c.id, title: song.title, artists: song.artists, img: song.img, url: song.url, year: yearOf(song).year, guess: skipped ? null : c.guess, skipped, set: sel.name, mode: round.mode, r: round.at,
+      ...(c.in && { in: c.in }), ...(sure && { knows: Object.fromEntries(wanted.map((w) => [w, !!c[w]])) }) });
   };
   const skip = () => {
     if (!song || Date.now() - since < 600) return;
@@ -237,7 +255,7 @@ screen('play', () => {
   const reveal = () => {
     if (!song || round.phase !== 'play') return;
     round.phase = 'reveal'; if (years) round.cur.guess = wheel.value; round.cur.until = 0; round.cur.left = null;
-    clearTimeout(timer); ring.hidden = true; hideNotice(); saveRound(); remember(false); glide(paint);
+    clearTimeout(timer); ring.hidden = true; hideNotice(); remember(false, choose); saveRound(); glide(paint);
     if (years && diffOf(round.cur.guess, yearOf(song).year) === 0) setTimeout(() => { if (round.phase === 'reveal') { tick(); confetti(stage, [getComputedStyle(el).getPropertyValue('--dec'), 'var(--lamp)', '#fff']); } }, calm() ? 0 : 480);
     // Erst in Ruhe lesen, dann ordnet sich die Karte ein.
     if (years && !calm()) { const c = round.cur; ready1 = setTimeout(() => { if (round.cur === c && round.phase === 'reveal') prepare(); }, 1000); }
@@ -260,15 +278,15 @@ screen('play', () => {
   const next = () => {
     const c = round.cur; if (!c || round.phase !== 'reveal') return;
     const item = { k: c.k, id: c.id, guess: c.guess, year: yearOf(song).year, artist: c.artist, title: c.title, from: c.from };
-    const n = keeps(item) ? streakOf(round.mode) + 1 : 0;
+    remember(false, true); const n = keeps(item) ? streakOf(round.mode) + 1 : 0;
     setStreak(round.mode, n);
-    round.longest = Math.max(round.longest, n); round.items.push(item); round.cur = null;
+    round.longest = Math.max(round.longest, n); round.items.push(item); round.cur = null; watch.touch(); logRound(round);
     if (isOver(round)) return finish();
     nextSong();
   };
   const finish = () => { round.cur = null; round.done = true; saveRound(); player.finish(); go('recap', null, { replace: true }); };
   const leaveSheet = () => sheet('Runde', (close) => h('div', { class: 'stack' },
-    button('Weiterspielen', close), button('Pause machen, Stand bleibt', () => { close(); if (deck.playing) deck.stop().catch(() => {}); go('home', null, { replace: true }); }, 'quiet'),
+    button('Weiterspielen', close), button('Auswahl anpassen', () => { close(); goOn = deck.playing; go('library'); }, 'quiet'), button('Pause machen, Stand bleibt', () => { close(); if (deck.playing) deck.stop().catch(() => {}); go('home', null, { replace: true }); }, 'quiet'),
     round.items.some((i) => !i.skipped) || round.phase === 'reveal'
       ? button('Runde beenden und zurückblicken', () => { close(); if (round.phase === 'reveal') { round.size = position(round); next(); } else finish(); }, 'quiet')
       : button('Runde abbrechen', () => { close(); player.finish(); saveRound(null); go('home', null, { replace: true }); }, 'quiet')));
@@ -360,7 +378,8 @@ screen('play', () => {
 
   // ---- Zurück aus einer anderen App ----
   const awake = async () => {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') { watch.tick(); return saveRound(); }
+    watch.touch();
     keepScreenOn();
     const c = round.cur; if (!c || deck.busy) return;
     deck.paint();
@@ -384,13 +403,14 @@ screen('play', () => {
 
   if (line) line.set(cards());
   if (!round.cur || !song) queueMicrotask(nextSong);
-  else { deck.load(song, round.cur); paint(); checkThis(); if (round.phase === 'reveal') queueMicrotask(() => settle(false)); queueMicrotask(awake); }
+  else { deck.load(song, round.cur); paint(); checkThis(); if (round.phase === 'reveal') queueMicrotask(() => settle(false)); queueMicrotask(goOn && cameFrom() === 'library' ? () => start(deck.where()) : awake); }
+  goOn = false;
   keepScreenOn();
   el.leave = () => {
     const playing = deck.playing;
     document.removeEventListener('visibilitychange', awake); removeEventListener('pageshow', awake);
-    clearTimeout(timer); clearTimeout(scout); asleep = false; clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); clearTimeout(settling); removeEventListener('online', online); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
-    if (S.round === round) saveRound();
+    watch.tick(); clearInterval(beat); document.removeEventListener('pointerdown', alive, true); clearTimeout(timer); clearTimeout(scout); asleep = false; clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); clearTimeout(settling); removeEventListener('online', online); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
+    if (S.round === round) { saveRound(); if (round.items.length || round.phase === 'reveal') logRound(round); }
     // Auch beim Zurückwischen: Musik anhalten und Spotify so hinterlassen, wie es war.
     if (!round.done && S.round === round) (playing ? player.finish : player.release)().catch(() => {});
   };
@@ -398,31 +418,47 @@ screen('play', () => {
 });
 
 // ---- Rückblick ----
+export const fact = (big, text, cls = '') => h('div', { class: `fact ${cls}` }, h('b', {}, big), h('span', {}, text));
+export const facts = (...list) => { const l = list.flat().filter(Boolean); return h('div', { class: `facts n${l.length}`, vars: { '--n': l.length } }, l); };
+// Balken je Jahrzehnt. list: [{ d, value (0 bis 1), text }]
+export const decadeBars = (list, label) => h('div', { class: 'bars told', role: 'group', 'aria-label': label }, list.map((x) => h('div', { class: `bar-d ${decadeClass(x.d)} ${x.text ? '' : 'off'}`, vars: { '--h': x.value }, role: 'img', 'aria-label': `${decadeName(x.d)}: ${x.say ?? (x.text || 'nichts')}` }, h('b', {}, x.text), h('i'), h('span', {}, String(x.d % 100).padStart(2, '0')))));
+
 screen('recap', () => {
   const round = S.round;
   if (!round) { queueMicrotask(() => go('home', null, { replace: true })); return null; }
-  const years = round.mode !== 'title', r = recap(round), all = cardsOf(round), skipped = round.items.filter((i) => i.skipped).map((i) => findSong(i.k, i.id)).filter(Boolean);
-  const sorted = years ? [...all].sort((a, b) => a.year - b.year) : all, far = r.far && all.find((x) => x.id === r.far.id);
-  const fact = (big, text, cls = '') => h('div', { class: `fact ${cls}` }, h('b', {}, big), h('span', {}, text));
+  const years = round.mode !== 'title', all = cardsOf(round), now = new Map(all.map((x) => [x.item, x.year])), wanted = asks(round);
+  const r = recap({ ...round, items: round.items.map((i) => (now.has(i) ? { ...i, year: now.get(i) } : i)) }), skipped = round.items.filter((i) => i.skipped).map((i) => findSong(i.k, i.id)).filter(Boolean);
+  const sorted = years ? [...all].sort((a, b) => a.year - b.year) : all, cardOf = (i) => i && all.find((x) => x.id === i.id && x.item.guess === i.guess);
+  const best = cardOf(r.best), far = cardOf(r.far), counts = countDecades(all.map((x) => ({ year: Math.max(1950, x.year) }))), most = Math.max(1, ...Object.values(counts));
   const done = () => { saveRound(null); };
   const open = (it) => songSheet(it.song, { note: years ? resultOf(it.item, it.year) : '', from: it.item.from ?? 0, onYear: () => go('recap', null, { replace: true }) });
   const line = years && all.length ? cardLine({ onTap: open, max: 320, peek: true }) : null;
   if (line) line.set(sorted);
 
+  // Die Werte stehen auf dem Bildschirm und auf dem Bild gleich: [groß, darunter]
+  const word = round.how === 'choice' ? 'richtig' : 'gewusst', record = r.longest === bestOf(round.mode) && r.longest > 1;
+  const time = [span(round.ms ?? 0), round.about ? 'Spielzeit, geschätzt' : 'Spielzeit'], songs = [String(r.songs), r.songs === 1 ? 'Song' : 'Songs'], of = (n) => `${n} von ${r.songs}`;
+  const values = years
+    ? [time, songs, [r.rated ? `${r.near} von ${r.rated}` : '–', 'Jahr auf ±2 getroffen'], [String(r.exact), 'Genau getroffen'], [r.avg == null ? '–' : one(r.avg), r.avg != null && one(r.avg) === '1' ? 'Jahr daneben im Schnitt' : 'Jahre daneben im Schnitt']]
+    : [time, songs, ...wanted.map((w) => [of(r[w]), `${WHAT[w]} ${word}`]), ...(wanted.length > 1 ? [[of(r.both), `Beides ${word}`]] : [])];
+  const streak = record ? 'Längste Serie, euer Bestwert' : 'Längste Serie';
+  const bars = Array.from({ length: 8 }, (_, i) => 1950 + i * 10).map((d) => ({ d, value: (counts[d] ?? 0) / most, text: counts[d] ? String(counts[d]) : '', say: counts[d] === 1 ? '1 Song' : `${counts[d] ?? 0} Songs` }));
+
   // Das Bild wird vorab gemalt, damit das Teilen-Menü direkt beim Antippen aufgehen darf.
   let blob = null; const when = new Date(round.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
   const save = button([icon('image', 22), 'Als Bild sichern'], async () => { try { blob ??= await withLimit(picture, 10000, new AppError('timeout')); await savePicture(blob, 'music-runde.png'); } catch { toast('Das Bild ließ sich nicht erstellen.'); } }, 'quiet');
-  const picture = all.length ? new Promise((ok) => setTimeout(ok, 500)).then(() => drawPicture(sorted, { facts: [when, r.songs === 1 ? '1 Song' : `${r.songs} Songs`, `Längste Serie ${r.longest}`] })).then((b) => (blob = b)) : null; picture?.catch(() => {});
+  const guessLine = (name, x) => x && { name, item: x, text: resultOf(x.item, x.year) };
+  const picture = all.length ? new Promise((ok) => setTimeout(ok, 500)).then(() => drawPicture(sorted, { sub: `${when}  ·  ${years ? 'Jahr raten' : 'Titel & Künstler'}`, kind: years ? 'year' : 'title', values: [[String(r.longest), streak], ...values], guesses: [guessLine('Beste Schätzung', best), guessLine('Am weitesten daneben', far)].filter(Boolean), bars })).then((b) => (blob = b)) : null; picture?.catch(() => {});
 
+  const guessCard = (name, x) => x && h('section', { class: 'far' }, h('h2', {}, name), h('button', { type: 'button', class: 'row', onclick: () => open(x) }, card(x.song, x.year, { tag: 'span' }), h('div', {}, h('b', {}, splitTitle(x.song.title).base), h('span', {}, x.song.artists[0]), h('small', {}, resultOf(x.item, x.year)))));
   const el = h('div', { class: 'recap' },
     h('header', { class: 'bar' }, h('span'), h('h1', {}, 'Rückblick'), h('span')),
     h('div', { class: 'scroll wide' },
-      h('div', { class: 'facts' }, fact([icon('flame', 36), String(r.longest)], r.longest === bestOf(round.mode) && r.longest > 1 ? 'Längste Serie, euer Bestwert' : 'Längste Serie', 'hot'),
-        years ? [fact(r.rated ? `${r.near} von ${r.rated}` : '–', 'Jahr fast richtig'), fact(String(r.exact), 'Genau getroffen')]
-          : asks(round).map((w) => fact(`${r[w]} von ${r.songs}`, w === 'title' ? 'Titel gewusst' : 'Künstler gewusst'))),
+      facts(fact([icon('flame', 36), String(r.longest)], streak, 'hot'), values.map(([a, b]) => fact(a, b))),
       line?.el,
-      !years && h('div', { class: 'grid' }, sorted.map((it) => h('button', { type: 'button', class: 'cell', 'aria-label': `${it.song.title}, ${it.song.artists[0]}`, onclick: () => open(it) }, card(it.song, it.year, { kind: 'title', tag: 'span' }), h('small', {}, asks(round).some((w) => it.item[w]) ? 'gewusst' : 'nicht gewusst')))),
-      far && h('section', { class: 'far' }, h('h2', {}, 'Am weitesten daneben'), h('button', { type: 'button', class: 'row', onclick: () => open(far) }, card(far.song, far.year, { tag: 'span' }), h('div', {}, h('b', {}, splitTitle(far.song.title).base), h('span', {}, far.song.artists[0])), h('span', { class: 'tail' }, resultOf(far.item, far.year)))),
+      !years && h('div', { class: 'grid' }, sorted.map((it) => h('button', { type: 'button', class: 'cell', 'aria-label': `${it.song.title}, ${it.song.artists[0]}`, onclick: () => open(it) }, card(it.song, it.year, { kind: 'title', tag: 'span' }), h('small', {}, wanted.some((w) => it.item[w]) ? (wanted.length > 1 && !wanted.every((w) => it.item[w]) ? `${WHAT[wanted.find((w) => it.item[w])]} ${word}` : word) : `nicht ${word}`)))),
+      all.length > 0 && h('div', { class: 'after' }, (best || far) && h('div', { class: 'guesses' }, guessCard('Beste Schätzung', best), guessCard('Am weitesten daneben', far)),
+        h('section', {}, h('h2', {}, 'Eure Jahrzehnte'), decadeBars(bars, 'Wie viele Songs aus jedem Jahrzehnt'))),
       skipped.length > 0 && h('section', {}, h('h2', {}, 'Übersprungen'), h('ul', { class: 'list' }, skipped.map((s) => h('li', {}, h('button', { type: 'button', class: 'row', onclick: () => songSheet(s) }, card(s, yearOf(s).year, { tag: 'span' }), h('div', {}, h('b', {}, splitTitle(s.title).base), h('span', {}, s.artists[0]))))))),
       h('div', { class: 'recap-end' }, all.length > 0 && save, button('Noch eine Runde', () => { const { mode, ask, how, size } = round; done(); Object.entries({ mode, ask, how }).forEach(([k, v]) => v && setPref(k, v)); if (size) setPref('size', [10, 20].includes(size) ? size : pref('size')); startRound(); }, 'main'), button('Zur Startseite', () => { done(); go('home', null, { replace: true }); }, 'quiet'))));
   el.leave = () => line?.stop();

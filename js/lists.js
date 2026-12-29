@@ -1,6 +1,6 @@
 // Bibliothek: alle Playlists, Auswahl per Häkchen, Sets, Mischen. Dazu Songs, Jahre prüfen und Verlauf.
 import { chances, countDecades, decadeOf } from './pool.js';
-import { S, setOff, checkYears, deleteSet, dropList, evenOf, editList, exclude, fixYear, isJobOf, job, keepList, lastYear, nameOf, on, renameSet, saveAsSet, saveSel, selName, songsOf, suggest, toggleList, choose, useSet, yearOf } from './state.js';
+import { S, setOff, checkYears, deleteSet, dropList, evenOf, editList, exclude, fixYear, isJobOf, job, keepList, lastYear, live, nameOf, on, renameSet, saveAsSet, saveSel, selName, songsOf, suggest, takeRound, toggleList, choose, useSet, yearOf } from './state.js';
 import { button, confirmSheet, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
 import { back, go, here, screen } from './nav.js';
 import { db } from './store.js';
@@ -10,7 +10,7 @@ import { AppError, explain } from './errors.js';
 import { card } from './card.js';
 import { songSheet, yearSheet } from './detail.js';
 
-const page = (title, body, right, cls = '') => h('div', { class: `page ${cls}` }, h('header', { class: 'bar' }, iconButton('back', 'Zurück', back), h('h1', {}, title), right ?? h('span')), h('div', { class: 'scroll' }, body));
+export const page = (title, body, right, cls = '') => h('div', { class: `page ${cls}` }, h('header', { class: 'bar' }, iconButton('back', 'Zurück', back), h('h1', {}, title), right ?? h('span')), h('div', { class: 'scroll' }, body));
 export const plural = (n, one, many) => `${n.toLocaleString('de-DE')} ${n === 1 ? one : many}`;
 const tile = () => h('span', { class: 'nocover' }, icon('notes', 22));
 // Dasselbe Cover-Element wird wiederverwendet: Beim Abhaken baut sich die Liste neu auf, und die Bilder sollen nicht flackern.
@@ -132,6 +132,8 @@ const mixer = () => {
 
 // ---- Bibliothek ----
 screen('library', (arg) => {
+  takeRound();
+  const note = live() && h('p', { class: 'livenote' }, icon('notes', 22), h('span', {}, h('b', {}, 'Laufende Runde.'), ' Änderungen gelten ab dem nächsten Song. Schnur, Serie und Stand bleiben.'));
   const lists = h('ul', { class: 'list pls' }), all = h('div', { class: 'split pick-all' }), sets = h('section', { class: 'sets' }), years = h('div', { class: 'yearbar' }), more = h('ul', { class: 'list' }), mix = mixer();
   const sum = h('span', { class: 'sum' }), done = button('Fertig', back, 'main');
   const paintLists = () => {
@@ -163,11 +165,11 @@ screen('library', (arg) => {
     else { paintLists(); paintSets(); paintYears(); mix.paint(); paintMore(); }
     const n = songsOf(S.sel).length; sum.textContent = n ? `${selName()}: ${plural(n, 'Song', 'Songs')}` : 'Noch nichts ausgewählt'; done.disabled = !n;
   };
-  const el = page('Playlists', [h('div', { class: 'col' }, all, lists), h('div', { class: 'col side' }, years, sets, mix.el, more)], iconButton('plus', 'Playlist hinzufügen', () => addSheet(), 'strong'), 'library');
+  const el = page('Playlists', [h('div', { class: 'col' }, note, all, lists), h('div', { class: 'col side' }, years, sets, mix.el, more)], iconButton('plus', 'Playlist hinzufügen', () => addSheet(), 'strong'), 'library');
   el.append(h('footer', { class: 'foot sumfoot' }, sum, done));
   let wait = 0;
   const offs = [on('lists', () => { if (here() === 'library' && S.lists.length) { paintLists(); sum.textContent = songsOf(S.sel).length ? `${selName()}: ${plural(songsOf(S.sel).length, 'Song', 'Songs')}` : 'Noch nichts ausgewählt'; } }), on('sel', () => { if (here() === 'library') { paint(); checkYears(S.sel); } }), on('years', () => { paintYears(); wait ||= setTimeout(() => { wait = 0; if (here() === 'library') { mix.bars(); paintMore(); } }, 600); })];
-  el.leave = () => { offs.forEach((f) => f()); clearTimeout(wait); };
+  el.leave = () => { offs.forEach((f) => f()); clearTimeout(wait); if (!S.sel.lists.length) takeRound(); }; // nichts angehakt: Die Runde behält ihre Playlists
   paint(); checkYears(S.sel); freshCovers();
   if (arg === 'add') { history.replaceState({ ...history.state, arg: null }, ''); queueMicrotask(addSheet); }
   return el;

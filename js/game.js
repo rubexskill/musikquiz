@@ -8,7 +8,7 @@ export const verdict = (diff) => (diff == null ? 'Ohne Tipp' : diff === 0 ? 'Gen
 export const keeps = ({ guess, year, artist, title }) => { const d = diffOf(guess, year); return !!artist || !!title || (d != null && d <= NEAR); };
 
 // mode „year“: Jahr raten. mode „title“: nur Titel und/oder Künstler (ask), Antwort per „gewusst“ oder aus 4 (how).
-export const newRound = ({ mode = 'year', ask = 'both', how = 'knew', sel, size, streak = 0 }) => ({ mode, ask, how, sel, size, items: [], phase: 'play', cur: null, start: streak, longest: 0, at: Date.now() });
+export const newRound = ({ mode = 'year', ask = 'both', how = 'knew', sel, size, streak = 0 }) => ({ mode, ask, how, sel, size, items: [], phase: 'play', cur: null, start: streak, longest: 0, at: Date.now(), ms: 0 });
 export const asks = (round) => (round.mode === 'title' && round.ask !== 'both' ? [round.ask] : ['title', 'artist']);
 
 const answerOf = (song, what) => (what === 'title' ? splitTitle(song.title).base : song.artists[0]);
@@ -24,12 +24,13 @@ export const choices = (song, year, others, what, random = Math.random) => {
 export const recap = (round) => {
   const played = round.items.filter((i) => !i.skipped);
   const rated = played.map((i) => ({ ...i, diff: diffOf(i.guess, i.year) })).filter((i) => i.diff != null);
-  const far = rated.reduce((a, b) => (!a || b.diff > a.diff ? b : a), null);
+  const far = rated.reduce((a, b) => (!a || b.diff > a.diff ? b : a), null), best = rated.reduce((a, b) => (!a || b.diff < a.diff ? b : a), null);
   return {
     songs: played.length, longest: round.longest,
     near: rated.filter((i) => i.diff <= NEAR).length, exact: rated.filter((i) => i.diff === 0).length, rated: rated.length,
-    far: far && far.diff > NEAR ? far : null,
-    title: played.filter((i) => i.title).length, artist: played.filter((i) => i.artist).length,
+    avg: rated.length ? rated.reduce((s, i) => s + i.diff, 0) / rated.length : null,
+    best, far: far && far.diff > best.diff ? far : null, // die beste und die schlechteste Schätzung, falls sie sich unterscheiden
+    title: played.filter((i) => i.title).length, artist: played.filter((i) => i.artist).length, both: played.filter((i) => i.title && i.artist).length,
   };
 };
 

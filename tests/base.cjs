@@ -20,4 +20,16 @@ const allYears = (page, n = 100) => expect.poll(async () => (await store(page, '
 const running = (page) => expect(page.locator('.play.playing .status')).toHaveText('');
 // Nur Songs mit eindeutigem Jahr: Zeigt Spotify genau ein Jahr später, sind Single- und Album-Jahr beide richtig (siehe years.js).
 const sure = (world) => { world.lists['3cEYpjA9oz9GiPac4AsH4n'].items = M.ALL.filter((t) => parseInt(t.api.album.release_date, 10) - t.orig !== 1).map((t) => t.api); };
-module.exports = { ...M, sure, test, expect, round, current, tap, store, allYears, running };
+// Verlauf, wie ihn Version 5 gespeichert hat: ohne Zugehörigkeit zu einer Runde, ohne „gewusst“, ohne Spielzeit.
+// evenings: [{ ago: Tage, mode, set, songs: [[Song, Abstand zum Jahr]] }]. Zwischen zwei Songs liegt immer eine Minute.
+const DAY = 864e5, seven = () => new Date().setHours(19, 0, 0, 0);
+const past = (page, evenings) => page.evaluate(async (list) => { const d = await new Promise((ok) => { const r = indexedDB.open('jahrgang'); r.onsuccess = () => ok(r.result); }), t = d.transaction('history', 'readwrite'); list.forEach((e) => t.objectStore('history').put(e)); await new Promise((ok) => { t.oncomplete = ok; }); d.close(); },
+  evenings.flatMap((v) => v.songs.map(([s, off], i) => ({ at: seven() - v.ago * DAY + i * 60000, k: s.api.id, id: s.api.id, title: s.api.name, artists: s.api.artists.map((a) => a.name), img: '', url: '', year: s.orig, guess: v.mode === 'title' ? null : s.orig - off, skipped: false, set: v.set ?? 'Party für alle', mode: v.mode ?? 'year' }))));
+// Macht aus der laufenden Runde eine, wie Version 4 sie gespeichert hat.
+const asV4 = (page) => page.evaluate(async () => {
+  const r = JSON.parse(localStorage['jahrgang.round']); delete r.ms; delete r.about; delete r.sel.even; if (r.cur) { delete r.cur.span; delete r.cur.in; } localStorage['jahrgang.round'] = JSON.stringify(r);
+  const d = await new Promise((ok) => { const q = indexedDB.open('jahrgang'); q.onsuccess = () => ok(q.result); }), t = d.transaction(['history', 'meta'], 'readwrite'), h = t.objectStore('history'), m = t.objectStore('meta');
+  h.getAll().onsuccess = (e) => e.target.result.forEach((x) => { delete x.r; delete x.knows; delete x.in; h.put(x); }); m.getAllKeys().onsuccess = (e) => e.target.result.filter((k) => /^round-/.test(k)).forEach((k) => m.delete(k));
+  await new Promise((ok) => { t.oncomplete = ok; }); d.close();
+});
+module.exports = { ...M, past, asV4, sure, test, expect, round, current, tap, store, allYears, running };

@@ -57,7 +57,7 @@ screen('home', () => {
     put(set,
       live ? [
         h('div', { class: 'resume' }, h('b', {}, r.mode === 'title' ? 'Titel & Künstler' : 'Jahr raten'), h('span', {}, `${selName(r.sel)} · Song ${Math.max(1, position(r))}${r.size ? ` von ${r.size}` : ''}`)),
-        button('Weiterspielen', () => go('play'), 'main'), button('Neue Runde', () => confirmSheet('Neue Runde?', 'Die laufende Runde wird beendet. Eure Serie bleibt.', 'Neue Runde beginnen', () => { saveRound(null); go('home', null, { replace: true }); }), 'quiet')]
+        button('Weiterspielen', () => go('play'), 'main'), h('div', { class: 'twin' }, button('Auswahl anpassen', () => go('library'), 'quiet'), button('Neue Runde', () => confirmSheet('Neue Runde?', 'Die laufende Runde wird beendet. Eure Serie bleibt.', 'Neue Runde beginnen', () => { saveRound(null); go('home', null, { replace: true }); }), 'quiet'))]
         : [
           h('div', { class: 'modes', role: 'radiogroup', 'aria-label': 'Spielart' }, mode('year', 'Jahr raten', 'Karten an der Schnur'), mode('title', 'Titel & Künstler', 'Ohne Jahr, mit Lyrics')),
           h('button', { type: 'button', class: 'pickset', onclick: () => go('library') }, h('span', { class: 'covs' }, icon('notes', 24)), h('div', {}, h('small', {}, 'Playlists'), h('b', {}, n ? selName() : 'Bitte auswählen')), h('span', { class: 'num' }, n ? plural(n, 'Song', 'Songs') : ''), icon('next', 20)),
@@ -68,7 +68,7 @@ screen('home', () => {
   };
   paint();
   const el = h('div', { class: 'home' }, line.el, h('div', { class: 'hero' }, h('header', { class: 'brand' }, h('h1', {}, 'Music'), best), set),
-    h('footer', { class: 'homefoot' }, h('nav', { class: 'tools' }, nav('notes', 'Playlists', 'library'), nav('clock', 'Verlauf', 'history'), nav('gear', 'Einstellungen', 'settings')), version()));
+    h('footer', { class: 'homefoot' }, h('nav', { class: 'tools' }, nav('notes', 'Playlists', 'library'), nav('clock', 'Verlauf', 'history'), nav('chart', 'Statistik', 'stats'), nav('gear', 'Einstellungen', 'settings')), version()));
   const off = on('lists', paint); // gesperrte Songs gefunden: Die Zahl stimmt sofort
   el.leave = () => { off(); line.stop(); };
   return el;

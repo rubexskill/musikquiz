@@ -9,6 +9,7 @@ import { resumeHeart } from './heart.js';
 import { siftLists } from './lists.js';
 import { warmUp } from './play.js';
 import './setup.js';
+import './statsview.js';
 
 const problem = (e) => { const x = explain(e); sheet(x.title, (close) => [h('p', {}, x.text), h('div', { class: 'stack' }, button('Verstanden', close, 'main'))]); };
 
