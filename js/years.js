@@ -128,7 +128,9 @@ export const decide = (t, a, b) => {
   if (shown && year - shown >= 2 && shown >= 1900) { why = `Spotify sagt ${shown}, MusicBrainz ${year}`; year = shown; sure = false; }
   else if (shown && year - shown === 1) year = shown;
   if (isReRecording(t.title) && sure) { sure = false; why = 'Neuaufnahme: Jahr des Originals'; }
-  if (kind !== 'original' && !a) { sure = false; why ||= 'Besondere Fassung (live, Remix …)'; }
+  // Bekannte Hits: Wer schon in den Charts war, ist nicht später erschienen.
+  if (t.chart && year > t.chart) { year = t.chart; sure = true; why = ''; } else if (t.chart && !a && !b && t.chart - year <= 1) { sure = true; why = ''; }
+  if (kind !== 'original' && !a && !t.chart) { sure = false; why ||= 'Besondere Fassung (live, Remix …)'; }
   const off = shown ? Math.abs(year - shown) : 0;
   return { year, flag: !sure ? 'unsicher' : off >= 3 ? 'abweichend' : null, why: why || (off >= 3 ? `Spotify zeigt ${shown}` : ''), mbid: (a ?? b)?.mbid ?? null };
 };

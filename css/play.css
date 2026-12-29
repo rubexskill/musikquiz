@@ -26,7 +26,7 @@
 /* Platz für die Schnur gibt es erst beim Aufdecken. Vorher gehört alles der Platte, sonst drückt ein langer Titel den Knopf aus dem Bild. */
 .play:where(.sing) { grid-template: "bar" auto "rope" minmax(0, 1fr) "lyrics" 0 "deck" auto "side" auto / minmax(0, 1fr); } .play:where(.sing.open) { grid-template-rows: auto minmax(0, clamp(124px, 19vh, 170px)) minmax(0, 1fr) auto auto; }
 .play > .bar { grid-area: bar; } .stage, .play > .rope, .play > .lyrics { grid-area: stage; } .sing > .rope { grid-area: rope; } .sing > .lyrics { grid-area: lyrics; } .sing > .stage { grid-area: rope / rope / lyrics / lyrics; } .play > .deck { grid-area: deck; margin: 0 var(--side); } .panels { grid-area: side; }
-.count { color: var(--dim); font-size: 18px; } .streak { padding-right: 10px; }
+.counts { display: flex; align-items: baseline; justify-content: center; gap: 9px; } .count { color: var(--dim); font-size: 18px; } .streak { padding-right: 10px; }
 .stage { position: relative; container-type: size; display: grid; place-items: center; align-content: center; transition: opacity .3s; }
 .disc { position: relative; container-type: size; width: min(100cqw - 56px, 100cqh - 34px, 470px); aspect-ratio: 1; perspective: 1300px; margin-bottom: 26px; }
 .flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .68s cubic-bezier(.35, .1, .2, 1); }

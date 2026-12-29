@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanTitle, clueText, dedupeKey, kindOf, norm, sameArtist, sameSong, sameTitle, splitTitle } from '../js/text.js';
 import { chances, countDecades, decadeName, decadeOf, dedupe, draw, shares } from '../js/pool.js';
+import { HITS } from '../js/hitdata.js';
+import { hitKey, hitQueries, isPack, packId, packName, pickHit } from '../js/hits.js';
 import { asks, choices, diffOf, isOver, keeps, newRound, position, recap, verdict } from '../js/game.js';
 import { MusicBrainz, decide, isrcYear, pickByIsrc, pickEarlier, resolveYears } from '../js/years.js';
 import { parseLinks, toTrack, validClientId } from '../js/spotify.js';
@@ -122,6 +124,28 @@ test('Kein Song doppelt, bis der Pool durch ist, auch über mehrere Runden', () 
   const pool = skewed(), played = new Set(), rnd = seeded(5);
   for (let i = 0; i < pool.length; i++) { const p = draw(pool.filter((e) => !played.has(e.k)), { random: rnd, balance: 1 }); assert.ok(p && !played.has(p.k)); played.add(p.k); }
   assert.equal(played.size, pool.length); assert.equal(draw([], {}), null);
+});
+// 100 Songs aus zwei Playlists, dazu je 10 Hits aus zwei Jahrzehnten
+const mixed = () => [...Array.from({ length: 100 }, (_, i) => ({ k: `e${i}`, year: 1950 + (i % 70), song: { in: [i < 80 ? 'a' : 'b'] } })), ...Array.from({ length: 20 }, (_, i) => ({ k: `h${i}`, year: (i % 2 ? 1980 : 2000) + (i % 10), song: { in: [i % 2 ? 'hits-1980' : 'hits-2000'] } }))].map((x) => ({ ...x, in: x.song.in }));
+test('Anteil Hits: 30 % heißt 30 % Hits, gleich verteilt auf die Jahrzehnte, der Rest wie bisher auf die Playlists', () => {
+  const pool = mixed(); for (const share of [0.1, 0.3, 0.6, 0.9]) {
+    const { lists } = chances(pool, { even: 1, balance: 0.5, share }); assert.ok(Math.abs(lists.get('hits-1980') + lists.get('hits-2000') - share) < 1e-9); assert.ok(Math.abs(lists.get('hits-1980') - lists.get('hits-2000')) < 1e-9); assert.ok(Math.abs(lists.get('a') - lists.get('b')) < 1e-9);
+    let n = 0; const N = 6000; for (let i = 0; i < N; i++) if (isPack(draw(pool, { even: 0.8, balance: 1, share }).in[0])) n++; assert.ok(Math.abs(n / N - share) < 0.035, `${share}: ${n / N}`);
+  }
+  // Ist eine Seite leer oder durchgespielt, übernimmt die andere.
+  assert.ok(isPack(draw(pool.filter((x) => isPack(x.in[0])), { share: 0.1 }).in[0])); assert.ok(!isPack(draw(pool.filter((x) => !isPack(x.in[0])), { share: 0.9 }).in[0]));
+});
+test('Hitlisten: acht Jahrzehnte, je mindestens 100, keine doppelt, Jahr passt, nichts Weihnachtliches', () => {
+  assert.deepEqual(Object.keys(HITS).map(Number), [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020]); const seen = new Set();
+  for (const [d, list] of Object.entries(HITS)) { assert.ok(list.length >= 100); assert.equal(packName(d), `Hits ${decadeName(+d)}`); assert.equal(packId(d), `hits-${d}`); for (const hit of list) { assert.equal(hit.length, 3); assert.ok(hit[0] && hit[1] && Math.floor(hit[2] / 10) * 10 === +d, hit.join()); const k = `${norm(hit[0])}|${norm(hit[1])}`; assert.ok(!seen.has(k), k); seen.add(k); assert.ok(!/christmas|weihnacht|santa claus/i.test(hit[0]), hit[0]); assert.ok(hitQueries(hit).every((q) => q.length < 200 && !/["()]/.test(q))); } }
+});
+test('Den richtigen Treffer aus der Suche nehmen: Original statt Karaoke, Live, Cover oder Sampler', () => {
+  const t = (id, name, artist, year, more = {}) => ({ id, name, duration_ms: 2e5, artists: [{ name: artist }], external_ids: { isrc: 'DEXX18400001' }, album: { name: 'Album', album_type: 'album', release_date: `${year}-01-01` }, ...more }), hit = ['Major Tom (völlig losgelöst)', 'Peter Schilling', 1983];
+  const best = t('gut', 'Major Tom (Völlig losgelöst)', 'Peter Schilling', 1983); assert.equal(pickHit(hit, [t('kar', 'Major Tom (Karaoke Version)', 'Peter Schilling', 1983), t('liv', 'Major Tom - Live', 'Peter Schilling', 1984), t('cov', 'Major Tom', 'Party Band', 1983), t('sam', 'Major Tom (Völlig losgelöst)', 'Peter Schilling', 2015, { album: { name: 'Best of 80s', album_type: 'compilation', release_date: '2015' } }), best]).id, 'gut');
+  assert.equal(pickHit(hit, [t('cov', 'Major Tom', 'Party Band', 1983)]), null); assert.equal(pickHit(hit, []), null); assert.equal(pickHit(hit, [{ ...best, is_playable: false }]), null); assert.equal(hitKey(hit), 'Major Tom (völlig losgelöst)|Peter Schilling'); assert.match(hitQueries(hit)[0], /^track:Major Tom artist:Peter Schilling$/);
+});
+test('Jahr eines Hits: nie später als in den Charts, früher darf MusicBrainz sagen', () => {
+  const t = { title: 'Nummer', artists: ['Wer'], isrc: '', shownYear: 2005, chart: 1984 }; assert.deepEqual([decide(t, null, null).year, decide(t, { year: 1990, n: 3 }, null).year, decide(t, { year: 1983, n: 9 }, { year: 1983, n: 9, sure: true }).year], [1984, 1984, 1983]); assert.equal(decide({ ...t, shownYear: 1984 }, null, null).flag, null);
 });
 test('Jahrzehnt-Namen', () => { assert.equal(decadeName(1980), '80er'); assert.equal(decadeName(2000), '2000er'); assert.equal(decadeName(2010), '2010er'); });
 

@@ -8,7 +8,7 @@ export const verdict = (diff) => (diff == null ? 'Ohne Tipp' : diff === 0 ? 'Gen
 export const keeps = ({ guess, year, artist, title }) => { const d = diffOf(guess, year); return !!artist || !!title || (d != null && d <= NEAR); };
 
 // mode „year“: Jahr raten. mode „title“: nur Titel und/oder Künstler (ask), Antwort per „gewusst“ oder aus 4 (how).
-export const newRound = ({ mode = 'year', ask = 'both', how = 'knew', sel, size, streak = 0 }) => ({ mode, ask, how, sel, size, items: [], phase: 'play', cur: null, start: streak, longest: 0, at: Date.now(), ms: 0 });
+export const newRound = ({ mode = 'year', ask = 'both', how = 'knew', sel, size, streak = 0 }) => ({ mode, ask, how, sel, size, items: [], phase: 'play', cur: null, start: streak, streak, longest: 0, at: Date.now(), ms: 0 });
 export const asks = (round) => (round.mode === 'title' && round.ask !== 'both' ? [round.ask] : ['title', 'artist']);
 
 const answerOf = (song, what) => (what === 'title' ? splitTitle(song.title).base : song.artists[0]);

@@ -1,5 +1,5 @@
 // Start: Speicher laden, Rückkehr von Spotify behandeln, richtigen Bildschirm zeigen.
-import { S, boot } from './state.js';
+import { S, boot, rounds } from './state.js';
 import { button, fillScreen, h, lockZoom, sheet, toast, watchKeyboard, withLimit } from './ui.js';
 import { explain } from './errors.js';
 import { finishLogin, redirectUri } from './spotify.js';
@@ -8,6 +8,7 @@ import { go, here } from './nav.js';
 import { resumeHeart } from './heart.js';
 import { siftLists, syncLists } from './lists.js';
 import { warmUp } from './play.js';
+import { findHits } from './hunt.js';
 import './setup.js';
 import './statsview.js';
 
@@ -50,7 +51,7 @@ const workers = async () => {
     if (result === 'elsewhere') self.LOGIN_URL = url;
   }
   if (result === 'elsewhere') go('elsewhere', null, { replace: true });
-  else { go('home', null, { replace: true }); if (S.round && !stay && !error && (result !== 'denied' || local.get('pendingHeart'))) go('play'); }
+  else { go('home', null, { replace: true }); const inside = S.round && (S.round.done || rounds().length < 2 || local.get('inplay') === S.round.at); if (inside && !stay && !error && (result !== 'denied' || local.get('pendingHeart'))) go('play'); }
   if (error) problem(error);
   // Kam die Anmeldung vom Herz, wird der Song jetzt gemerkt.
   if (!(result === 'ok' || result === 'denied') || !(await resumeHeart(result === 'ok'))) {
@@ -62,6 +63,7 @@ const workers = async () => {
   // Auch mitten in der Runde: beim Öffnen und wenn ihr aus Spotify zurückkommt, wo ihr vielleicht gerade eine Playlist geändert habt.
   const sync = () => setTimeout(() => { if (document.visibilityState === 'visible') syncLists(); }, 4000); sync(); document.addEventListener('visibilitychange', sync);
   // Die Schrift für den Songtitel auf der Karte kommt sonst erst beim ersten Aufdecken und lässt das Bild springen.
+  setTimeout(findHits, 1500);
   document.fonts?.load('italic 500 20px Jost').catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
   workers().catch(() => {});

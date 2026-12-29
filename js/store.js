@@ -8,7 +8,7 @@ export const local = {
   get(k, fallback = null) {
     try { const v = localStorage.getItem(PRE + k); return v === null ? (ram.get(k) ?? fallback) : JSON.parse(v); } catch { return ram.get(k) ?? fallback; }
   },
-  set(k, v) { ram.set(k, v); try { localStorage.setItem(PRE + k, JSON.stringify(v)); } catch { /* Speicher voll: läuft im Arbeitsspeicher weiter */ } },
+  set(k, v) { ram.set(k, v); try { localStorage.setItem(PRE + k, JSON.stringify(v)); return true; } catch { return false; /* Speicher voll: läuft im Arbeitsspeicher weiter */ } },
   del(k) { ram.delete(k); try { localStorage.removeItem(PRE + k); } catch { /* egal */ } },
   wipe() { ram.clear(); try { Object.keys(localStorage).filter((k) => k.startsWith(PRE)).forEach((k) => localStorage.removeItem(k)); } catch { /* egal */ } },
 };

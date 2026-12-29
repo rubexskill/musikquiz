@@ -25,6 +25,7 @@ export const explain = (e) => {
     stray: ['Spotify spielt etwas anderes', 'Es drängelt sich immer wieder ein fremder Song dazwischen. Schaltet in Spotify „Autoplay“ aus und leert dort die Warteschlange.', 'retry', 'Nochmal versuchen'],
     editorial: ['Diese Playlist gehört Spotify', 'Von Spotify erstellte Playlists darf keine App lesen. Trick: In Spotify auf „…“ tippen, „Zu anderer Playlist hinzufügen“ wählen und die Kopie hier einfügen.', null, null],
     missing: ['Playlist nicht lesbar', 'Sie ist privat, gelöscht oder der Link ist unvollständig. Bei fremden privaten Playlists hilft: in eine eigene Playlist kopieren.', null, null],
+    search: ['Spotify-Suche gesperrt', 'Spotify lässt die App gerade nicht nach Songs suchen. Neue Hits kommen deshalb nicht dazu. Eure Playlists laufen normal weiter.', 'retry', 'Nochmal versuchen'],
     link: ['Das ist kein Playlist-Link', 'In Spotify: Playlist öffnen, „Teilen“, „Link kopieren“.', null, null],
     shortlink: ['Kurzlink', 'Kurzlinks von spotify.link kann die App nicht öffnen. Öffnet den Link einmal im Browser und kopiert die lange Adresse, die mit open.spotify.com beginnt.', null, null],
     empty: ['Keine Songs gefunden', 'In dieser Playlist sind keine abspielbaren Songs (Podcasts und lokale Dateien zählen nicht).', null, null],

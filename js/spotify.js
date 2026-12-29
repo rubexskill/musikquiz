@@ -171,6 +171,11 @@ export const toTrack = (it) => {
 
 // Mit „market“ sagt Spotify zu jedem Song, ob er im Land des Kontos läuft (is_playable).
 const HERE = { market: 'from_token' };
+// Suche nach Songs, für die Hit-Pakete. Im Personal-Tarif gibt es höchstens 10 Treffer je Anfrage (Stand Dezember 2026).
+export const searchTracks = async (q) => {
+  const query = { q, type: 'track', limit: 10 }, ask = (more) => api('GET', '/search', { query: { ...query, ...more }, timeout: 9000 });
+  return ((await ask(HERE).catch((e) => { if (e.status !== 400) throw e; return ask({}); }))?.tracks?.items ?? []).filter(Boolean);
+};
 // Angeblich fast alles gesperrt? Dann stimmt eher die Auskunft nicht. Lieber beim Abspielen merken, als die Playlist zu leeren.
 const believe = (ids, n) => new Set(ids.length > 4 && ids.length > n * 0.8 ? [] : ids);
 // Nur nachsehen, welche Songs einer Playlist hier nicht laufen.

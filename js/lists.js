@@ -1,12 +1,15 @@
 // Bibliothek: alle Playlists, Auswahl per Häkchen, Sets, Mischen. Dazu Songs, Jahre prüfen und Verlauf.
-import { chances, countDecades, decadeOf } from './pool.js';
-import { S, setOff, checkYears, deleteSet, dropList, evenOf, editList, exclude, fixYear, emit, comesFrom, forgetSongs, isJobOf, job, keepList, lastYear, live, nameOf, on, renameSet, saveAsSet, saveSel, selName, songsOf, suggest, takeRound, toggleList, choose, useSet, yearOf } from './state.js';
-import { button, confirmSheet, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
+import { chances, countDecades, decadeName, decadeOf } from './pool.js';
+import { S, setOff, aim, filled, openHits, packOf, progressOf, rounds, shareOf, sources, toggleHits, topOf, checkYears, deleteSet, dropList, evenOf, editList, exclude, fixYear, emit, comesFrom, forgetSongs, isJobOf, job, keepList, lastYear, nameOf, on, renameSet, roundName, saveAsSet, saveSel, selName, songsOf, suggest, takeRound, toggleList, choose, useSet, yearOf } from './state.js';
+import { button, confirmSheet, errorCard, h, icon, iconButton, put, segmented, sheet, tick, toast, withLimit } from './ui.js';
 import { back, go, here, screen } from './nav.js';
 import { db } from './store.js';
 import { login, myPlaylists, parseLinks, playlistHead, readPlaylist, signedIn, unplayable } from './spotify.js';
 import { norm, splitTitle } from './text.js';
 import { AppError, explain } from './errors.js';
+import { HITS } from './hitdata.js';
+import { packId, packName } from './hits.js';
+import { findHits, hunt } from './hunt.js';
 import { card } from './card.js';
 import { fromText, songSheet, yearSheet } from './detail.js';
 
@@ -102,9 +105,9 @@ const mixer = () => {
   // Vorschau: wie oft jede Playlist und jedes Jahrzehnt ungefähr drankommt. Rechnet mit denselben Regeln wie das Ziehen.
   const paintBars = () => {
     const sel = S.sel, end = lastYear(sel), all = songsOf(sel).filter((s) => !S.excluded.has(s.k) && !yearOf(s).none).map((s) => ({ year: yearOf(s).year, in: s.in }));
-    const inside = all.filter((e) => e.year >= sel.from && e.year <= sel.to), odds = chances(inside, { even: evenOf(sel) / 100, balance: sel.balance / 100 }), share = odds.decades, counts = countDecades(all);
+    const inside = all.filter((e) => e.year >= sel.from && e.year <= sel.to), odds = chances(inside, { even: evenOf(sel) / 100, balance: sel.balance / 100, share: sources(sel).share }), share = odds.decades, counts = countDecades(all);
     const most = Math.max(...odds.lists.values(), 0.01);
-    put(parts, S.lists.filter((l) => sel.lists.includes(l.id)).map((l) => { const p = odds.lists.get(l.id) ?? 0; return h('div', { class: `part ${p ? '' : 'off'}`, vars: { '--h': p / most } }, h('span', {}, nameOf(l)), h('b', {}, `${p > 0 && p < 0.01 ? '<1' : Math.round(p * 100)} %`), h('i')); }));
+    put(parts, [...S.lists.filter((l) => sel.lists.includes(l.id)), ...sel.hits.map((d) => ({ id: packId(d), name: packName(d) }))].map((l) => { const p = odds.lists.get(l.id) ?? 0; return h('div', { class: `part ${p ? '' : 'off'}`, vars: { '--h': p / most } }, h('span', {}, nameOf(l)), h('b', {}, `${p > 0 && p < 0.01 ? '<1' : Math.round(p * 100)} %`), h('i')); }));
     const top = Math.max(...share.values(), 0.01), first = Math.min(1950, ...Object.keys(counts).map(Number)), list = [];
     for (let d = first; d <= decadeOf(now); d += 10) list.push(h('div', { class: `bar-d d${Math.max(1950, d)} ${share.has(d) ? '' : 'off'}`, vars: { '--h': (share.get(d) ?? 0) / top }, title: plural(counts[d] ?? 0, 'Song', 'Songs') }, h('i'), h('span', {}, String(d % 100).padStart(2, '0'))));
     put(bars, list);
@@ -123,19 +126,44 @@ const mixer = () => {
     const leveled = (name, el1, low) => h('div', { class: 'field' }, h('div', { class: 'split' }, h('span', {}, name)), el1, h('div', { class: 'split tiny' }, h('span', {}, low), h('span', {}, 'Alle gleich oft')));
     put(el, h('h2', {}, 'Mischen'), bars,
       h('div', { class: 'field' }, h('div', { class: 'split' }, h('span', {}, 'Zeitraum'), h('span', {}, range, ' · ', amount)), two),
-      sel.lists.length > 1 && [leveled('Playlists ausgleichen', level('Playlists ausgleichen', () => evenOf(sel), (v) => { sel.even = v; }), 'Nach Songanzahl'), parts],
+      sel.lists.length > 1 && leveled('Playlists ausgleichen', level('Playlists ausgleichen', () => evenOf(sel), (v) => { sel.even = v; }), 'Nach Songanzahl'), sel.lists.length + sel.hits.length > 1 && parts,
       leveled('Jahrzehnte ausgleichen', level('Jahrzehnte ausgleichen', () => sel.balance, (v) => { sel.balance = v; }), 'Wie in der Playlist'));
     paintBars();
   };
   return { el, paint, bars: () => bars && !el.hidden && paintBars() };
 };
 
+// ---- Bekannte Hits: Jahrzehnte antippen, Anzahl wählen, Anteil einstellen ----
+const hitBox = (onSlide) => {
+  const el = h('section', { class: 'hitbox' }), news = h('div', { class: 'hitnews' });
+  const paintNews = () => {
+    const sel = S.sel, open = openHits(sel).length, all = sources(sel).packs.reduce((n, d) => { const p = packOf(d, topOf(sel)); return n + p.ids.length + p.open.length; }, 0), end = lastYear(sel), out = sel.hits.filter((d) => d + 9 < sel.from || d > end);
+    put(news, hunt.status === 'stopped' && open ? errorCard(hunt.error, { login: () => login(), settings: () => go('settings'), retry: () => { hunt.status = 'idle'; paintNews(); findHits(); } })
+      : open > 0 && [h('p', { class: 'dimtext' }, hunt.status === 'waiting' ? 'Spotify antwortet gerade nicht. Die Suche geht von selbst weiter.' : `Hits werden bei Spotify gesucht: ${all - open} von ${all}. Ihr könnt schon losspielen.`), h('progress', { max: all || 1, value: all - open })],
+    out.length > 0 && h('p', { class: 'dimtext' }, `${out.map(decadeName).join(', ')}: außerhalb eures Zeitraums, kommt nicht dran.`));
+  };
+  const paint = () => {
+    const sel = S.sel, bubble = h('b', { class: 'pctval' }, `${shareOf(sel)} %`);
+    const slider = h('input', { type: 'range', class: 'one', min: '0', max: '100', step: '5', value: String(shareOf(sel)), 'aria-label': 'Anteil Hits', oninput: (e) => { sel.share = +e.target.value; bubble.textContent = `${sel.share} %`; slider.style.setProperty('--b', sel.share / 100); onSlide(); }, onchange: () => saveSel() }); slider.style.setProperty('--b', shareOf(sel) / 100);
+    put(el, h('div', {}, h('h2', {}, 'Bekannte Hits'), h('p', { class: 'dimtext' }, 'Aus deutschen und internationalen Jahrescharts.')),
+      h('div', { class: 'chips decs', role: 'group', 'aria-label': 'Hits aus diesen Jahrzehnten' }, Object.keys(HITS).map(Number).map((d) => { const on1 = sel.hits.includes(d); return h('button', { type: 'button', class: `chip dec d${d} ${on1 ? 'on' : ''}`, 'aria-pressed': on1, 'aria-label': packName(d), onclick: () => { toggleHits(d); tick(); } }, h('span', {}, decadeName(d))); })),
+      sel.hits.length > 0 && h('div', { class: 'field' }, h('span', { class: 'lab' }, 'Wie viele je Jahrzehnt'), segmented([[10, '10'], [25, '25'], [50, '50'], [0, 'Alle']], topOf(sel), (v) => { sel.top = v; saveSel(); }, 'Hits je Jahrzehnt')),
+      sel.hits.length > 0 && sel.lists.length > 0 && h('div', { class: 'field' }, h('span', { class: 'lab' }, 'Anteil Hits'), h('div', { class: 'slide' }, slider, bubble), h('div', { class: 'split tiny' }, h('span', {}, 'Nur Playlists'), h('span', {}, 'Nur Hits'))), news);
+    paintNews();
+  };
+  return { el, paint, paintNews };
+};
+
 // ---- Bibliothek ----
 screen('library', (arg) => {
-  takeRound();
-  const note = live() && h('p', { class: 'livenote' }, icon('notes', 22), h('span', {}, h('b', {}, 'Laufende Runde.'), ' Änderungen gelten ab dem nächsten Song. Schnur, Serie und Stand bleiben.'));
-  const lists = h('ul', { class: 'list pls' }), all = h('div', { class: 'split pick-all' }), sets = h('section', { class: 'sets' }), years = h('div', { class: 'yearbar' }), more = h('ul', { class: 'list' }), mix = mixer();
+  const tuning = aim(arg === 'round');
+  const note = tuning && h('p', { class: 'livenote' }, icon('notes', 22), h('span', {}, h('b', {}, `${roundName(S.round)}.`), ' Änderungen gelten ab dem nächsten Song. Schnur, Serie und Stand bleiben.'));
+  const lists = h('ul', { class: 'list pls' }), all = h('div', { class: 'split pick-all' }), sets = h('section', { class: 'sets' }), years = h('div', { class: 'yearbar' }), more = h('ul', { class: 'list' }), mix = mixer(), hits = hitBox(() => { mix.bars(); paintSum(); });
   const sum = h('span', { class: 'sum' }), done = button('Fertig', back, 'main');
+  const paintSum = () => {
+    const n = songsOf(S.sel).length, open = openHits(S.sel).length; done.disabled = !n && !open;
+    put(sum, n || open ? `${selName()}: ${plural(n + open, 'Song', 'Songs')}` : 'Noch nichts ausgewählt', tuning && (n || open) ? h('small', {}, `${progressOf({ ...S.round, sel: S.sel }).text} gespielt`) : null);
+  };
   const paintLists = () => {
     const picked = S.sel.lists, every = picked.length === S.lists.length;
     put(all, h('h2', {}, plural(S.lists.length, 'Playlist', 'Playlists')), S.lists.length > 1 && button(every ? 'Keine' : 'Alle auswählen', () => { choose(every ? [] : S.lists.map((l) => l.id)); tick(); }, 'small quiet'));
@@ -145,8 +173,8 @@ screen('library', (arg) => {
     const cur = S.sets.find((s) => s.id === S.sel.set);
     put(sets, h('div', { class: 'split' }, h('h2', {}, 'Sets'), cur && button('Bearbeiten', () => setSheet(cur), 'small quiet')),
       S.sets.length > 0 && h('div', { class: 'chips' }, S.sets.map((s) => h('button', { type: 'button', class: `chip set ${s === cur ? 'on' : ''}`, 'aria-pressed': s === cur, onclick: () => { useSet(s); tick(); } }, h('span', {}, s.name)))),
-      !cur && S.sel.lists.length > 0 && button('Auswahl als Set speichern', () => setSheet(), 'quiet'),
-      !S.sets.length && !S.sel.lists.length && h('p', { class: 'dimtext' }, 'Playlists anhaken und als Set merken, zum Beispiel „Party“.'));
+      !cur && filled(S.sel) && button('Auswahl als Set speichern', () => setSheet(), 'quiet'),
+      !S.sets.length && !filled(S.sel) && h('p', { class: 'dimtext' }, 'Playlists anhaken und als Set merken, zum Beispiel „Party“.'));
   };
   const paintYears = () => {
     if (!isJobOf(S.sel) || ['done', 'idle'].includes(job.status) || !job.total) { years.hidden = true; return; }
@@ -156,21 +184,21 @@ screen('library', (arg) => {
   const paintMore = () => {
     const songs = songsOf(S.sel); if (!songs.length) return put(more);
     const unsure = songs.filter((s) => yearOf(s).known && yearOf(s).flag === 'unsicher').length, out1 = songs.filter((s) => S.excluded.has(s.k)).length;
-    const link = (text, sub, to) => h('li', {}, h('button', { type: 'button', class: 'row', onclick: () => go(to) }, h('div', {}, h('b', {}, text), h('span', {}, sub)), icon('next', 20)));
+    const link = (text, sub, to) => h('li', {}, h('button', { type: 'button', class: 'row', onclick: () => go(to, tuning ? 'round' : null) }, h('div', {}, h('b', {}, text), h('span', {}, sub)), icon('next', 20)));
     put(more, link('Songs ansehen', `${plural(songs.length, 'Song', 'Songs')}${out1 ? `, ${out1} ausgeschlossen` : ''}. Verrät die Titel.`, 'songs'), link('Jahre prüfen', unsure ? `${unsure} unsicher` : 'Nichts Unsicheres', 'years'));
   };
   const paint = () => {
     el.classList.toggle('none', !S.lists.length);
-    if (!S.lists.length) { put(all); put(lists, h('li', { class: 'empty' }, h('p', {}, 'Hier sammelt ihr eure Playlists. Danach hakt ihr an, was gespielt wird.'), button('Playlist hinzufügen', addSheet, 'main'))); put(sets); put(more); mix.el.hidden = true; years.hidden = true; }
-    else { paintLists(); paintSets(); paintYears(); mix.paint(); paintMore(); }
-    const n = songsOf(S.sel).length; sum.textContent = n ? `${selName()}: ${plural(n, 'Song', 'Songs')}` : 'Noch nichts ausgewählt'; done.disabled = !n;
+    if (!S.lists.length) { put(all); put(lists, h('li', { class: 'empty' }, h('p', {}, 'Hier sammelt ihr eure Playlists. Danach hakt ihr an, was gespielt wird.'), button('Playlist hinzufügen', addSheet, 'main'))); }
+    else paintLists();
+    hits.paint(); paintSets(); paintYears(); mix.paint(); paintMore(); paintSum();
   };
-  const el = page('Playlists', [h('div', { class: 'col' }, note, all, lists), h('div', { class: 'col side' }, years, sets, mix.el, more)], iconButton('plus', 'Playlist hinzufügen', () => addSheet(), 'strong'), 'library');
+  const el = page('Playlists', [h('div', { class: 'col' }, note, all, lists), h('div', { class: 'col side' }, years, hits.el, sets, mix.el, more)], iconButton('plus', 'Playlist hinzufügen', () => addSheet(), 'strong'), 'library');
   el.append(h('footer', { class: 'foot sumfoot' }, sum, done));
-  let wait = 0;
-  const offs = [on('lists', () => { if (here() === 'library' && S.lists.length) { paintLists(); sum.textContent = songsOf(S.sel).length ? `${selName()}: ${plural(songsOf(S.sel).length, 'Song', 'Songs')}` : 'Noch nichts ausgewählt'; } }), on('sel', () => { if (here() === 'library') { paint(); checkYears(S.sel); } }), on('years', () => { paintYears(); wait ||= setTimeout(() => { wait = 0; if (here() === 'library') { mix.bars(); paintMore(); } }, 600); })];
-  el.leave = () => { offs.forEach((f) => f()); clearTimeout(wait); if (!S.sel.lists.length) takeRound(); }; // nichts angehakt: Die Runde behält ihre Playlists
-  paint(); checkYears(S.sel); freshCovers();
+  let wait = 0; const later = () => { wait ||= setTimeout(() => { wait = 0; if (here() === 'library') { if (mix.el.hidden) mix.paint(); else mix.bars(); paintMore(); } }, 600); };
+  const offs = [on('lists', () => { if (here() === 'library' && S.lists.length) { paintLists(); paintSum(); } }), on('hits', () => { if (here() === 'library') { hits.paintNews(); paintSum(); later(); } }), on('sel', () => { if (here() === 'library') { paint(); checkYears(S.sel); } }), on('years', () => { paintYears(); later(); })];
+  el.leave = () => { offs.forEach((f) => f()); clearTimeout(wait); if (tuning && !filled(S.sel)) takeRound(); }; // nichts angehakt: Die Runde behält ihre Playlists
+  paint(); checkYears(S.sel); findHits(); freshCovers();
   if (arg === 'add') { history.replaceState({ ...history.state, arg: null }, ''); queueMicrotask(addSheet); }
   return el;
 });
@@ -189,7 +217,7 @@ let syncing = false; const SYNC = 5 * 60000;
 export const syncLists = async () => {
   if (syncing || !signedIn()) return; syncing = true; let out = 0, fresh = 0, named = '';
   try {
-    const wanted = new Set([...(live()?.sel.lists ?? []), ...S.sel.lists]);
+    const wanted = new Set([...rounds().flatMap((r) => r.sel.lists), ...S.sel.lists]);
     for (const l of S.lists.filter((x) => wanted.has(x.id) && Date.now() - (x.synced ?? 0) > SYNC)) {
       const head = await playlistHead(l.id).catch((e) => { if (e.code === 'missing' || e.code === 'restricted') return null; throw e; });
       if (!S.lists.includes(l)) continue;
@@ -198,7 +226,7 @@ export const syncLists = async () => {
       const old = new Set([...l.ids, ...(l.off ?? [])]), now = new Set([...p.tracks, ...p.off].map((t) => t.id)), gone = [...old].filter((id) => !now.has(id)).length, added = [...now].filter((id) => !old.has(id)).length;
       await keepList(p, { select: false }); emit('lists'); if (gone || added) { out += gone; fresh += added; named = named ? 'Playlists' : `„${nameOf(l)}“`; }
     }
-    if (out || fresh) { checkYears(live()?.sel ?? S.sel); if (['home', 'library'].includes(here())) toast(`${named} abgeglichen: ${[fresh && `${fresh} neu`, out && `${out} entfernt`].filter(Boolean).join(', ')}`); }
+    if (out || fresh) { checkYears((here() === 'play' && S.round?.sel) || S.sel); if (['home', 'library'].includes(here())) toast(`${named} abgeglichen: ${[fresh && `${fresh} neu`, out && `${out} entfernt`].filter(Boolean).join(', ')}`); }
   } catch { /* beim nächsten Mal */ }
   syncing = false;
 };
@@ -229,7 +257,8 @@ const longList = (items, row, empty, { tag = 'ul', cls = 'list', step = 60 } = {
 const finder = (onFind) => h('label', { class: 'find' }, icon('search', 20), h('input', { type: 'search', placeholder: 'Suchen', 'aria-label': 'Suchen', autocomplete: 'off', enterkeyhint: 'search', oninput: (e) => onFind(norm(e.target.value)) }));
 const matches = (s, q) => !q || norm(`${s.title} ${(s.artists ?? []).join(' ')}`).includes(q);
 
-screen('songs', () => {
+screen('songs', (arg) => {
+  aim(arg === 'round');
   const all = songsOf(S.sel).slice().sort((a, b) => a.artists[0].localeCompare(b.artists[0], 'de') || a.title.localeCompare(b.title, 'de')), host = h('div');
   const row = (s) => {
     const y = yearOf(s), li = h('li'), draw = () => {
@@ -244,7 +273,8 @@ screen('songs', () => {
   show(''); return page('Songs', [finder(show), host]);
 });
 
-screen('years', () => {
+screen('years', (arg) => {
+  aim(arg === 'round');
   const body = h('div'), info = (s) => ({ s, y: yearOf(s) });
   const all = songsOf(S.sel).map(info).filter((x) => x.y.known), unsure = all.filter((x) => x.y.flag === 'unsicher'), off = all.filter((x) => x.y.flag === 'abweichend').sort((a, b) => Math.abs(b.y.year - b.s.shownYear) - Math.abs(a.y.year - a.s.shownYear)), fixed = all.filter((x) => x.y.fixed);
   const row = ({ s }) => {

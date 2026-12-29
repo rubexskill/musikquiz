@@ -4,7 +4,7 @@
 importScripts('version.js');
 const CACHE = `jahrgang-v${self.APP_VERSION}`;
 const FILES = ['./', 'version.js', 'manifest.webmanifest', 'css/app.css', 'css/cards.css', 'css/play.css', 'fonts/jost.woff2', 'fonts/jost-ext.woff2', 'fonts/jost-italic.woff2', 'icons/icon-180.png', 'icons/icon-192.png',
-  ...['app', 'card', 'deck', 'detail', 'dial', 'errors', 'fx', 'game', 'heart', 'line', 'lists', 'lyrics', 'nav', 'picture', 'play', 'player', 'pool', 'setup', 'spotify', 'state', 'stats', 'statsview', 'store', 'text', 'ui', 'years'].map((f) => `js/${f}.js`)];
+  ...['app', 'card', 'deck', 'detail', 'dial', 'errors', 'fx', 'game', 'heart', 'hitdata', 'hits', 'hunt', 'line', 'lists', 'lyrics', 'nav', 'picture', 'play', 'player', 'pool', 'setup', 'spotify', 'state', 'stats', 'statsview', 'store', 'text', 'ui', 'years'].map((f) => `js/${f}.js`)];
 
 const fill = async () => {
   const c = await caches.open(CACHE);

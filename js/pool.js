@@ -13,7 +13,8 @@ export const dedupe = (tracks) => {
     if (seen) {
       if (t.in) seen.in = [...new Set([...(seen.in ?? []), ...t.in])]; // steht in mehreren Playlists und zählt anteilig zu jeder
       // Die früheste bekannte Fassung hat meist das bessere Jahr und das Original-Cover.
-      if (t.shownYear && t.shownYear < (seen.shownYear || 9999)) Object.assign(seen, t, { k: seen.k, in: seen.in });
+      if (t.chart) seen.chart = Math.min(t.chart, seen.chart ?? 9999);
+      if (t.shownYear && t.shownYear < (seen.shownYear || 9999)) Object.assign(seen, t, { k: seen.k, in: seen.in, ...(seen.chart && { chart: seen.chart }) });
       byKey.set(k, seen); if (t.isrc) byIsrc.set(t.isrc, seen);
       continue;
     }
@@ -43,11 +44,16 @@ const byList = (pool) => {
   }
   return lists;
 };
-const listShares = (lists, balance) => even([...lists].map(([id, l]) => [id, l.n]), balance);
+// share: Anteil der Hit-Pakete, der Rest kommt aus den eigenen Playlists. Gibt es nur eins von beiden, bekommt es alles.
+export const isPack = (id) => String(id).startsWith('hits-');
+const listShares = (lists, balance, share) => {
+  const all = [...lists].map(([id, l]) => [id, l.n]), own = even(all.filter(([id]) => !isPack(id)), balance), packs = even(all.filter(([id]) => isPack(id)), 1), part = !packs.size ? 0 : !own.size ? 1 : share;
+  return new Map([...[...own].map(([id, x]) => [id, x * (1 - part)]), ...[...packs].map(([id, x]) => [id, x * part])]);
+};
 
 // Wie oft kommt jede Playlist und jedes Jahrzehnt ungefähr dran? Für die Vorschau unter „Mischen“.
-export const chances = (pool, { even: e = 0, balance = 1 } = {}) => {
-  const lists = byList(pool), share = listShares(lists, e), decades = new Map();
+export const chances = (pool, { even: e = 0, balance = 1, share: hits = 0.3 } = {}) => {
+  const lists = byList(pool), share = listShares(lists, e, hits), decades = new Map();
   for (const [id, p] of share) for (const [d, x] of shares(lists.get(id).decades, balance)) decades.set(d, (decades.get(d) ?? 0) + p * x);
   return { lists: share, decades };
 };
@@ -57,12 +63,12 @@ const pickBy = (weights, random) => {
   for (const [key, x] of weights) { r -= x; if (r < 0) return key; }
   return weights[weights.length - 1][0];
 };
-// Zieht einen Song: erst die Playlist (even), dann darin das Jahrzehnt (balance), dann den Song.
+// Zieht einen Song: erst Hits oder eigene Playlists (share), dann die Playlist (even), dann darin das Jahrzehnt (balance), dann den Song.
 // pool: [{k, year, in: [Playlists]}], nur Songs, die noch nicht dran waren. Ist eine Playlist durch, verteilt sich der Rest von selbst
 // auf die übrigen. recent: Jahrzehnte der letzten Songs. Mit Ausgleich kommt dasselbe Jahrzehnt seltener direkt hintereinander.
-export const draw = (pool, { even: e = 0, balance = 1, recent = [], random = Math.random } = {}) => {
+export const draw = (pool, { even: e = 0, balance = 1, share = 0.3, recent = [], random = Math.random } = {}) => {
   if (!pool.length) return null;
-  const lists = byList(pool), list = pickBy([...listShares(lists, e)], random), last = recent.slice(-3);
+  const lists = byList(pool), list = pickBy([...listShares(lists, e, share)], random), last = recent.slice(-3);
   const decade = pickBy([...shares(lists.get(list).decades, balance)].map(([d, x]) => [d, x * 0.45 ** (balance * last.filter((r) => r === d).length)]), random);
   return pickBy(pool.filter((s) => decadeOf(s.year) === decade && homes(s).includes(list)).map((s) => [s, 1 / homes(s).length]), random);
 };

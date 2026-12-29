@@ -16,10 +16,13 @@ const FILL = Array.from({ length: 74 }, (_, i) => [`Neuer Hit Nr. ${i + 1}`, `Ba
 const id = (n) => `aB3cD4eF5gH6iJ7kL8${String(n).padStart(4, '0')}`;
 const isrc = (n, y) => `DEXX1${String(y % 100).padStart(2, '0')}${String(n).padStart(5, '0')}`;
 const track = ([title, artist, orig, shown, land], n) => ({ orig, land, n, api: {
-  type: 'track', id: id(n), uri: `spotify:track:${id(n)}`, name: title, duration_ms: 200000 + n * 731, is_local: false, artists: [{ id: `ar${n}`, name: artist }],
+  type: 'track', id: id(n), uri: `spotify:track:${id(n)}`, name: title, duration_ms: 200000 + (n % 250) * 731, is_local: false, artists: [{ id: `ar${n}`, name: artist }],
   album: { id: `al${n}`, name: `${title} Album`, release_date: `${shown}-05-01`, images: [{ url: `https://i.scdn.co/image/${n}`, width: 640, height: 640 }, { url: `https://i.scdn.co/image/${n}`, width: 300, height: 300 }] },
   external_ids: { isrc: isrc(n, shown) }, external_urls: { spotify: `https://open.spotify.com/track/${id(n)}` } } });
 const ALL = [...SONGS, ...FILL].map(track);
+// Die bekannten Hits aus der App, als gäbe es sie alle bei Spotify. Nummern ab 1000, bei Spotify steht oft das Jahr eines Samplers.
+const HITS = require('node:fs').readFileSync(`${__dirname}/../js/hitdata.js`, 'utf8').split('\n').map((l) => / \| .* \| \d{4}$/.test(l) && !l.startsWith('//') && l.split(' | ')).filter(Boolean).map(([t, a, y], i) => track([t, a, +y, i % 3 ? +y : 2005, 'US'], 1000 + i));
+const EVERY = [...ALL, ...HITS], flat = (s) => s.toLowerCase().replace(/[([][^()[\]]*[)\]]/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ''), found = new Map(HITS.map((t) => [t, [flat(t.api.name) || t.api.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), t.api.artists[0].name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')]]));
 
 // Einfaches Cover als PNG: zwei weiche Farbflächen
 const cover = (n) => {
@@ -46,7 +49,7 @@ class World {
       twins: {}, linkedFrom: false, blocked: new Set(), stale: 0, before: null, secret: false, noMarket: false,
       // Autoplay: Ist ein Song zu Ende und nichts mehr da, spielt Spotify von selbst etwas Ähnliches weiter: selber Künstler, fast gleich
       // lang, aber in keiner Playlist. Dasselbe passiert, wenn ein Song hier gesperrt ist. order: was nach dem Song noch kommt.
-      autoplay: false, radio: 0, order: [],
+      autoplay: false, radio: 0, order: [], lost: new Set(),
     });
   }
   // Ein Song, wie ihn Spotify mit „market“ beschreibt: ausgetauscht oder gesperrt, falls nötig.
@@ -56,7 +59,7 @@ class World {
   }
   // Legt für einen Song eine zweite Ausgabe an, wie sie Spotify beim Relinking liefert.
   relink(t, change = {}) { return (this.twins[t.api.id] = { ...t.api, id: `zZ${t.api.id.slice(2)}`, uri: `spotify:track:zZ${t.api.id.slice(2)}`, ...change }); }
-  item(uri) { const nr = uri.split(':')[2]; return this.twins[nr] ?? ALL.find((t) => t.api.id === nr)?.api ?? Object.values(this.twins).find((t) => t.id === nr); }
+  item(uri) { const nr = uri.split(':')[2]; return this.twins[nr] ?? EVERY.find((t) => t.api.id === nr)?.api ?? Object.values(this.twins).find((t) => t.id === nr); }
   // Ein fremder Song vom Autoplay
   stray(like = this.player.item, change = {}) { const n = ++this.radio, nr = `rAdio${String(n).padStart(17, '0')}`; return { ...like, id: nr, uri: `spotify:track:${nr}`, name: `Fremder Radiohit ${n}`, duration_ms: like.duration_ms + 900, external_ids: { isrc: `GBFRE99${String(n).padStart(5, '0')}` }, external_urls: { spotify: `https://open.spotify.com/track/${nr}` }, ...change }; }
   // Was seit dem letzten Blick passiert ist: Song zu Ende, dann Wiederholung, der nächste aus dem Startbefehl oder Autoplay.
@@ -106,9 +109,16 @@ class World {
       const market = u.searchParams.get('market'); if (market && this.noMarket) return err(400, 'Invalid market code');
       return json(200, { total: l.items.length, limit: lim, offset: off, next: off + lim < l.items.length ? 'mehr' : null, items: l.items.slice(off, off + lim).map((t) => (t && t.wrap ? t.wrap : { is_local: !!t?.is_local, item: market ? this.here(t) : t })) });
     }
+    // Suche: höchstens 10 Treffer je Anfrage. lost: Titel, die es bei Spotify nicht gibt.
+    if (p === '/search') {
+      if ((+u.searchParams.get('limit') || 5) > 10) return err(400, 'Invalid limit');
+      const [, title, artist] = /^track:(.*) artist:(.*)$/.exec(u.searchParams.get('q')) ?? [], t = title && HITS.find((x) => { const [a, b] = found.get(x); return a === flat(title) && b.startsWith(flat(artist)); });
+      const fake = t && { ...t.api, id: `kAra${t.api.id.slice(4)}`, name: `${t.api.name} (Karaoke Version)`, artists: [{ name: 'Karaoke Stars' }] };
+      return json(200, { tracks: { items: t && !this.lost.has(t.api.name) ? [fake, { ...t.api, is_playable: true }] : [], total: t ? 2 : 0 } });
+    }
     const one = /^\/tracks\/([^/]+)$/.exec(p);
     if (one && this.player.item?.id === one[1] && /^rAdio/.test(one[1])) return json(200, this.player.item);
-    if (one) { const t = ALL.find((x) => x.api.id === one[1])?.api ?? Object.values(this.twins).find((x) => x.id === one[1]); return this.secret || !t ? err(404, 'Not found') : json(200, u.searchParams.get('market') ? this.here(t) : t); }
+    if (one) { const t = EVERY.find((x) => x.api.id === one[1])?.api ?? Object.values(this.twins).find((x) => x.id === one[1]); return this.secret || !t ? err(404, 'Not found') : json(200, u.searchParams.get('market') ? this.here(t) : t); }
     if (p === '/me/player/devices') return json(200, { devices: this.devices });
     if (p === '/me/player' && m === 'GET' && this.before && Date.now() < this.before.until) return json(200, { ...this.before.player, progress_ms: this.before.player.progress_ms + Date.now() - this.before.player.at, device: this.devices[0] });
     if (p === '/me/player' && m === 'GET') return this.player.item ? json(200, { ...this.player, is_playing: this.player.is_playing && Date.now() >= this.player.at, progress_ms: this.progress(), device: this.devices.find((d) => d.is_active) ?? this.devices[0] }) : route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
@@ -153,10 +163,10 @@ class World {
     if (this.mbDelay) await new Promise((r) => setTimeout(r, this.mbDelay));
     const send = (b) => route.fulfill({ status: 200, headers: head, contentType: 'application/json', body: JSON.stringify(b) });
     const ar = /\/artist\/mb(\d+)/.exec(u.pathname);
-    if (ar) return send({ id: `mb${ar[1]}`, country: ALL[+ar[1]].land, genres: [{ name: 'pop rock', count: 3 }] });
+    if (ar) return send({ id: `mb${ar[1]}`, country: EVERY.find((t) => t.n === +ar[1]).land, genres: [{ name: 'pop rock', count: 3 }] });
     const query = u.searchParams.get('query'), found = [];
-    for (const t of ALL) {
-      const code = t.api.external_ids.isrc; if (this.unknown.has(t.n)) continue;
+    for (const t of EVERY) {
+      const code = t.api.external_ids.isrc; if (this.unknown.has(t.n) || (t.n >= 1000 && !query.includes(code) && ALL.some((x) => x.api.artists[0].name === t.api.artists[0].name))) continue;
       const rec = (year, extra) => ({ id: `r${t.n}${year}`, title: t.api.name.replace(/ - .*/, ''), 'artist-credit': [{ name: t.api.artists[0].name, artist: { id: `mb${t.n}`, name: t.api.artists[0].name } }], 'first-release-date': String(year), releases: Array.from({ length: 5 }, () => ({ status: 'Official', date: String(year), 'release-group': { 'primary-type': 'Album' } })), ...extra });
       if (query.includes(code)) found.push(rec(t.n % 2 ? t.orig : +t.api.album.release_date.slice(0, 4), { isrcs: [code] }));
       else { const to = new RegExp(`recording:"[^"]*" AND artist:"${t.api.artists[0].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" AND firstreleasedate:\\[1900 TO (\\d+)\\]`).exec(query); if (to && t.orig <= +to[1]) found.push(rec(t.orig, {})); }
@@ -171,7 +181,7 @@ class World {
     this.lyricCalls.push({ url: u.pathname + u.search, client: q.headers()['lrclib-client'] });
     if (this.lyricsDown) return route.abort('connectionfailed');
     const send = (status, b) => route.fulfill({ status, headers: head, contentType: 'application/json', body: JSON.stringify(b) });
-    const t = ALL.find((x) => x.api.name.startsWith(u.searchParams.get('track_name')) && x.api.artists[0].name === u.searchParams.get('artist_name')), kind = this.lyrics[t?.n] ?? this.lyrics.all ?? 'synced', list = u.pathname.endsWith('/search');
+    const t = EVERY.find((x) => x.api.name.startsWith(u.searchParams.get('track_name')) && x.api.artists[0].name === u.searchParams.get('artist_name')), kind = this.lyrics[t?.n] ?? this.lyrics.all ?? 'synced', list = u.pathname.endsWith('/search');
     if (!t || kind === 'none') return list ? send(200, []) : send(404, { name: 'TrackNotFound', statusCode: 404 });
     const secs = Math.round(t.api.duration_ms / 1000), words = Array.from({ length: Math.floor(secs / 4) }, (_, i) => (i % 11 === 10 ? '' : ['Das hier ist nur eine Probezeile', 'La la la, wir singen mit', 'Die Platte dreht sich weiter durch die lange Nacht', 'Noch einmal von vorn'][i % 4] + ` (${i + 1})`));
     const at = (x) => `[${String(Math.floor(x / 60)).padStart(2, '0')}:${(x % 60).toFixed(2).padStart(5, '0')}]`;
@@ -222,4 +232,4 @@ const guess = async (page, year) => {
   await page.locator('.dial-rail').evaluate((el, y) => { const from = +el.getAttribute('aria-valuemin'); el.dispatchEvent(new Event('touchstart')); el.scrollTo({ left: (y - from) * 22, behavior: 'instant' }); }, year);
   await page.waitForFunction((y) => document.querySelector('.number').textContent === String(y), year);
 };
-module.exports = { World, ALL, SONGS, SIZES, APP, ORIGIN, CLIENT, LINK, asApp, signIn, addPlaylist, home, begin, ready, guess, track };
+module.exports = { World, ALL, HITS, EVERY, SONGS, SIZES, APP, ORIGIN, CLIENT, LINK, asApp, signIn, addPlaylist, home, begin, ready, guess, track };

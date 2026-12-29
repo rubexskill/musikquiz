@@ -11,7 +11,7 @@ const test = base.extend({
 });
 // Zustand der laufenden Runde und des aktuellen Songs, wie ihn die App gespeichert hat.
 const round = (page) => page.evaluate(() => JSON.parse(localStorage['jahrgang.round'] ?? 'null'));
-const current = async (page) => { let r; await expect.poll(async () => (r = await round(page))?.cur?.id).toBeTruthy(); return M.ALL.find((t) => t.api.id === r.cur.id); };
+const current = async (page) => { let r; await expect.poll(async () => (r = await round(page))?.cur?.id).toBeTruthy(); return M.EVERY.find((t) => t.api.id === r.cur.id); };
 const tap = (page, name) => page.getByRole('button', { name, exact: true }).tap();
 // Runde vorzeitig beenden: Knopf, dann einmal bestätigen.
 const finish = async (page) => { await tap(page, 'Runde beenden'); await tap(page, 'Beenden und zurückblicken'); };
