@@ -1,5 +1,5 @@
 // Lyrics von LRCLIB, wenn es geht mitlaufend. Sie werden nur zum Anzeigen geladen und nirgends gespeichert.
-import { h, iconButton, put, button } from './ui.js';
+import { h, iconButton, put, button, withLimit } from './ui.js';
 import { norm, sameArtist, sameTitle, splitTitle } from './text.js';
 import { pref, setPref } from './state.js';
 
@@ -79,7 +79,9 @@ export const lyricsView = ({ where, isPlaying, seek }) => {
   const move = (d) => { setPref('lag', Math.max(-5000, Math.min(5000, lag() + d))); paintLag(); follow(false); };
   const load = async (s) => {
     song = s; now = -2; letGo(); clearTimeout(timer); message(h('p', {}, 'Lyrics werden geladen …'));
-    let r; try { r = await findLyrics(s); } catch { r = { kind: 'error' }; }
+    const search = findLyrics(s); let r;
+    try { r = await withLimit(search, 14000, new Error('Lyrics')); }
+    catch { r = { kind: 'error' }; search.then(() => { if (song === s && !gone && el.classList.contains('still') && !lines) load(s); }, () => {}); } // kommt der Text doch noch, wird er gezeigt
     if (song !== s || gone) return;
     if (r.kind === 'none') return message(h('p', {}, 'Keine Lyrics gefunden'));
     if (r.kind === 'instrumental') return message(h('p', {}, 'Instrumental, hier singt niemand'));

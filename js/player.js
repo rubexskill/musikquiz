@@ -6,7 +6,7 @@ import { api } from './spotify.js';
 import { local } from './store.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let lastOk = 0, repeatBefore = null, order = 0, loops = false;
+let lastOk = 0, armed = false, order = 0, loops = false, quiet = false;
 
 export const isPad = () => /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 export const thisDevice = () => (isPad() ? 'dieses iPad' : /iPhone|iPod/.test(navigator.userAgent) ? 'dieses iPhone' : 'dieses Gerät');
@@ -36,8 +36,8 @@ const findDevice = async () => {
 export const ready = () => findDevice().then(() => true, () => false);
 export const forget = () => { local.del('lastDevice'); lastOk = 0; };
 
-let going = null; // der Startbefehl, der gerade unterwegs ist
-const start = (d, body) => (going = api('PUT', '/me/player/play', { query: d ? { device_id: d.id } : undefined, body }));
+let going = null; // der Startbefehl, der gerade unterwegs ist. Befehle gehen nie gleichzeitig raus: Im langsamen Netz überholen sie sich sonst.
+const start = (d, body) => { const p = api('PUT', '/me/player/play', { query: d ? { device_id: d.id } : undefined, body }); going = p.catch(() => {}); return p; };
 const sameSong = (s, track) => !!s?.item && (s.item.id === track.id || s.item.uri === track.uri || s.item.name === track.title);
 // Schaut nach, bis Spotify wirklich spielt. Rückgabe: Stand, null (nichts zu hören) oder undefined (abgebrochen oder unbekannt).
 const heard = async (mine, waits) => {
@@ -52,7 +52,8 @@ const heard = async (mine, waits) => {
 
 // Spielt genau einen Song. Findet das Gerät selbst und versucht es einmal gründlich neu.
 export const play = async (track, positionMs = 0) => {
-  const mine = ++order, body = { uris: [track.uri], position_ms: Math.max(0, Math.round(positionMs)) };
+  const mine = ++order, body = { uris: [track.uri], position_ms: Math.max(0, Math.round(positionMs)) }; quiet = false;
+  await going; if (mine !== order) return undefined; // schnell weitergetippt: Nur der letzte Song wird gestartet
   const fresh = Date.now() - lastOk > 120000;
   try {
     await start(local.get('device'), body);
@@ -81,8 +82,9 @@ export const play = async (track, positionMs = 0) => {
   }
   lastOk = Date.now();
   // Song wiederholen, sonst spielt Spotify danach von selbst etwas anderes. Am Ende stellen wir es zurück.
-  if (repeatBefore === null) {
-    repeatBefore = s?.repeat_state ?? 'off';
+  // Was vorher eingestellt war, steht im Speicher: iOS beendet die App manchmal mitten in der Runde.
+  if (!armed) {
+    armed = true; if (local.get('repeat') === null) local.set('repeat', (s ?? await state().catch(() => null))?.repeat_state ?? 'off');
     loops = await api('PUT', '/me/player/repeat', { query: { state: 'track' } }).then(() => true, () => false);
   }
   return sameSong(s, track) ? s : undefined;
@@ -95,12 +97,12 @@ export const drop = () => { order++; };
 export const state = async () => { const s = await api('GET', '/me/player'); if (s) { remember(s.device); if (s.repeat_state) loops = s.repeat_state === 'track'; } return s; };
 export const seek = (ms) => { order++; return api('PUT', '/me/player/seek', { query: { position_ms: Math.max(0, Math.round(ms)) } }); };
 export const pause = async () => {
-  order++;
+  order++; quiet = true;
   // Ist der Startbefehl noch unterwegs, muss die Pause danach ankommen, sonst spielt es trotzdem los.
-  if (going) await Promise.race([going.catch(() => {}), sleep(3000)]);
+  await going; if (!quiet) return;
   try { await api('PUT', '/me/player/pause'); } catch (e) { if (!['restricted', 'device'].includes(e.code)) throw e; }
 };
 export const finish = async () => {
-  await pause().catch(() => {});
-  if (repeatBefore !== null) { const r = repeatBefore; repeatBefore = null; await api('PUT', '/me/player/repeat', { query: { state: r } }).catch(() => {}); }
+  await pause().catch(() => {}); await release();
 };
+export const release = async () => { const r = local.get('repeat'); armed = false; if (r !== null) { local.del('repeat'); await api('PUT', '/me/player/repeat', { query: { state: r } }).catch(() => {}); } };

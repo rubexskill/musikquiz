@@ -37,6 +37,8 @@ a { color: inherit; text-decoration: none; }
 
 #app { position: absolute; inset: 0; }
 .screen { position: absolute; inset: 0; padding: var(--sat) var(--sar) 0 var(--sal); }
+/* Kurz nach dem Wechsel zählt kein Tipp, sonst trifft ein Doppeltipp schon den nächsten Bildschirm. Ein Blatt, das zugeht, nimmt auch keinen mehr an. */
+.fresh, .fresh *, .scrim.new .sheet, .scrim:not(.on) .sheet { pointer-events: none !important; }
 .screen.in { animation: enter .26s var(--ease); } .screen.out { animation: leave .24s var(--ease); } .screen.fade { animation: fade .24s ease-out; }
 @keyframes enter { from { opacity: 0; transform: translateX(26px); } } @keyframes leave { from { opacity: 0; transform: translateX(-26px); } } @keyframes fade { from { opacity: 0; } }
 .wait { position: absolute; inset: 0; display: grid; place-content: center; color: var(--dim); }

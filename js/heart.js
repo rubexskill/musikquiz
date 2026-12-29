@@ -1,8 +1,8 @@
 // Das Herz: merkt einen Song in der eigenen Spotify-Playlist „Music“ und nimmt ihn beim zweiten Tipp wieder heraus.
 import { S, emit, on } from './state.js';
 import { db, local } from './store.js';
-import { button, h, icon, sheet, tick, toast } from './ui.js';
-import { explain } from './errors.js';
+import { button, h, icon, sheet, tick, toast, withLimit } from './ui.js';
+import { AppError, explain } from './errors.js';
 import { addTo, allowed, createPlaylist, login, me, myPlaylists, removeFrom, signedIn, trackIds } from './spotify.js';
 
 const NAME = 'Music', FRESH = 30 * 60000, MANY = 3000;
@@ -51,7 +51,7 @@ const put = async (song, want) => {
 };
 
 let line = Promise.resolve();
-const setHeart = (song, want) => (line = line.catch(() => {}).then(() => put(song, want)));
+const setHeart = (song, want) => withLimit(line = line.catch(() => {}).then(() => put(song, want)), 20000, new AppError('timeout'));
 
 export const heart = (song, cls = '') => {
   let on1 = liked(song), waiting = false;

@@ -99,7 +99,7 @@ export const keepList = async (p, { select = true } = {}) => {
   if (select && !S.sel.lists.includes(p.id)) choose([...S.sel.lists, p.id]); else emit('sel');
   return entry;
 };
-export const editList = (l, change) => { Object.assign(l, change); emit('sel'); return db.put('lists', l); };
+export const editList = (l, change, what = 'sel') => { Object.assign(l, change); emit(what); return db.put('lists', l); };
 export const dropList = async (l) => {
   S.lists = S.lists.filter((x) => x !== l); pools.clear();
   for (const s of S.sets.filter((x) => x.lists.includes(l.id))) { s.lists = s.lists.filter((x) => x !== l.id); await (s.lists.length ? db.put('sets', s) : deleteSet(s)); }
@@ -119,7 +119,8 @@ export const exclude = (k, out) => { if (out) S.excluded.add(k); else S.excluded
 export const markPlayed = (mode, k) => { S.played[mode] = S.played[mode].filter((x) => x !== k).concat(k); return note(`played-${mode}`, S.played[mode]); };
 // Der Pool ist durch: Nur die zuletzt gespielten Songs bleiben gesperrt, damit nichts direkt noch einmal kommt.
 export const startOver = (mode, fits) => {
-  const mine = new Set(fits.map((e) => e.k)), last = new Set(S.played[mode].filter((k) => mine.has(k)).slice(-Math.min(5, fits.length - 1)));
+  const mine = new Set(fits.map((e) => e.k)), hold = Math.min(5, fits.length - 1);
+  const last = new Set(hold ? S.played[mode].filter((k) => mine.has(k)).slice(-hold) : []); // bei nur einem Song kommt er eben noch einmal
   S.played[mode] = S.played[mode].filter((k) => !mine.has(k) || last.has(k));
   return fits.filter((e) => !last.has(e.k));
 };

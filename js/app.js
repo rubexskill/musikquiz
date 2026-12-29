@@ -3,7 +3,7 @@ import { S, boot } from './state.js';
 import { button, fillScreen, h, lockZoom, sheet, toast, watchKeyboard, withLimit } from './ui.js';
 import { explain } from './errors.js';
 import { finishLogin, redirectUri } from './spotify.js';
-import { local } from './store.js';
+import { health, local } from './store.js';
 import { go, here } from './nav.js';
 import { resumeHeart } from './heart.js';
 import './lists.js';
@@ -38,11 +38,13 @@ const workers = async () => {
   // Nach dem stillen Neuladen für eine neue Version auf der Startseite bleiben.
   const stay = sessionStorage.getItem('jahrgang.stay'); sessionStorage.removeItem('jahrgang.stay');
   let result = null, error = null;
-  await withLimit(boot(), 12000, new Error('Speicher')).catch((e) => console.warn(e));
+  const app = document.getElementById('app'), late = setTimeout(() => app.replaceChildren(h('p', { class: 'wait' }, 'Einen Moment …')), 1500);
+  const loaded = await withLimit(boot(), 12000, new Error('Speicher')).then(() => health.ok, (e) => { console.warn(e); return false; }); clearTimeout(late);
+  if (!loaded && local.get('signedIn')) { go('stuck', null, { replace: true }); return workers().catch(() => {}); }
   if (/[?&](code|error)=/.test(location.search)) {
     const url = location.href;
     history.replaceState({ name: 'home', depth: 0 }, '', redirectUri());
-    document.getElementById('app').replaceChildren(h('p', { class: 'wait' }, 'Verbinde mit Spotify …'));
+    app.replaceChildren(h('p', { class: 'wait' }, 'Verbinde mit Spotify …'));
     try { result = await withLimit(finishLogin(new URL(url).search), 15000, Object.assign(new Error(), { code: 'timeout' })); } catch (e) { error = e; }
     if (result === 'elsewhere') self.LOGIN_URL = url;
   }

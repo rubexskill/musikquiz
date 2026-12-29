@@ -13,7 +13,10 @@ import { songSheet, yearSheet } from './detail.js';
 const page = (title, body, right, cls = '') => h('div', { class: `page ${cls}` }, h('header', { class: 'bar' }, iconButton('back', 'Zurück', back), h('h1', {}, title), right ?? h('span')), h('div', { class: 'scroll' }, body));
 export const plural = (n, one, many) => `${n.toLocaleString('de-DE')} ${n === 1 ? one : many}`;
 const tile = () => h('span', { class: 'nocover' }, icon('notes', 22));
-export const art = (img) => { if (!img) return tile(); const el = h('img', { src: img, alt: '', loading: 'lazy', onerror: () => el.replaceWith(tile()) }); return el; };
+// Dasselbe Cover-Element wird wiederverwendet: Beim Abhaken baut sich die Liste neu auf, und die Bilder sollen nicht flackern.
+const arts = new Map();
+const artOf = (l) => { const k = `${l.id} ${l.img}`; if (!arts.has(k)) { if (arts.size > 200) arts.clear(); const el = art(l.img, false); arts.set(k, el); el.addEventListener('error', () => arts.set(k, tile())); } return arts.get(k); };
+export const art = (img, lazy = true) => { if (!img) return tile(); const el = h('img', { src: img, alt: '', loading: lazy ? 'lazy' : null, onerror: () => el.replaceWith(tile()) }); return el; };
 
 // ---- Playlists hinzufügen: per Link oder aus der eigenen Spotify-Bibliothek ----
 const addSheet = () => {
@@ -126,7 +129,7 @@ screen('library', (arg) => {
   const paintLists = () => {
     const picked = S.sel.lists, every = picked.length === S.lists.length;
     put(all, h('h2', {}, plural(S.lists.length, 'Playlist', 'Playlists')), S.lists.length > 1 && button(every ? 'Keine' : 'Alle auswählen', () => { choose(every ? [] : S.lists.map((l) => l.id)); tick(); }, 'small quiet'));
-    put(lists, S.lists.map((l) => { const on1 = picked.includes(l.id); return h('li', { class: on1 ? 'on' : '' }, h('button', { type: 'button', class: 'row', role: 'checkbox', 'aria-checked': on1, 'aria-label': nameOf(l), onclick: () => { toggleList(l.id); tick(); } }, h('span', { class: 'tickbox' }, icon('check', 20)), art(l.img), h('div', {}, h('b', {}, nameOf(l)), h('span', {}, plural(l.ids.length, 'Song', 'Songs')))), iconButton('dots', `${nameOf(l)} bearbeiten`, () => editSheet(l))); }));
+    put(lists, S.lists.map((l) => { const on1 = picked.includes(l.id); return h('li', { class: on1 ? 'on' : '' }, h('button', { type: 'button', class: 'row', role: 'checkbox', 'aria-checked': on1, 'aria-label': nameOf(l), onclick: () => { toggleList(l.id); tick(); } }, h('span', { class: 'tickbox' }, icon('check', 20)), artOf(l), h('div', {}, h('b', {}, nameOf(l)), h('span', {}, plural(l.ids.length, 'Song', 'Songs')))), iconButton('dots', `${nameOf(l)} bearbeiten`, () => editSheet(l))); }));
   };
   const paintSets = () => {
     const cur = S.sets.find((s) => s.id === S.sel.set);
@@ -155,7 +158,7 @@ screen('library', (arg) => {
   const el = page('Playlists', [h('div', { class: 'col' }, all, lists), h('div', { class: 'col side' }, years, sets, mix.el, more)], iconButton('plus', 'Playlist hinzufügen', () => addSheet(), 'strong'), 'library');
   el.append(h('footer', { class: 'foot sumfoot' }, sum, done));
   let wait = 0;
-  const offs = [on('sel', () => { if (here() === 'library') { paint(); checkYears(S.sel); } }), on('years', () => { paintYears(); wait ||= setTimeout(() => { wait = 0; if (here() === 'library') { mix.bars(); paintMore(); } }, 600); })];
+  const offs = [on('lists', () => { if (here() === 'library' && S.lists.length) { paintLists(); sum.textContent = songsOf(S.sel).length ? `${selName()}: ${plural(songsOf(S.sel).length, 'Song', 'Songs')}` : 'Noch nichts ausgewählt'; } }), on('sel', () => { if (here() === 'library') { paint(); checkYears(S.sel); } }), on('years', () => { paintYears(); wait ||= setTimeout(() => { wait = 0; if (here() === 'library') { mix.bars(); paintMore(); } }, 600); })];
   el.leave = () => { offs.forEach((f) => f()); clearTimeout(wait); };
   paint(); checkYears(S.sel); freshCovers();
   if (arg === 'add') { history.replaceState({ ...history.state, arg: null }, ''); queueMicrotask(addSheet); }
@@ -165,7 +168,8 @@ screen('library', (arg) => {
 const freshCovers = async () => {
   if (!signedIn()) return;
   for (const l of S.lists.filter((x) => Date.now() - (x.seen ?? 0) > 20 * 36e5)) {
-    try { const p = await playlistHead(l.id); await editList(l, { img: p.img, name: p.name, seen: Date.now() }); } catch (e) { if (e.code !== 'missing') return; await editList(l, { seen: Date.now() }); }
+    // „leise“: Nur die Liste der Playlists wird neu gezeichnet. Die Regler darunter bleiben stehen, falls gerade jemand schiebt.
+    try { const p = await playlistHead(l.id); await editList(l, { img: p.img, name: p.name, seen: Date.now() }, 'lists'); } catch (e) { if (e.code !== 'missing') return; await editList(l, { seen: Date.now() }, 'lists'); }
   }
 };
 

@@ -2,6 +2,7 @@
 // Stand: Personal-Tarif, Changelogs Februar bis Dezember 2026.
 import { AppError } from './errors.js';
 import { db, local } from './store.js';
+import { toast } from './ui.js';
 
 const ACCOUNTS = 'https://accounts.spotify.com', API = 'https://api.spotify.com/v1';
 const BASE = 'playlist-read-private playlist-read-collaborative user-read-playback-state user-modify-playback-state user-read-currently-playing';
@@ -57,6 +58,8 @@ const tokenRequest = async (params) => {
 const keep = (j, old) => save({ scope: j.scope ?? old?.scope ?? BASE, access: j.access_token, refresh: j.refresh_token ?? old?.refresh, exp: Date.now() + (j.expires_in ?? 3600) * 1000 });
 
 export const login = async (extra = []) => {
+  // Ohne Internet landet die App sonst auf einer leeren Fehlerseite, aus der es auf dem Home-Bildschirm kein Zurück gibt.
+  if (navigator.onLine === false) return toast('Keine Verbindung. Zum Anmelden braucht es Internet.');
   const scope = [...new Set([...BASE.split(' '), ...local.get('scope', BASE).split(' '), ...(Array.isArray(extra) ? extra : [])])].join(' ');
   const verifier = random(48), state = random(12);
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
@@ -151,7 +154,7 @@ export const parseLinks = (text) => {
 export const bestImage = (images = []) => ([...images].sort((a, b) => (a.width ?? 0) - (b.width ?? 0)).find((i) => (i.width ?? 0) >= 300) ?? images[0])?.url ?? '';
 export const toTrack = (it) => {
   const t = it?.item ?? it?.track;
-  if (!t || t.type !== 'track' || it.is_local || t.is_local || !t.id || t.is_playable === false) return null;
+  if (!t || t.type !== 'track' || !t.name?.trim() || it.is_local || t.is_local || !t.id || t.is_playable === false) return null;
   return {
     id: t.id, uri: t.uri, title: t.name, artists: (t.artists ?? []).map((a) => a.name).filter(Boolean),
     isrc: t.external_ids?.isrc?.toUpperCase().replace(/[^A-Z0-9]/g, '') || '', album: t.album?.name ?? '',

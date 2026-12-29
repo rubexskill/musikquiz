@@ -28,7 +28,8 @@ const openOnce = () => new Promise((ok, no) => {
   };
   r.onerror = () => { clearTimeout(t); no(r.error); };
 });
-const open = () => (opening ??= openOnce().catch(openOnce).catch(openOnce).catch(() => null));
+export const health = { ok: true };
+const open = () => (opening ??= openOnce().catch(openOnce).catch(openOnce).catch(() => { health.ok = false; return null; }));
 
 const tx = async (store, mode, work) => {
   for (let i = 0; i < 2; i++) {

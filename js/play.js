@@ -64,13 +64,18 @@ const resultOf = (i, year) => (i.guess == null ? '' : `${verdict(diffOf(i.guess,
 // ---- Spielbildschirm ----
 screen('play', () => {
   const round = S.round, sel = round?.sel;
-  if (!round || !sel || !songsOf(sel).length) { queueMicrotask(() => go('home', null, { replace: true })); return null; }
+  if (!round || !sel || !songsOf(sel).length) {
+    // Die Playlists dieser Runde wurden entfernt: ehrlich beenden, statt „Weiterspielen“ ins Leere laufen zu lassen.
+    const some = round && !round.done && round.items.some((i) => !i.skipped);
+    if (round && !round.done) { toast('Die Playlist dieser Runde gibt es nicht mehr.'); if (some) Object.assign(round, { cur: null, done: true }); saveRound(some ? round : null); }
+    queueMicrotask(() => go(some ? 'recap' : 'home', null, { replace: true })); return null;
+  }
   if (!round.cur && (round.done || isOver(round))) { queueMicrotask(() => go('recap', null, { replace: true })); return null; }
   const years = round.mode !== 'title', wanted = asks(round), choose = !years && round.how === 'choice';
   checkYears(sel); loadHearts();
 
   let song = round.cur ? findSong(round.cur.k, round.cur.id) : null;
-  let asleep = false, timer = 0, lastCheck = 0, wake = null, hang = 0, ready1 = 0;
+  let asleep = false, timer = 0, lastCheck = 0, wake = null, hang = 0, ready1 = 0, settling = 0, since = 0;
   const now = new Date().getFullYear(), end = lastYear(sel);
   const lo = sel.from > 1950 ? sel.from : Math.min(1950, decadeOf(sel.from) || 1950), from = Math.max(1950, lo);
   const middle = Math.round((Math.max(from, 1960) + Math.min(now, end)) / 2);
@@ -127,13 +132,17 @@ screen('play', () => {
   };
 
   // ---- Meldungen ----
-  const hideNotice = () => { asleep = false; notice.hidden = true; notice.replaceChildren(); el.classList.remove('blocked'); };
+  let cut = false;
+  const hideNotice = () => { asleep = cut = false; notice.hidden = true; notice.replaceChildren(); el.classList.remove('blocked'); };
   const showNotice = (...kids) => { put(notice, kids); notice.hidden = false; el.classList.add('blocked'); };
   const start = (ms) => { hideNotice(); return deck.begin(ms); };
   const fail = (e) => {
     if (['device', 'gone', 'restricted'].includes(e.code)) return sleepy(e);
+    cut = e.code === 'offline';
     showNotice(errorCard(e, { retry: () => start(deck.where()), login: () => login(), settings: () => go('settings'), skip: () => skip() }));
   };
+  // Kam die Meldung wegen fehlendem Internet, geht es weiter, sobald es zurück ist.
+  const online = () => { if (cut && round.cur && !notice.hidden) start(deck.where()); else deck.check(); }; addEventListener('online', online);
   const sleepy = (e) => {
     const known = e.code !== 'device', card1 = errorCard(e, {}), text = known ? [...card1.querySelectorAll('strong, p')] : [h('strong', {}, 'Spotify kurz öffnen, dann zurück'), h('p', {}, 'Tippt dort kurz einen Song an, damit Spotify wach wird. Danach geht es hier von selbst weiter.')];
     showNotice(h('div', { class: 'errcard', role: 'alert' }, text, h('div', { class: 'pair' }, h('a', { class: 'btn small', href: 'spotify:' }, 'Spotify öffnen'),
@@ -163,7 +172,7 @@ screen('play', () => {
       round.cur.options = Object.fromEntries(wanted.map((w) => { const a = choices(song, pick.year, near, w); return [w, a.length === 4 ? a : choices(song, pick.year, all, w)]; }));
       round.cur.said = {};
     }
-    round.phase = 'play'; saveRound(); deck.load(song, round.cur); paint(); start(at); checkThis();
+    since = Date.now(); round.phase = 'play'; saveRound(); deck.load(song, round.cur); paint(); start(at); checkThis();
   };
   // Ohne Jahr geht es sofort los. Damit Farbe und Jahrzehnt trotzdem stimmen, wird dieser Song zuerst geprüft.
   const checkThis = () => {
@@ -195,7 +204,7 @@ screen('play', () => {
     db.put('history', { at: c.log ??= Date.now(), k: c.k, id: c.id, title: song.title, artists: song.artists, img: song.img, url: song.url, year: yearOf(song).year, guess: skipped ? null : c.guess, skipped, set: sel.name, mode: round.mode });
   };
   const skip = () => {
-    if (!song) return;
+    if (!song || Date.now() - since < 600) return;
     toast(`Übersprungen: ${splitTitle(song.title).base} – ${song.artists[0]}`);
     remember(true); round.items.push({ k: song.k, id: song.id, year: yearOf(song).year, skipped: true });
     nextSong();
@@ -323,7 +332,10 @@ screen('play', () => {
     const c = round.cur, open = round.phase === 'reveal';
     count.textContent = round.size ? `${position(round)} von ${round.size}` : `Song ${position(round)}`;
     el.classList.toggle('open', open);
-    ask.inert = open; answer.inert = !open; big.setAttribute('aria-hidden', !open);
+    // „Aufdecken“ und „Weiter“ liegen an derselben Stelle: Ein Doppeltipp soll nur einmal zählen.
+    const sides = () => { ask.inert = round.phase === 'reveal'; answer.inert = !ask.inert; };
+    clearTimeout(settling); if (el.isConnected) { ask.inert = answer.inert = true; settling = setTimeout(sides, 380); } else sides();
+    big.setAttribute('aria-hidden', !open);
     if (open) { paintAnswer(); lyrics?.load(song); }
     else { if (years) wheel.set(c.guess ?? middle, c.guess != null); else paintQuestion(); paintHints(); if (!el.isConnected) put(answer); else setTimeout(() => { if (round.phase === 'play') put(answer); }, 400); }
     paintStreak();
@@ -359,9 +371,12 @@ screen('play', () => {
   else { deck.load(song, round.cur); paint(); checkThis(); if (round.phase === 'reveal') queueMicrotask(() => settle(false)); queueMicrotask(awake); }
   keepScreenOn();
   el.leave = () => {
+    const playing = deck.playing;
     document.removeEventListener('visibilitychange', awake); removeEventListener('pageshow', awake);
-    clearTimeout(timer); clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
+    clearTimeout(timer); clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); clearTimeout(settling); removeEventListener('online', online); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
     if (S.round === round) saveRound();
+    // Auch beim Zurückwischen: Musik anhalten und Spotify so hinterlassen, wie es war.
+    if (!round.done && S.round === round) (playing ? player.finish : player.release)().catch(() => {});
   };
   return el;
 });
@@ -380,7 +395,7 @@ screen('recap', () => {
 
   // Das Bild wird vorab gemalt, damit das Teilen-Menü direkt beim Antippen aufgehen darf.
   let blob = null; const when = new Date(round.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
-  const save = button([icon('image', 22), 'Als Bild sichern'], async () => { try { blob ??= await picture; await savePicture(blob, 'jahrgang-runde.png'); } catch { toast('Das Bild ließ sich nicht erstellen.'); } }, 'quiet');
+  const save = button([icon('image', 22), 'Als Bild sichern'], async () => { try { blob ??= await withLimit(picture, 10000, new AppError('timeout')); await savePicture(blob, 'jahrgang-runde.png'); } catch { toast('Das Bild ließ sich nicht erstellen.'); } }, 'quiet');
   const picture = all.length ? new Promise((ok) => setTimeout(ok, 500)).then(() => drawPicture(sorted, { facts: [when, r.songs === 1 ? '1 Song' : `${r.songs} Songs`, `Längste Serie ${r.longest}`] })).then((b) => (blob = b)) : null; picture?.catch(() => {});
 
   const el = h('div', { class: 'recap' },

@@ -118,6 +118,10 @@ screen('settings', () => {
     h('div', { class: 'stack end' }, button('Alle Daten löschen', () => confirmSheet('Alles löschen?', 'Playlists, Sets, Verlauf, korrigierte Jahre und die Spotify-Verbindung werden von diesem Gerät gelöscht.', 'Alles löschen', async () => { await wipeAll(); location.replace(redirectUri()); }, 'danger'), 'quiet')), version()));
 });
 
+// Der Speicher des Geräts antwortet nicht: lieber neu laden, als eine leere Bibliothek zu zeigen.
+screen('stuck', () => first('Einen Moment noch', h('p', {}, `Der Speicher von ${thisDevice().replace('dieses', 'diesem')} antwortet gerade nicht. Eure Playlists sind nicht weg, neu laden hilft fast immer.`),
+  button('Neu laden', () => location.reload(), 'main'), button('Trotzdem weiter', () => go('home', null, { replace: true }), 'quiet')));
+
 // Rückkehr von Spotify, aber im falschen Fenster gelandet.
 screen('elsewhere', () => first('Fast geschafft', h('p', {}, 'Die Anmeldung ist in Safari gelandet. Kopiert die Adresse, öffnet Jahrgang vom Home-Bildschirm und tippt dort auf „Anmeldung hängt?“.'),
   button('Adresse kopieren', () => copy(self.LOGIN_URL ?? location.href), 'main'), button('Zur Startseite', () => go('home', null, { replace: true }), 'quiet')));

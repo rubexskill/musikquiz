@@ -82,10 +82,10 @@ export const sheet = (title, content, { onClose, label, cls = '' } = {}) => {
   };
   const esc = (e) => { if (e.key === 'Escape') close(); };
   const box = h('section', { class: `sheet ${cls}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title || label });
-  const wrap = h('div', { class: 'scrim', onclick: (e) => { if (e.target === wrap) close(); } }, box);
+  const wrap = h('div', { class: 'scrim new', onclick: (e) => { if (e.target === wrap && !wrap.classList.contains('new')) close(); } }, box);
   box.append(h('header', {}, h('h2', {}, title), iconButton('close', 'Schließen', close)), h('div', { class: 'sheet-body' }, typeof content === 'function' ? content(close) : content));
   layer.append(wrap); document.addEventListener('keydown', esc);
-  wrap.offsetHeight; wrap.classList.add('on');
+  wrap.offsetHeight; wrap.classList.add('on'); setTimeout(() => wrap.classList.remove('new'), 300); // ein Doppeltipp schließt das Blatt nicht gleich wieder
   closeSheet = close;
   return close;
 };

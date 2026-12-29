@@ -9,6 +9,8 @@ const render = (name, arg, dir) => {
   if (!el) return;
   leave = el.leave ?? null;
   el.classList.add('screen', dir);
+  // Doppeltipp: Der zweite Tipp darf nicht schon auf dem neuen Bildschirm landen.
+  el.classList.add('fresh'); setTimeout(() => el.classList.remove('fresh'), 320);
   document.getElementById('app').replaceChildren(el);
   dispatchEvent(new Event('bildschirm'));
 };
