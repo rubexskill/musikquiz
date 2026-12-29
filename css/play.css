@@ -16,6 +16,8 @@
 .deko .c-year { font-size: 33cqw; margin: 0; } .deko .c-in { grid-template: 1fr / 1fr; padding: 8cqw 0 0; } .deko .d2000 .c-year, .deko .d2010 .c-year, .deko .d2020 .c-year { font-size: 25cqw; }
 .fly { position: fixed; z-index: 8; left: 0; top: 0; transform-origin: 50% 50%; will-change: transform; pointer-events: none; }
 
+/* Wird einmal unsichtbar gezeichnet, siehe warmUp in play.js. */
+.warm { position: fixed; inset: 0; z-index: -1; opacity: .004; pointer-events: none; overflow: hidden; contain: strict; } .warm .screen { animation: none; }
 /* ---- Runde: Aufteilung ---- */
 .play { display: grid; grid-template: "bar" auto "stage" minmax(0, 1fr) "deck" auto "side" auto / minmax(0, 1fr); row-gap: 10px; overflow: hidden; padding-bottom: calc(max(var(--sab), 14px) + 6px); }
 .play > .bar { grid-area: bar; } .stage, .play > .rope, .play > .lyrics { grid-area: stage; } .play > .deck { grid-area: deck; margin: 0 var(--side); } .panels { grid-area: side; }

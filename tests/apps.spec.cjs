@@ -1,4 +1,4 @@
-const { test, expect, ALL, LINK, home, begin, ready, guess, tap, round, current, signIn, addPlaylist, running, sure } = require('./base.cjs');
+const { test, expect, ALL, LINK, home, begin, ready, guess, tap, round, current, signIn, addPlaylist, running, sure, store } = require('./base.cjs');
 const away = (page) => page.evaluate(() => window.__app('hidden')), back = (page) => page.evaluate(() => window.__app('visible'));
 
 test('App-Wechsel mitten im Song: Tipp, Hinweise und Musik laufen weiter', async ({ page, world }) => {
@@ -23,6 +23,26 @@ test('Kein Gerät: Anleitung, Spotify öffnen, zurück, läuft von selbst', asyn
 test('Spotify nimmt den Befehl an, schläft aber: wird erkannt', async ({ page, world }) => {
   await ready(page, world); world.sleepy = true; await tap(page, 'Runde starten'); await tap(page, 'Verstanden, los'); await expect(page.getByText('Spotify kurz öffnen, dann zurück')).toBeVisible({ timeout: 12000 });
   world.sleepy = false; await tap(page, 'Nochmal versuchen'); await expect.poll(() => world.player.is_playing).toBe(true); await expect(page.locator('.notice')).toBeHidden();
+});
+test('Erststart: Kommt der Ton erst nach Sekunden (AirPlay), wird der Song nicht ein zweites Mal gestartet', async ({ page, world }) => {
+  world.slowSound = 2600; await ready(page, world); await begin(page); const from = (await round(page)).cur.from, seen = [];
+  for (let i = 0; i < 28; i++) { seen.push(await page.evaluate(() => { const [m, s] = document.querySelector('.p-time').textContent.split(':'); return +m * 60 + +s; })); await page.waitForTimeout(200); }
+  await running(page); expect(world.count(/PUT \/me\/player\/play/), 'nur ein Startbefehl').toBe(1);
+  // Die Zeit darf stehen bleiben, bis der Ton kommt, und höchstens um die Wartezeit zurückgehen, aber nicht springen wie bei einem Neustart.
+  expect(seen.filter((t, i) => i && t < seen[i - 1]).length, `Zeit ${seen}`).toBeLessThanOrEqual(1); await expect.poll(async () => Math.abs(world.progress() - await page.evaluate(() => { const [m, s] = document.querySelector('.p-time').textContent.split(':'); return (+m * 60 + +s) * 1000; }))).toBeLessThan(1500); expect(world.progress()).toBeGreaterThan(from);
+});
+test('Während des Startens: Pause gilt sofort, und Spulen geht nicht verloren', async ({ page, world }) => {
+  world.slowSound = 2600; await ready(page, world); await begin(page); await tap(page, 'Pause'); await expect(page.locator('.status')).toHaveText('Pause'); await page.waitForTimeout(5000); await expect(page.locator('.play.playing')).toHaveCount(0); expect(world.player.is_playing, 'Spotify ist auch still').toBe(false); expect(world.count(/PUT \/me\/player\/play/)).toBe(1);
+  await tap(page, 'Abspielen'); await tap(page, '15 Sekunden vor'); await tap(page, '15 Sekunden vor'); const goal = await page.evaluate(() => { const [m, s] = document.querySelector('.p-time').textContent.split(':'); return (+m * 60 + +s) * 1000; }); await running(page); await page.waitForTimeout(700); expect(Math.abs(world.progress() - goal)).toBeLessThan(6000);
+});
+test('Jahre laden im Hintergrund: Die Hinweis-Knöpfe bleiben dieselben, kein Tipp geht verloren', async ({ page, world }) => {
+  await ready(page, world); await begin(page); await running(page); await expect(page.getByRole('button', { name: 'Hinweis: Herkunft' })).toBeVisible(); const n = (await store(page, 'years')).length;
+  await page.evaluate(() => { window.chip = document.querySelector('.chip'); }); await expect.poll(async () => (await store(page, 'years')).length, { timeout: 15000 }).toBeGreaterThan(n + 5); expect(await page.evaluate(() => window.chip.isConnected), 'Knöpfe werden nicht ständig neu gebaut').toBe(true);
+});
+test('Aufwärmen auf der Startseite: unsichtbar, und danach ist alles wieder weg', async ({ page, world }) => {
+  await page.addInitScript(() => { new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList?.contains('warm')) window.warm = { opacity: +getComputedStyle(n).opacity, inert: n.inert, touch: getComputedStyle(n).pointerEvents, text: n.textContent }; }))).observe(document, { childList: true, subtree: true }); });
+  await ready(page, world); await expect.poll(() => page.evaluate(() => window.warm)).toMatchObject({ inert: true, touch: 'none' }); expect(await page.evaluate(() => window.warm.opacity)).toBeLessThan(0.01); await expect(page.locator('.warm')).toHaveCount(0);
+  expect(await page.evaluate(() => [...document.fonts].filter((f) => f.style === 'italic').map((f) => f.status)), 'kursive Schrift ist vor dem ersten Aufdecken da').toEqual(['loaded']);
 });
 for (const [name, fail, text, action] of [
   ['Quote überschritten', { status: 429, reason: 'QUOTA_EXCEEDED', message: 'x', retry: 3600 }, 'Spotify-Limit erreicht', 'Nochmal versuchen'], ['Kein Premium', { status: 403, reason: 'PREMIUM_REQUIRED', message: 'Player command failed: Premium required' }, 'Spotify Premium nötig', 'Einstellungen'],

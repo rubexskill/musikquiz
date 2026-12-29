@@ -129,9 +129,8 @@ raw.describe('Service Worker', () => {
     const port = 4300 + info.workerIndex, url = `http://127.0.0.1:${port}/musikquiz/`, stop = await serve(port); await open(page, url); await stop(); await expect(fetch(url)).rejects.toThrow();
     await page.reload(); await expect(page.locator('.brand h1')).toHaveText('Jahrgang'); await expect(page.getByLabel('Client ID')).toBeVisible(); expect(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].some((f) => f.status === 'loaded'); }), 'Schrift ist da').toBe(true); expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'Gestaltung ist da').toBe('rgb(12, 23, 25)');
   });
-  raw('Neue Version kommt von selbst, aber nie mitten im Spiel', async ({ page }, info) => {
-    const port = 4400 + info.workerIndex, url = `http://127.0.0.1:${port}/musikquiz/`; let stop = await serve(port, 7); await open(page, url); await page.reload(); await expect(page.locator('.version')).toHaveText('Version 7');
-    // Eine laufende Runde direkt in den Speicher legen.
+  // Eine laufende Runde direkt in den Speicher legen.
+  const seed = async (page) => {
     const t = ALL[13].api, k = 'peterschilling|major tom|original';
     await page.evaluate(async ({ t, k, id }) => {
       const put = (n, v) => localStorage.setItem(`jahrgang.${n}`, JSON.stringify(v)); put('client', id); put('signedIn', true); put('pref', { set: 's1', hintSeen: true });
@@ -139,7 +138,19 @@ raw.describe('Service Worker', () => {
       const d = await new Promise((ok) => { const r = indexedDB.open('jahrgang'); r.onsuccess = () => ok(r.result); }), x = d.transaction(['sets', 'tracks', 'years'], 'readwrite');
       x.objectStore('sets').put({ id: 's1', at: 1, name: 'Test', lists: [{ id: 'l', name: 'L', ids: [t.id] }], excluded: [], played: [], balance: 100, from: 1950, to: 2026 }); x.objectStore('tracks').put({ id: t.id, uri: t.uri, title: t.name, artists: ['Peter Schilling'], isrc: '', shownYear: 1982, img: '', durationMs: 2e5, url: '' }); x.objectStore('years').put({ k, rules: 1, year: 1982, flag: null });
       await new Promise((ok) => { x.oncomplete = ok; }); d.close();
-    }, { t, k, id: CLIENT }); await page.reload(); await expect(page.locator('.play .number')).toHaveText('1984');
+    }, { t, k, id: CLIENT });
+  };
+  raw('Neue Version kommt genau beim Antippen von „Weiterspielen“: kein Neuladen mitten im Song', async ({ page }, info) => {
+    const port = 4500 + info.workerIndex, url = `http://127.0.0.1:${port}/musikquiz/`; let stop = await serve(port, 7); await open(page, url); await seed(page); await page.reload(); await expect(page.locator('.play .number')).toHaveText('1984'); await tap(page, 'Runde verlassen'); await tap(page, 'Pause machen, Stand bleibt'); await expect(page.locator('.version')).toHaveText('Version 7');
+    // Genau in dem Moment, in dem die App die neue Version übernimmt, wird schon weitergespielt.
+    await page.evaluate(() => { window.same = true; const real = ServiceWorker.prototype.postMessage; ServiceWorker.prototype.postMessage = function (m, ...r) { if (m === 'neu') { window.took = true; [...document.querySelectorAll('.btn')].find((b) => b.textContent === 'Weiterspielen').click(); } return real.call(this, m, ...r); }; });
+    await stop(); stop = await serve(port, 8); await page.evaluate(() => { window.__app('hidden'); window.__app('visible'); }); await expect.poll(() => page.evaluate(() => window.took), { timeout: 15000 }).toBe(true); await page.waitForTimeout(2500);
+    expect(await page.evaluate(() => window.same), 'nicht neu geladen').toBe(true); await expect(page.locator('.play .number')).toHaveText('1984');
+    await tap(page, 'Runde verlassen'); await tap(page, 'Pause machen, Stand bleibt'); await expect(page.locator('.version'), 'auf der Startseite kommt sie dann').toHaveText('Version 8', { timeout: 8000 }); await expect(page.getByRole('button', { name: /^Weiterspielen/ })).toBeVisible();
+  });
+  raw('Neue Version kommt von selbst, aber nie mitten im Spiel', async ({ page }, info) => {
+    const port = 4400 + info.workerIndex, url = `http://127.0.0.1:${port}/musikquiz/`; let stop = await serve(port, 7); await open(page, url); await page.reload(); await expect(page.locator('.version')).toHaveText('Version 7');
+    await seed(page); await page.reload(); await expect(page.locator('.play .number')).toHaveText('1984');
     await page.waitForTimeout(1200); await stop(); stop = await serve(port, 8); await page.evaluate(() => { window.__app('hidden'); window.__app('visible'); }); await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting), { timeout: 15000 }).toBe(true);
     await page.waitForTimeout(500); await expect(page.locator('.play .number')).toHaveText('1984'); await tap(page, 'Runde verlassen'); await tap(page, 'Pause machen, Stand bleibt'); await page.evaluate(() => { window.__app('hidden'); window.__app('visible'); });
     await expect(page.locator('.version')).toHaveText('Version 8', { timeout: 15000 }); expect(await page.evaluate(() => caches.keys())).toEqual(['jahrgang-v8']); await expect(page.getByRole('button', { name: /^Weiterspielen/ })).toBeVisible();

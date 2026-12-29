@@ -38,6 +38,25 @@ export const startRound = () => {
   ]);
 };
 
+// Aufwärmen: Beim ersten Mal muss der Browser Schriftgrößen, Karte, Jahresrad und Leiste erst berechnen. Das hakte in der ersten
+// Runde. Darum wird alles einmal unsichtbar auf der Startseite gezeichnet, solange dort nichts passiert.
+let warmed = false;
+export const warmUp = async () => {
+  if (warmed || here() !== 'home') return; warmed = true;
+  await document.fonts?.ready; const song = { id: 'warm', title: 'Ein Lied Äöü (Live)', artists: ['Künstler & Freunde'], img: '', k: '' };
+  const wheel = dial({ from: 1950, to: new Date().getFullYear(), value: 1985, onInput: () => {} }), deck = createDeck({}), line = cardLine();
+  const face = (kind) => h('div', { class: 'stage' }, h('div', { class: 'disc' }, h('div', { class: 'flip' }, h('div', { class: 'face front' }, h('span', { class: 'vinyl' }, h('i', { class: 'shine' }), h('i', { class: 'label' }))), h('div', { class: 'face behind' }, card(song, 1985, { kind })))));
+  const shell = (cls, ...kids) => h('div', { class: `screen play ${cls}` }, h('header', { class: 'bar' }, iconButton('close', ''), h('span', { class: 'count' }, '1234567890 von 10'), flame(3)), kids);
+  const ask = h('section', { class: 'panel ask' }, h('div', { class: 'hints' }, ['Jahrzehnt', 'Künstler', 'Titel', 'Herkunft'].map((x) => h('button', { class: 'chip' }, x))), h('div', { class: 'pick' }, h('div', { class: 'number' }, '1234567890'), wheel.el), button('Aufdecken', null, 'main'));
+  const answer = h('section', { class: 'panel answer' }, h('div', { class: 'verdict' }, h('b', {}, 'Genau! 12 Jahre daneben'), h('span', {}, 'Euer Tipp: 1234567890')), h('div', { class: 'song' }, h('div', { class: 'names' }, h('h1', {}, song.title), h('p', {}, song.artists[0])), h('button', { class: 'heart' }, icon('heart', 26))),
+    h('div', { class: 'links' }, h('button', { class: 'fix' }, icon('pen', 18), 'Jahr ändern')), h('div', { class: 'knows' }, ['Künstler', 'Titel'].map((x) => h('label', { class: 'knew' }, h('span', {}, x), h('b', {}, 'nicht gewusst')))), button('Weiter', null, 'main'));
+  const box = h('div', { class: 'warm', 'aria-hidden': 'true', inert: true }, shell('m-year', face('year'), deck.el, h('div', { class: 'panels' }, ask)), shell('m-year open', line.el, face('year'), h('div', { class: 'panels' }, answer)));
+  document.body.append(box); wheel.set(1985); line.set([{ id: 'w1', song, year: 1965 }, { id: 'w2', song, year: 1995 }]);
+  const frame = () => new Promise((ok) => { requestAnimationFrame(ok); setTimeout(ok, 300); });
+  await frame(); await frame(); await frame();
+  box.remove(); wheel.stop(); deck.end(); line.stop();
+};
+
 // Karten der Runde für die Schnur
 const cardsOf = (round) => round.items.filter((i) => !i.skipped).map((i) => ({ id: i.id, item: i, song: findSong(i.k, i.id) })).filter((x) => x.song).map((x) => ({ ...x, year: yearOf(x.song).year }));
 const resultOf = (i, year) => (i.guess == null ? '' : `${verdict(diffOf(i.guess, year))}${i.guess === year ? '' : `, Tipp ${i.guess}`}`);
@@ -145,7 +164,10 @@ screen('play', () => {
     round.phase = 'play'; saveRound(); deck.load(song, round.cur); paint(); start(at); checkThis();
   };
   // Ohne Jahr geht es sofort los. Damit Farbe und Jahrzehnt trotzdem stimmen, wird dieser Song zuerst geprüft.
-  const checkThis = () => { if (!years && !yearOf(song).known) yearNow(song).catch(() => {}); };
+  const checkThis = () => {
+    if (song.img) { const pre = new Image(); pre.src = song.img; pre.decode?.().catch(() => {}); } // Cover vorladen, damit es beim Aufdecken sofort da ist
+    if (!years && !yearOf(song).known) yearNow(song).catch(() => {});
+  };
   const recolor = () => { const now = decadeClass(yearOf(song).year); for (const e of [el, big.firstElementChild]) if (e && !e.classList.contains(now)) { e.classList.remove(...[...e.classList].filter((x) => /^d\d{4}$/.test(x))); e.classList.add(now); } };
   let waiting = null;
   const waitForYears = () => {
@@ -229,8 +251,11 @@ screen('play', () => {
     // Noch nicht gerettet? Dann bleibt die Zahl stehen, aber die Flamme ist aus, bis ihr „gewusst“ tippt oder weitergeht.
     put(streak, flame(ok ? before + 1 : before, ok ? 'up' : round.phase === 'reveal' ? 'cold' : ''));
   };
+  // Solange die Jahre im Hintergrund laden, meldet sich jede Sekunde etwas Neues. Die Knöpfe werden nur neu gebaut, wenn es
+  // diesen Song betrifft: Sonst geht ein Tipp verloren, der genau in den Moment fällt.
+  let hinted = ''; const hintKey = () => { const y = yearOf(song); return `${song.k}|${y.known}|${y.mbid ?? ''}`; };
   const paintHints = () => {
-    const c = round.cur, y = yearOf(song);
+    const c = round.cur, y = yearOf(song); hinted = hintKey();
     const chip = (key, text, get, show = true) => {
       const open = c.hints[key]; if (open && !show) return null;
       return h('button', { type: 'button', class: `chip ${open ? 'open' : ''}`, 'aria-label': open ? `${text}: ${open}` : `Hinweis: ${text}`, onclick: async (e) => {
@@ -323,7 +348,7 @@ screen('play', () => {
   };
   const keepScreenOn = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch { /* Stromsparmodus */ } };
   document.addEventListener('visibilitychange', awake); addEventListener('pageshow', awake);
-  const offYears = on('years', () => { if (!years && round.cur && song && round.phase === 'reveal') recolor(); if (round.cur && song && round.phase === 'play' && !ask.querySelector('.chip.load')) paintHints(); });
+  const offYears = on('years', () => { if (!years && round.cur && song && round.phase === 'reveal') recolor(); if (round.cur && song && round.phase === 'play' && hinted !== hintKey() && !ask.querySelector('.chip.load, .chip:active')) paintHints(); });
 
   if (line) line.set(cards());
   if (!round.cur || !song) queueMicrotask(nextSong);

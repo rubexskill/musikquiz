@@ -42,7 +42,7 @@ class World {
       grant: null, made: 0, lyrics: {}, lyricCalls: [], lyricsDown: false, noRepeat: false,
     });
   }
-  progress() { return this.player.progress_ms + (this.player.is_playing ? Date.now() - this.player.at : 0); }
+  progress() { return this.player.progress_ms + (this.player.is_playing ? Math.max(0, Date.now() - this.player.at) : 0); }
   count(re) { return this.calls.filter((c) => re.test(c)).length; }
 
   async spotify(route) {
@@ -76,14 +76,14 @@ class World {
       return json(200, { total: l.items.length, limit: lim, offset: off, next: off + lim < l.items.length ? 'mehr' : null, items: l.items.slice(off, off + lim).map((t) => (t && t.wrap ? t.wrap : { is_local: !!t?.is_local, item: t })) });
     }
     if (p === '/me/player/devices') return json(200, { devices: this.devices });
-    if (p === '/me/player' && m === 'GET') return this.player.item ? json(200, { ...this.player, progress_ms: this.progress(), device: this.devices.find((d) => d.is_active) ?? this.devices[0] }) : route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+    if (p === '/me/player' && m === 'GET') return this.player.item ? json(200, { ...this.player, is_playing: this.player.is_playing && Date.now() >= this.player.at, progress_ms: this.progress(), device: this.devices.find((d) => d.is_active) ?? this.devices[0] }) : route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
     if (p.startsWith('/me/player')) {
       const want = u.searchParams.get('device_id'), d = this.devices.find((x) => (want ? x.id === want : x.is_active));
       if (!d) return err(404, 'Player command failed: No active device found', 'NO_ACTIVE_DEVICE');
       if (d.is_restricted) return err(403, 'Player command failed: Restricted device', 'UNKNOWN');
       if (p.endsWith('/play')) this.devices.forEach((x) => { x.is_active = x === d; });
       if (p.endsWith('/seek')) { this.player.progress_ms = +u.searchParams.get('position_ms'); this.player.at = Date.now(); }
-      if (p.endsWith('/play')) { const b = q.postDataJSON(); if (b?.uris) this.player.item = ALL.find((t) => t.api.uri === b.uris[0])?.api; this.player.progress_ms = b?.position_ms ?? this.progress(); this.player.at = Date.now(); this.player.is_playing = !this.sleepy; }
+      if (p.endsWith('/play')) { const b = q.postDataJSON(); if (b?.uris) this.player.item = ALL.find((t) => t.api.uri === b.uris[0])?.api; this.player.progress_ms = b?.position_ms ?? this.progress(); this.player.at = Date.now() + (this.slowSound ?? 0); this.player.is_playing = !this.sleepy; } // slowSound: so lange bleibt es nach dem Start still, wie bei AirPlay
       if (p.endsWith('/pause')) { if (!this.player.is_playing) return err(403, 'Player command failed: Restriction violated', 'UNKNOWN'); this.player.progress_ms = this.progress(); this.player.is_playing = false; }
       if (p.endsWith('/repeat') && this.noRepeat) return err(403, 'Player command failed: Restriction violated', 'UNKNOWN');
       if (p.endsWith('/repeat')) this.player.repeat_state = u.searchParams.get('state');

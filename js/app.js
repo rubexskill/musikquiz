@@ -7,7 +7,7 @@ import { local } from './store.js';
 import { go, here } from './nav.js';
 import { resumeHeart } from './heart.js';
 import './lists.js';
-import './play.js';
+import { warmUp } from './play.js';
 import './setup.js';
 
 const problem = (e) => { const x = explain(e); sheet(x.title, (close) => [h('p', {}, x.text), h('div', { class: 'stack' }, button('Verstanden', close, 'main'))]); };
@@ -15,19 +15,21 @@ const problem = (e) => { const x = explain(e); sheet(x.title, (close) => [h('p',
 const workers = async () => {
   if (!('serviceWorker' in navigator)) return;
   const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
-  let asked = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (asked) { sessionStorage.setItem('jahrgang.stay', '1'); location.reload(); } });
+  // Neu geladen wird nur auf der Startseite. Wer in dem Moment schon auf „Runde starten“ getippt hat, spielt ungestört weiter.
+  let asked = false, ready = false;
+  const reload = () => { if (ready && here() === 'home' && !document.querySelector('.scrim')) { ready = false; sessionStorage.setItem('jahrgang.stay', '1'); location.reload(); } };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (asked) { ready = true; reload(); } });
   // Neue Version nur übernehmen, wenn gerade niemand spielt.
-  const swap = () => { if (reg.waiting && navigator.serviceWorker.controller && here() === 'home') { asked = true; reg.waiting.postMessage('neu'); } };
+  const swap = () => { if (reg.waiting && navigator.serviceWorker.controller && here() === 'home' && !document.querySelector('.scrim')) { asked = true; reg.waiting.postMessage('neu'); } };
   const watch = () => reg.installing?.addEventListener('statechange', () => setTimeout(swap, 0));
   watch(); reg.addEventListener('updatefound', watch);
   swap();
   reg.active?.postMessage('auffuellen');
-  addEventListener('popstate', () => setTimeout(swap, 300));
+  addEventListener('bildschirm', () => setTimeout(() => { swap(); reload(); }, 300));
   // Nie direkt im Ereignis nach Updates fragen: Geschieht das beim Verlassen der Seite, bleibt die
   // Warteschlange von WebKit stehen und es kommt nie wieder ein Update an.
   let ask = 0;
-  document.addEventListener('visibilitychange', () => { clearTimeout(ask); if (document.visibilityState === 'visible') { swap(); ask = setTimeout(() => reg.update().catch(() => {}), 1000); } });
+  document.addEventListener('visibilitychange', () => { clearTimeout(ask); if (document.visibilityState === 'visible') { swap(); reload(); ask = setTimeout(() => reg.update().catch(() => {}), 1000); } });
 };
 
 (async () => {
@@ -52,6 +54,9 @@ const workers = async () => {
     if (result === 'ok' && S.lists.length) toast('Mit Spotify verbunden');
     if (result === 'denied') toast('Spotify wurde nicht verbunden');
   }
+  const warm = () => setTimeout(() => warmUp().catch(() => {}), 700); warm(); addEventListener('bildschirm', warm);
+  // Die Schrift für den Songtitel auf der Karte kommt sonst erst beim ersten Aufdecken und lässt das Bild springen.
+  document.fonts?.load('italic 500 20px Jost').catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
   workers().catch(() => {});
 })();

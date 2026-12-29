@@ -10,7 +10,7 @@ let main = null;    // die Leiste der laufenden Runde, damit ein anderer Song si
 
 // c ist der gespeicherte Stand { pos, t }: Position in Millisekunden zum Zeitpunkt t.
 export const createDeck = ({ onState = () => {}, onFail, onSkip, save = () => {}, isMain = false }) => {
-  let song = null, c = null, playing = false, busy = false, sent = 0, gap = CHECK, checkT = 0, seekT = 0, drag = null, lent = false, gone = false;
+  let song = null, c = null, playing = false, busy = false, sent = 0, gap = CHECK, checkT = 0, seekT = 0, drag = null, lent = false, gone = false, moved = false;
 
   const now = h('span', { class: 'p-time' }, '0:00'), rest = h('span', { class: 'p-time end' }, '0:00');
   const fill = h('i', { class: 'p-fill' }), knob = h('b', { class: 'p-knob' });
@@ -61,28 +61,33 @@ export const createDeck = ({ onState = () => {}, onFail, onSkip, save = () => {}
   // ---- Befehle ----
   const begin = async (ms) => {
     if (!song) return;
-    const s = song, mine = c; clearTimeout(seekT);
-    busy = true; stand(ms); setPlaying(true, 'Startet …');
+    const s = song, mine = busy = {}; clearTimeout(seekT); moved = false;
+    const slow = setTimeout(() => { if (busy === mine && playing) onState(true, 'Spotify braucht einen Moment …'); }, 3500);
+    stand(ms); setPlaying(true, 'Startet …');
     try {
-      await withLimit(player.play(s, ms), 25000, new AppError('timeout'));
-      if (song !== s || gone) return;
-      sent = Date.now();
-      if (playing) { if (c === mine) stand(ms + 0); onState(true, '', true); }
+      const live = await withLimit(player.play(s, ms), 25000, new AppError('timeout'));
+      if (busy !== mine || gone) return;
+      busy = false; sent = Date.now();
+      if (!playing) return;
+      // Weiß Spotify schon, wo der Song steht, gilt das. Sonst springt die Zeit beim Starten zurück.
+      if (!moved) stand(live?.is_playing ? live.progress_ms ?? ms : ms);
+      onState(true, '', true); if (moved) seekTo(where());
     } catch (e) {
-      if (song !== s || gone) return;
-      setPlaying(false); onFail?.(e);
-    } finally { if (song === s) busy = false; plan(1800); }
+      if (busy !== mine || gone) return;
+      busy = false; player.drop(); setPlaying(false); onFail?.(e);
+    } finally { clearTimeout(slow); if (song === s) plan(1800); }
   };
   const stop = async (text = 'Pause') => {
     if (!song) return;
-    stand(where()); clearTimeout(seekT); sent = Date.now(); setPlaying(false, text);
+    busy = false; stand(where()); clearTimeout(seekT); sent = Date.now(); setPlaying(false, text);
     await player.pause();
   };
-  const toggle = () => { if (!song || busy) return; tick(); if (playing) stop().catch((e) => onFail?.(e)); else begin(c.pos); };
+  const toggle = () => { if (!song) return; tick(); if (playing) stop().catch((e) => onFail?.(e)); else begin(c.pos); };
   const seekTo = (ms) => {
     if (!song) return;
-    stand(Math.max(0, Math.min(dur() ? dur() - 1500 : ms, ms))); sent = Date.now(); paint(); onState(playing, '');
-    if (!playing || busy) return;
+    stand(Math.max(0, Math.min(dur() ? dur() - 1500 : ms, ms))); sent = Date.now(); paint();
+    if (busy) { moved = true; return; } // wird nachgeholt, sobald der Song wirklich läuft
+    onState(playing, ''); if (!playing) return;
     // Mehrmals schnell tippen: Nur die letzte Stelle geht an Spotify.
     clearTimeout(seekT); const s = song;
     seekT = setTimeout(async () => {
@@ -120,10 +125,10 @@ export const createDeck = ({ onState = () => {}, onFail, onSkip, save = () => {}
 
   const deck = {
     el, where, begin, stop, seekTo, toggle, check, paint,
-    get playing() { return playing; }, get busy() { return busy; },
+    get playing() { return playing; }, get busy() { return !!busy; },
     load: (s, state) => { song = s; c = state; busy = false; clearTimeout(checkT); clearTimeout(seekT); playing = false; setPlaying(false); el.inert = !s; },
     // Ein anderer Song darf kurz dazwischen. Danach geht es an derselben Stelle weiter.
-    lend: () => { if (lent) return; lent = { playing }; if (playing) { stand(where()); setPlaying(false, 'Pause'); } },
+    lend: () => { if (lent) return; lent = { playing }; busy = false; if (playing) { stand(where()); setPlaying(false, 'Pause'); } },
     get lending() { return !!lent; },
     giveBack: (other) => { const l = lent; lent = false; if (gone || !song) return; if (l?.playing) begin(c.pos); else if (other) player.pause().catch(() => {}); },
     end: () => { gone = true; clearInterval(clock); clearTimeout(checkT); clearTimeout(seekT); if (main === deck) main = null; },

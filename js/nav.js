@@ -10,6 +10,7 @@ const render = (name, arg, dir) => {
   leave = el.leave ?? null;
   el.classList.add('screen', dir);
   document.getElementById('app').replaceChildren(el);
+  dispatchEvent(new Event('bildschirm'));
 };
 export const go = (name, arg = null, { replace = false } = {}) => {
   const depth = (history.state?.depth ?? 0) + (replace ? 0 : 1);
