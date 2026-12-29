@@ -37,8 +37,12 @@ export const cover = (song) => {
   return el;
 };
 
+// Woher der Song kommt, zum Beispiel „Aus Party, Deutsch“. where: Ergebnis von comesFrom().
+export const fromText = ({ names, stray, gone }) => (stray ? (names.length ? `Steht nicht mehr in ${names.join(', ')}` : 'Steht in keiner eurer Playlists') : names.length ? `Aus ${names.join(', ')}${gone ? ' (nicht mehr in der App)' : ''}` : '');
+export const fromLine = (where) => { const t = fromText(where); return t && h('div', { class: `from ${where.stray ? 'odd' : ''}` }, icon('notes', 17), h('span', {}, t)); };
+
 // „note“ ist eine kurze Zeile, zum Beispiel „3 Jahre daneben“. „from“ die Stelle, an der ihr den Song gehört habt.
-export const songSheet = (song, { note, from = 0, onYear } = {}) => {
+export const songSheet = (song, { note, home, from = 0, onYear } = {}) => {
   let deck = null;
   const mine = mainDeck(), out = h('div', { class: 'again' });
   const listen = () => {
@@ -49,7 +53,7 @@ export const songSheet = (song, { note, from = 0, onYear } = {}) => {
   sheet('Karte', (close) => [
     h('div', { class: 'detail' }, card(song, yearOf(song).year),
       h('div', { class: 'd-side' }, h('div', { class: 'song' }, cover(song), h('div', { class: 'names' }, h('h1', {}, splitTitle(song.title).base), h('p', {}, song.artists.join(', '))), heart(song)),
-        note && h('p', { class: 'dimtext' }, note),
+        note && h('p', { class: 'dimtext' }, note), home && fromLine(home),
         h('div', { class: 'links' }, h('button', { type: 'button', class: 'fix', onclick: () => { close(); yearSheet(song, onYear); } }, icon('pen', 18), 'Jahr ändern'), h('a', { class: 'fix', href: song.url, target: '_blank', rel: 'noopener' }, 'In Spotify', icon('out', 16))),
         out)),
   ], { cls: 'mid', onClose: () => {

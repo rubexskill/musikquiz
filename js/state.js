@@ -1,6 +1,7 @@
 // Gemeinsamer Zustand: Bibliothek, Auswahl, Sets, Songs, Jahre, laufende Runde. Alles überlebt Schließen und App-Wechsel.
 import { db, health, local } from './store.js';
 import { dedupe } from './pool.js';
+import { dedupeKey } from './text.js';
 import { asks } from './game.js';
 import { guessTime } from './stats.js';
 import { MusicBrainz, RULES, isrcYear, resolveYears } from './years.js';
@@ -103,9 +104,9 @@ export const keepList = async (p, { select = true } = {}) => {
   for (const t of all) { const alt = S.tracks.get(t.id)?.alt; if (alt && !t.alt) t.alt = alt; S.tracks.set(t.id, t); }
   await db.putAll('tracks', all);
   const old = S.lists.find((l) => l.id === p.id);
-  const entry = { id: p.id, name: p.name, own: old?.own ?? '', img: p.img, seen: Date.now(), url: p.url, total: p.total, skipped: p.skipped, ids: p.tracks.map((t) => t.id), off: (p.off ?? []).map((t) => t.id), at: old?.at ?? Date.now(), read: Date.now(), checked: Date.now() };
+  const entry = { id: p.id, name: p.name, own: old?.own ?? '', img: p.img, seen: Date.now(), url: p.url, total: p.total, skipped: p.skipped, snap: p.snap, synced: Date.now(), ids: p.tracks.map((t) => t.id), off: (p.off ?? []).map((t) => t.id), at: old?.at ?? Date.now(), read: Date.now(), checked: Date.now() };
   if (old) S.lists[S.lists.indexOf(old)] = entry; else S.lists.push(entry);
-  await db.put('lists', entry); pools.clear();
+  await db.put('lists', entry); listsChanged();
   if (select && !S.sel.lists.includes(p.id)) choose([...S.sel.lists, p.id]); else emit('sel');
   return entry;
 };
@@ -113,7 +114,7 @@ export const keepList = async (p, { select = true } = {}) => {
 export const setOff = async (l, bad, change = {}) => {
   const all = [...l.ids, ...(l.off ?? [])], off = all.filter((id) => bad.has(id));
   const news = off.filter((id) => !(l.off ?? []).includes(id)).length, back = off.length !== (l.off ?? []).length + news;
-  Object.assign(l, change); if (news || back) { l.off = off; l.ids = all.filter((id) => !bad.has(id)); pools.clear(); emit('lists'); }
+  Object.assign(l, change); if (news || back) { l.off = off; l.ids = all.filter((id) => !bad.has(id)); listsChanged(); emit('lists'); }
   await db.put('lists', l); return news;
 };
 // Beim Abspielen gemerkt: Der Song läuft hier nicht.
@@ -126,7 +127,7 @@ export const learn = (song, id) => {
 };
 export const editList = (l, change, what = 'sel') => { Object.assign(l, change); emit(what); return db.put('lists', l); };
 export const dropList = async (l) => {
-  S.lists = S.lists.filter((x) => x !== l); pools.clear();
+  S.lists = S.lists.filter((x) => x !== l); listsChanged();
   for (const s of S.sets.filter((x) => x.lists.includes(l.id))) { s.lists = s.lists.filter((x) => x !== l.id); await (s.lists.length ? db.put('sets', s) : deleteSet(s)); }
   choose(S.sel.lists.filter((x) => x !== l.id));
   await db.del('lists', l.id);
@@ -140,6 +141,26 @@ export const songsOf = (sel) => {
   if (!pools.has(key)) { if (pools.size > 6) pools.clear(); pools.set(key, dedupe(chosen(sel).flatMap((l) => l.ids.map((id) => S.tracks.get(id)).filter(Boolean).map((t) => ({ ...t, in: [l.id] }))))); }
   return pools.get(key);
 };
+// ---- Woher kommt ein Song? ----
+// Welche Playlists der App enthalten ihn? Verglichen wird wie beim Mischen: Nummer, andere Nummer desselben Songs, ISRC, Titel mit Künstler.
+let homes = null;
+const listsChanged = () => { pools.clear(); homes = null; };
+const homesOf = (e) => {
+  if (!homes) {
+    homes = new Map(); const add = (key, l) => { if (!key) return; if (!homes.has(key)) homes.set(key, new Set()); homes.get(key).add(l); };
+    for (const l of S.lists) for (const id of [...l.ids, ...(l.off ?? [])]) { const t = S.tracks.get(id); add(id, l); if (!t) continue; t.alt?.forEach((x) => add(x, l)); add(t.isrc, l); add(`k:${dedupeKey(t)}`, l); }
+  }
+  const all = new Set([e.id, S.tracks.get(e.id)?.isrc, `k:${e.k}`].flatMap((key) => [...(homes.get(key) ?? [])])); return S.lists.filter((l) => all.has(l));
+};
+// e: ein Eintrag aus Runde oder Verlauf { k, id, in: [[Playlist, Name]] }. only: die Playlists der Runde, falls „in“ noch fehlt (bis Version 5).
+// names: alle Playlists, aus denen er kam. stray: Er steht in keiner eurer Playlists. gone: Seine Playlist ist nicht mehr in der App.
+export const comesFrom = (e, only = []) => {
+  const now = homesOf(e), mine = now.filter((l) => only.includes(l.id)), then = e.in ?? [], name = (id) => S.lists.find((l) => l.id === id);
+  const names = then.length ? then.map(([id, old]) => (name(id) ? nameOf(name(id)) : old)).filter(Boolean) : (mine.length ? mine : now).map(nameOf), gone = !now.length && then.some(([id]) => !name(id));
+  return { names: [...new Set(names)], stray: !now.length && !gone, gone };
+};
+export const forgetSongs = (ats) => Promise.all(ats.map((at) => db.del('history', at)));
+
 export const exclude = (k, out) => { if (out) S.excluded.add(k); else S.excluded.delete(k); emit('sel'); return note('excluded', [...S.excluded]); };
 export const markPlayed = (mode, k) => { S.played[mode] = S.played[mode].filter((x) => x !== k).concat(k); return note(`played-${mode}`, S.played[mode]); };
 // Der Pool ist durch: Nur die zuletzt gespielten Songs bleiben gesperrt, damit nichts direkt noch einmal kommt.

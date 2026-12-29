@@ -15,7 +15,6 @@ for (const [name, change, setup] of [
   ['andere Nummer und anderer Titel, nur die ISRC ist gleich', (t) => ({ name: `Ausgabe ${t.n}`, artists: [{ name: 'Verschiedene' }] })],
   ['nur die Ursprungsnummer (linked_from) verrät es', (t) => ({ name: `Ausgabe ${t.n}`, artists: [{ name: 'Verschiedene' }], external_ids: {} }), (w) => { w.linkedFrom = true; }],
   ['alles anders: Spotify wird nach dem Song gefragt', (t) => ({ name: `Ausgabe ${t.n}`, artists: [{ name: 'Verschiedene' }], external_ids: { isrc: `XXYY1${String(t.n).padStart(7, '0')}` } })],
-  ['alles anders und keine Auskunft: gleicher Künstler, gleiche Länge', (t) => ({ name: `Ausgabe ${t.n}`, external_ids: {} }), (w) => { w.secret = true; }],
 ]) test(`Relinking, ${name}: Der Song läuft weiter`, async ({ page, world }) => {
   await ready(page, world); relinkAll(world, change); setup?.(world); await go(page); await watch(page); const s = await current(page);
   await page.waitForTimeout(5200); await running(page); expect(world.player.item.id).toBe(world.twins[s.api.id].id);
@@ -32,9 +31,9 @@ test('Alte Antwort: Spotify meldet noch den Song davor, die App wartet einfach',
   await ready(page, world); await begin(page); await running(page); await page.waitForTimeout(2500); await watch(page); world.stale = 4000; const n = plays(world); await tap(page, 'Überspringen'); await page.waitForTimeout(6500);
   await running(page); expect(plays(world), 'kein zweiter Start').toBe(n + 1); expect(await said(page)).not.toContain('etwas anderes'); expect(world.player.item.id).toBe((await current(page)).api.id); expect(Math.abs(world.progress() / 1000 - await seconds(page))).toBeLessThan(2);
 });
-test('Wirklich etwas anderes in Spotify: Anzeige stimmt, und kommt der Song zurück, läuft es von selbst weiter', async ({ page, world }) => {
-  await ready(page, world); await begin(page); await running(page); const s = await current(page); await page.waitForTimeout(2500); world.player.item = ALL.find((t) => t.n !== s.n && t.api.name !== s.api.name).api;
-  await expect(page.locator('.status')).toContainText('etwas anderes', { timeout: 9000 }); world.player.item = s.api; await expect(page.locator('.play.playing')).toBeVisible({ timeout: 9000 }); await running(page);
+test('Etwas anderes in Spotify, während ihr Pause habt: Das bleibt in Ruhe, und kommt der Song zurück, läuft es von selbst weiter', async ({ page, world }) => {
+  await ready(page, world); await begin(page); await running(page); const s = await current(page); await page.waitForTimeout(2500); await tap(page, 'Pause'); await expect.poll(() => world.player.is_playing).toBe(false); await page.waitForTimeout(1300); const n = plays(world); await away(page); Object.assign(world.player, { item: ALL.find((t) => t.n !== s.n && t.api.name !== s.api.name).api, is_playing: true, at: Date.now() }); await page.waitForTimeout(1500); await back(page);
+  await expect(page.locator('.status')).toContainText('etwas anderes', { timeout: 9000 }); expect(plays(world)).toBe(n); world.player.item = s.api; await expect(page.locator('.play.playing')).toBeVisible({ timeout: 9000 }); await running(page);
 });
 
 test('Gesperrte Songs beim Hinzufügen: fallen gleich raus, und die App sagt es', async ({ page, world }) => {

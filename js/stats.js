@@ -63,14 +63,16 @@ export const extremes = (decades) => {
 };
 
 // history: Verlauf. records: gespeicherte Runden ab Version 6. yearOf: das heute gültige Jahr. listsOf: Playlists eines alten Eintrags [[id, Name]].
-export const summary = (history, records = [], { yearOf = (e) => e.year, listsOf = () => [] } = {}) => {
+export const summary = (history, records = [], { yearOf = (e) => e.year, listsOf = () => [], isStray = () => false } = {}) => {
   const all = [...history].sort((a, b) => a.at - b.at), known = new Map(records.map((r) => [r.at, r]));
   let ms = 0, rounds = 0, about = false;
   for (const [key, list] of roundsOf(all)) {
     const r = known.get(key), played = list.some((e) => !e.skipped); if (!played) continue;
     rounds++; ms += r?.ms ?? guessTime(list.map((e) => e.at)); if (!r || r.about) about = true;
   }
-  const songs = all.filter((e) => !e.skipped).map((e) => { const year = yearOf(e), title = e.mode === 'title'; return { at: e.at, title, year, diff: title ? null : diffOf(e.guess, year), hit: hitOf(e, year), knows: e.knows ?? {}, lists: e.in?.length ? e.in : listsOf(e) }; });
+  // Songs, die in keiner Playlist stehen, zählen nicht mit.
+  const heard = all.filter((e) => !e.skipped), strays = heard.filter(isStray).length;
+  const songs = heard.filter((e) => !isStray(e)).map((e) => { const year = yearOf(e), title = e.mode === 'title'; return { at: e.at, title, year, diff: title ? null : diffOf(e.guess, year), hit: hitOf(e, year), knows: e.knows ?? {}, lists: e.in?.length ? e.in : listsOf(e) }; });
   const mode = (list) => {
     const rated = list.filter((e) => e.diff != null), said = (w) => { const l = list.filter((e) => w in e.knows); return { n: l.length, ok: l.filter((e) => e.knows[w]).length }; }, decades = byDecade(list);
     return { songs: list.length, rated: rated.length, near: rated.filter((e) => e.diff <= NEAR).length, exact: rated.filter((e) => e.diff === 0).length, avg: rated.length ? rated.reduce((s, e) => s + e.diff, 0) / rated.length : null,
@@ -78,5 +80,5 @@ export const summary = (history, records = [], { yearOf = (e) => e.year, listsOf
   };
   // Steht ein Song in mehreren Playlists, zählt er zu jeder anteilig.
   const lists = new Map(); for (const e of songs) for (const [id, name] of e.lists) { const x = lists.get(id) ?? { id, name, n: 0 }; x.name = name; x.n += 1 / e.lists.length; lists.set(id, x); }
-  return { ms, about, rounds, songs: songs.length, year: mode(songs.filter((e) => !e.title)), title: mode(songs.filter((e) => e.title)), lists: [...lists.values()].sort((a, b) => b.n - a.n) };
+  return { ms, about, rounds, strays, songs: songs.length, year: mode(songs.filter((e) => !e.title)), title: mode(songs.filter((e) => e.title)), lists: [...lists.values()].sort((a, b) => b.n - a.n) };
 };

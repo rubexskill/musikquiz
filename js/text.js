@@ -86,19 +86,18 @@ export const codeOf = (t) => t?.external_ids?.isrc?.toUpperCase().replace(/[^A-Z
 
 // Ist das, was Spotify gerade meldet, unser Song? Spotify tauscht Songs aus, die es im eigenen Land nur in einer anderen Ausgabe gibt
 // („Track Relinking“): andere Nummer, oft mit anderem Zusatz im Titel. Als derselbe Song gilt deshalb: gleiche Nummer, gleiche
-// Ursprungsnummer (linked_from, für private Apps seit Februar 2026 gestrichen), gleiche ISRC oder gleicher Titel vom selben Künstler.
+// Ursprungsnummer (linked_from, für private Apps seit Februar 2026 gestrichen), gleiche ISRC oder gleicher Titel vom selben Künstler in
+// gleicher Länge. Nur derselbe Künstler reicht nie: Genau solche Songs spielt Spotifys Autoplay von selbst weiter.
 // „alt“ sind andere Nummern, die wir für diesen Song schon kennen.
 export const sameSong = (item, song) => {
   if (!item || !song) return false;
   const known = [song.id, ...(song.alt ?? [])], code = codeOf(item);
   if (item.uri === song.uri || known.includes(item.id) || known.includes(item.linked_from?.id) || (code && code === song.isrc)) return true;
   if (!sameTitle(item.name, song.title) || splitTitle(item.name).kind !== splitTitle(song.title).kind) return false;
+  if (item.duration_ms && song.durationMs && Math.abs(item.duration_ms - song.durationMs) > 8000) return false;
   const names = (item.artists ?? []).map((a) => a.name).filter(Boolean);
   return !names.length || names.some((a) => song.artists.some((b) => sameArtist(a, b)));
 };
-// Fast sicher derselbe: selber Künstler und auf drei Sekunden gleich lang. Gilt nur direkt nach unserem eigenen Startbefehl.
-export const akin = (item, song) => !!item && Math.abs((item.duration_ms || 0) - (song.durationMs || 0)) <= 3000 && (item.artists ?? []).some((a) => song.artists.some((b) => sameArtist(a.name, b)));
-
 // Hinweis „J _ _ _ _   B _ _ _ _“: je Wort der erste Buchstabe, für jeden weiteren ein leeres Feld (null).
 // Satzzeichen wie in „Don’t“ oder „Mr.“ bleiben stehen.
 export const clue = (s) => String(s ?? '').normalize('NFC').trim().split(/\s+/).filter(Boolean).map((word) => {

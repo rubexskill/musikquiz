@@ -6,7 +6,7 @@ import { finishLogin, redirectUri } from './spotify.js';
 import { health, local } from './store.js';
 import { go, here } from './nav.js';
 import { resumeHeart } from './heart.js';
-import { siftLists } from './lists.js';
+import { siftLists, syncLists } from './lists.js';
 import { warmUp } from './play.js';
 import './setup.js';
 import './statsview.js';
@@ -58,7 +58,9 @@ const workers = async () => {
     if (result === 'denied') toast('Spotify wurde nicht verbunden');
   }
   const warm = () => setTimeout(() => warmUp().catch(() => {}), 700); warm(); addEventListener('bildschirm', warm);
-  const sift = () => setTimeout(() => { if (here() === 'home') siftLists(); }, 2500); sift(); addEventListener('bildschirm', sift);
+  const sift = () => setTimeout(() => { if (here() === 'home') syncLists().then(siftLists); }, 2500); sift(); addEventListener('bildschirm', sift);
+  // Auch mitten in der Runde: beim Öffnen und wenn ihr aus Spotify zurückkommt, wo ihr vielleicht gerade eine Playlist geändert habt.
+  const sync = () => setTimeout(() => { if (document.visibilityState === 'visible') syncLists(); }, 4000); sync(); document.addEventListener('visibilitychange', sync);
   // Die Schrift für den Songtitel auf der Karte kommt sonst erst beim ersten Aufdecken und lässt das Bild springen.
   document.fonts?.load('italic 500 20px Jost').catch(() => {});
   navigator.storage?.persist?.().catch(() => {});

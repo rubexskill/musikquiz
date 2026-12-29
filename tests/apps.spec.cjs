@@ -11,9 +11,9 @@ test('iOS beendet die App im Hintergrund: gleicher Song, gleicher Tipp, Musik l�
   await expect(page.locator('.play.playing')).toBeVisible(); await expect(page.locator('.number')).toHaveText('1991'); expect((await current(page)).n).toBe(s.n); await expect(page.locator('.count')).toHaveText('1 von 10');
   await tap(page, 'Aufdecken'); await page.reload(); await expect(page.locator('.play.open.hung .peg.new .c-year')).toHaveText(String(s.orig)); await expect(page.locator('.names h1')).toBeVisible();
 });
-test('In Spotify pausiert oder etwas anderes angetippt: Anzeige stimmt danach', async ({ page, world }) => {
+test('In Spotify pausiert oder etwas anderes angetippt: Danach stimmt alles', async ({ page, world }) => {
   await ready(page, world); await begin(page); await running(page); await away(page); world.player.is_playing = false; await back(page); await expect(page.locator('.status')).toHaveText('Pause'); await tap(page, 'Abspielen'); await expect.poll(() => world.player.is_playing).toBe(true);
-  const s = await current(page); await page.waitForTimeout(4100); await away(page); world.player.item = ALL.find((t) => t.n !== s.n).api; await back(page); await expect(page.locator('.status')).toContainText('etwas anderes'); await tap(page, 'Abspielen'); await expect.poll(() => world.player.item.id).toBe(s.api.id);
+  const s = await current(page); await page.waitForTimeout(4100); await away(page); world.player.item = ALL.find((t) => t.n !== s.n).api; await back(page); await expect.poll(() => world.player.item.id, 'der eigene Song startet von selbst neu').toBe(s.api.id); await running(page);
 });
 test('Kein Gerät: Anleitung, Spotify öffnen, zurück, läuft von selbst', async ({ page, world }) => {
   await ready(page, world); const d = world.devices; world.devices = []; await tap(page, 'Runde starten'); await tap(page, 'Verstanden, los');

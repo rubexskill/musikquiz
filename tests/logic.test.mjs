@@ -2,7 +2,7 @@
 import { guessTime, overTime, roundsOf, span, stopwatch, summary } from '../js/stats.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { akin, cleanTitle, clueText, dedupeKey, kindOf, norm, sameArtist, sameSong, sameTitle, splitTitle } from '../js/text.js';
+import { cleanTitle, clueText, dedupeKey, kindOf, norm, sameArtist, sameSong, sameTitle, splitTitle } from '../js/text.js';
 import { chances, countDecades, decadeName, decadeOf, dedupe, draw, shares } from '../js/pool.js';
 import { asks, choices, diffOf, isOver, keeps, newRound, position, recap, verdict } from '../js/game.js';
 import { MusicBrainz, decide, isrcYear, pickByIsrc, pickEarlier, resolveYears } from '../js/years.js';
@@ -261,12 +261,13 @@ test('Song aus der neuen Antwort (Feld „item“), Podcasts und lokale Dateien 
 });
 test('Derselbe Song: Nummer, Ursprungsnummer, ISRC oder Titel und Künstler. Andere Songs nie', () => {
   const song = { id: 'a', uri: 'spotify:track:a', title: 'Dreams - 2004 Remaster', artists: ['Fleetwood Mac'], isrc: 'USWB10400050', durationMs: 257000 };
-  const item = (x) => ({ id: 'z', uri: 'spotify:track:z', name: 'Etwas', artists: [{ name: 'Jemand' }], duration_ms: 100000, ...x });
-  assert.ok(sameSong(item({ id: 'a' }), song)); assert.ok(sameSong(item({ linked_from: { id: 'a' } }), song)); assert.ok(sameSong(item({ external_ids: { isrc: 'us-wb1-04-00050' } }), song)); assert.ok(sameSong(item({}), { ...song, alt: ['z'] }));
+  const item = (x) => ({ id: 'z', uri: 'spotify:track:z', name: 'Etwas', artists: [{ name: 'Jemand' }], duration_ms: 256000, ...x });
+  assert.ok(!sameSong(item({ name: 'Dreams', artists: [{ name: 'Fleetwood Mac' }], duration_ms: 100000 }), song), 'viel kürzer'); assert.ok(sameSong(item({ id: 'a' }), song)); assert.ok(sameSong(item({ linked_from: { id: 'a' } }), song)); assert.ok(sameSong(item({ external_ids: { isrc: 'us-wb1-04-00050' } }), song)); assert.ok(sameSong(item({}), { ...song, alt: ['z'] }));
   assert.ok(sameSong(item({ name: 'Dreams', artists: [{ name: 'Fleetwood Mac' }] }), song)); assert.ok(sameSong(item({ name: 'Dreams (Super Deluxe Edition)', artists: [{ name: 'Jemand' }, { name: 'Fleetwood Mac' }] }), song));
   assert.ok(!sameSong(item({}), song)); assert.ok(!sameSong(item({ name: 'Dreams', artists: [{ name: 'The Cranberries' }] }), song), 'gleicher Titel, anderer Künstler'); assert.ok(!sameSong(item({ name: 'Dreams - Live', artists: [{ name: 'Fleetwood Mac' }] }), song), 'Live ist eine andere Aufnahme');
   assert.ok(!sameSong(item({ external_ids: {} }), { ...song, isrc: '' }), 'keine ISRC ist kein Treffer'); assert.ok(!sameSong(null, song)); assert.ok(!sameSong(item({ linked_from: {} }), song));
-  assert.ok(akin(item({ artists: [{ name: 'Fleetwood Mac' }], duration_ms: 258500 }), song)); assert.ok(!akin(item({ artists: [{ name: 'Fleetwood Mac' }], duration_ms: 270000 }), song)); assert.ok(!akin(item({ duration_ms: 257000 }), song)); assert.ok(!akin(null, song));
+  // Autoplay: selber Künstler, fast gleich lang, aber ein anderer Song. Früher galt das direkt nach dem Start als derselbe.
+  assert.ok(!sameSong(item({ name: 'Anderer Song', artists: [{ name: 'Fleetwood Mac' }], duration_ms: song.durationMs + 900 }), song));
 });
 test('Gerät: Was gerade spielt, bleibt. Sonst eigene Wahl, zuletzt benutzt, dieses Gerät', () => {
   const D = [{ id: 'l', name: 'Laptop', type: 'Computer', is_active: true }, { id: 'p', name: 'iPad', type: 'Tablet' }, { id: 'h', name: 'iPhone', type: 'Smartphone' }, { id: 't', name: 'Küche', type: 'Speaker', is_restricted: true }], still = D.map((d) => ({ ...d, is_active: false }));

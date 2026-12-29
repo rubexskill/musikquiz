@@ -44,6 +44,9 @@ class World {
       // verrät (für private Apps seit Februar 2026 nicht mehr). blocked: Songs, die hier gar nicht laufen. stale: So lange (ms) meldet
       // Spotify nach einem Start noch den Song davor. secret: Spotify gibt keine Auskunft zu einzelnen Songs.
       twins: {}, linkedFrom: false, blocked: new Set(), stale: 0, before: null, secret: false, noMarket: false,
+      // Autoplay: Ist ein Song zu Ende und nichts mehr da, spielt Spotify von selbst etwas Ähnliches weiter: selber Künstler, fast gleich
+      // lang, aber in keiner Playlist. Dasselbe passiert, wenn ein Song hier gesperrt ist. order: was nach dem Song noch kommt.
+      autoplay: false, radio: 0, order: [],
     });
   }
   // Ein Song, wie ihn Spotify mit „market“ beschreibt: ausgetauscht oder gesperrt, falls nötig.
@@ -53,7 +56,22 @@ class World {
   }
   // Legt für einen Song eine zweite Ausgabe an, wie sie Spotify beim Relinking liefert.
   relink(t, change = {}) { return (this.twins[t.api.id] = { ...t.api, id: `zZ${t.api.id.slice(2)}`, uri: `spotify:track:zZ${t.api.id.slice(2)}`, ...change }); }
-  progress() { return this.player.progress_ms + (this.player.is_playing ? Math.max(0, Date.now() - this.player.at) : 0); }
+  item(uri) { const nr = uri.split(':')[2]; return this.twins[nr] ?? ALL.find((t) => t.api.id === nr)?.api ?? Object.values(this.twins).find((t) => t.id === nr); }
+  // Ein fremder Song vom Autoplay
+  stray(like = this.player.item, change = {}) { const n = ++this.radio, nr = `rAdio${String(n).padStart(17, '0')}`; return { ...like, id: nr, uri: `spotify:track:${nr}`, name: `Fremder Radiohit ${n}`, duration_ms: like.duration_ms + 900, external_ids: { isrc: `GBFRE99${String(n).padStart(5, '0')}` }, external_urls: { spotify: `https://open.spotify.com/track/${nr}` }, ...change }; }
+  // Was seit dem letzten Blick passiert ist: Song zu Ende, dann Wiederholung, der nächste aus dem Startbefehl oder Autoplay.
+  advance() {
+    const p = this.player; if (!this.autoplay) return;
+    while (p.is_playing && p.item && Date.now() - p.at + p.progress_ms >= p.item.duration_ms) {
+      const over = Date.now() - p.at + p.progress_ms - p.item.duration_ms; p.at = Date.now(); p.progress_ms = over; if (p.repeat_state === 'track') continue;
+      p.item = this.order.length ? this.item(this.order.shift()) : this.stray();
+    }
+  }
+  // Springt kurz vor das Ende des laufenden Songs.
+  nearEnd(left = 3000) { this.player.progress_ms = this.player.item.duration_ms - left; this.player.at = Date.now(); }
+  // Jemand tippt auf dem Sperrbildschirm oder am Kopfhörer auf „Weiter“: Das gilt auch, wenn „Wiederholen“ an ist.
+  pressNext() { this.player.item = this.order.length ? this.item(this.order.shift()) : this.stray(); this.player.progress_ms = 0; this.player.at = Date.now(); this.player.is_playing = true; }
+  progress() { this.advance(); return this.player.progress_ms + (this.player.is_playing ? Math.max(0, Date.now() - this.player.at) : 0); }
   count(re) { return this.calls.filter((c) => re.test(c)).length; }
 
   async spotify(route) {
@@ -62,6 +80,7 @@ class World {
     if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, Authorization, Content-Type', 'access-control-allow-methods': 'GET, PUT, POST, DELETE' } });
     this.calls.push(`${key}${u.search}`);
     if (this.delay) await new Promise((r) => setTimeout(r, this.delay));
+    this.advance();
     const err = (status, message, reason, headers) => json(status, { error: { status, message, ...(reason && { reason }) } }, headers);
     const token = (q.headers().authorization ?? '').replace('Bearer ', '');
     if (!this.valid.has(token)) return err(401, 'The access token expired');
@@ -79,7 +98,7 @@ class World {
       if (pl[2] === '/tracks') return err(404, 'Not found: endpoint removed in February 2026');
       const l = this.lists[pl[1]];
       if (!l) return err(404, 'Resource not found');
-      if (!pl[2]) return json(200, { id: pl[1], name: l.name, owner: { id: l.owner }, images: image(l), external_urls: { spotify: `https://open.spotify.com/playlist/${pl[1]}` } });
+      if (!pl[2]) return json(200, { id: pl[1], snapshot_id: `s${l.items.map((t) => t?.id ?? '-').join().split('').reduce((a, x) => (a * 31 + x.charCodeAt(0)) >>> 0, 7)}`, name: l.name, owner: { id: l.owner }, images: image(l), external_urls: { spotify: `https://open.spotify.com/playlist/${pl[1]}` } });
       if (m === 'POST' || m === 'DELETE') { if (l.owner !== 'ich' || !may(l)) return err(403, 'Insufficient client scope'); const b = q.postDataJSON(); if (m === 'POST') l.items.push(...b.uris.map((x) => ALL.find((t) => t.api.uri === x)?.api ?? Object.values(this.twins).find((t) => t.uri === x))); else l.items = l.items.filter((t) => !b.items.some((x) => x.uri === t.uri)); return json(m === 'POST' ? 201 : 200, { snapshot_id: 's' }); }
       if (l.owner === 'spotify') return err(404, 'Resource not found');
       const off = +u.searchParams.get('offset') || 0, lim = +u.searchParams.get('limit') || 100;
@@ -88,6 +107,7 @@ class World {
       return json(200, { total: l.items.length, limit: lim, offset: off, next: off + lim < l.items.length ? 'mehr' : null, items: l.items.slice(off, off + lim).map((t) => (t && t.wrap ? t.wrap : { is_local: !!t?.is_local, item: market ? this.here(t) : t })) });
     }
     const one = /^\/tracks\/([^/]+)$/.exec(p);
+    if (one && this.player.item?.id === one[1] && /^rAdio/.test(one[1])) return json(200, this.player.item);
     if (one) { const t = ALL.find((x) => x.api.id === one[1])?.api ?? Object.values(this.twins).find((x) => x.id === one[1]); return this.secret || !t ? err(404, 'Not found') : json(200, u.searchParams.get('market') ? this.here(t) : t); }
     if (p === '/me/player/devices') return json(200, { devices: this.devices });
     if (p === '/me/player' && m === 'GET' && this.before && Date.now() < this.before.until) return json(200, { ...this.before.player, progress_ms: this.before.player.progress_ms + Date.now() - this.before.player.at, device: this.devices[0] });
@@ -99,8 +119,8 @@ class World {
       if (p.endsWith('/play')) this.devices.forEach((x) => { x.is_active = x === d; });
       if (p.endsWith('/seek')) { this.player.progress_ms = +u.searchParams.get('position_ms'); this.player.at = Date.now(); }
       if (p.endsWith('/play') && this.stale && this.player.item) this.before = { until: Date.now() + this.stale, player: { ...this.player, progress_ms: this.progress(), at: Date.now() } };
-      if (p.endsWith('/play') && this.blocked.has(q.postDataJSON()?.uris?.[0].split(':')[2])) { this.player.progress_ms = this.progress(); this.player.is_playing = false; return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); } // Spotify sagt „in Ordnung“ und spielt nichts
-      if (p.endsWith('/play')) { const b = q.postDataJSON(); if (b?.uris) { const nr = b.uris[0].split(':')[2]; this.player.item = this.twins[nr] ?? ALL.find((t) => t.api.id === nr)?.api ?? Object.values(this.twins).find((t) => t.id === nr); } this.player.progress_ms = b?.position_ms ?? this.progress(); this.player.at = Date.now() + (this.slowSound ?? 0); this.player.is_playing = !this.sleepy; } // slowSound: so lange bleibt es nach dem Start still, wie bei AirPlay
+      if (p.endsWith('/play') && this.blocked.has(q.postDataJSON()?.uris?.[0].split(':')[2])) { if (this.autoplay) { this.player.item = this.stray(this.item(q.postDataJSON().uris[0])); this.order = []; this.player.progress_ms = 0; this.player.at = Date.now(); this.player.is_playing = true; } else { this.player.progress_ms = this.progress(); this.player.is_playing = false; } return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); } // Spotify sagt „in Ordnung“ und spielt nichts
+      if (p.endsWith('/play')) { const b = q.postDataJSON(); if (b?.uris) { this.player.item = this.item(b.uris[0]); this.order = b.uris.slice(1); } this.player.progress_ms = b?.position_ms ?? this.progress(); this.player.at = Date.now() + (this.slowSound ?? 0); this.player.is_playing = !this.sleepy; } // slowSound: so lange bleibt es nach dem Start still, wie bei AirPlay
       if (p.endsWith('/pause')) { if (!this.player.is_playing) return err(403, 'Player command failed: Restriction violated', 'UNKNOWN'); this.player.progress_ms = this.progress(); this.player.is_playing = false; }
       if (p.endsWith('/repeat') && this.noRepeat) return err(403, 'Player command failed: Restriction violated', 'UNKNOWN');
       if (p.endsWith('/repeat')) this.player.repeat_state = u.searchParams.get('state');

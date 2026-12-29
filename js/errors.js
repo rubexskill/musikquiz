@@ -22,6 +22,7 @@ export const explain = (e) => {
     gone: [e?.who ? `„${e.who}“ ist gerade nicht da` : 'Der Lautsprecher ist gerade nicht da', 'Öffnet Spotify und wählt den Lautsprecher dort noch einmal aus. Danach geht es hier von selbst weiter.', 'spotify', 'Spotify öffnen'],
     scope: ['Erlaubnis fehlt', 'Spotify hat das Ändern von Playlists nicht erlaubt.', null, null],
     song: ['Song nicht verfügbar', 'Spotify kann diesen Song gerade nicht abspielen.', 'skip', 'Überspringen'],
+    stray: ['Spotify spielt etwas anderes', 'Es drängelt sich immer wieder ein fremder Song dazwischen. Schaltet in Spotify „Autoplay“ aus und leert dort die Warteschlange.', 'retry', 'Nochmal versuchen'],
     editorial: ['Diese Playlist gehört Spotify', 'Von Spotify erstellte Playlists darf keine App lesen. Trick: In Spotify auf „…“ tippen, „Zu anderer Playlist hinzufügen“ wählen und die Kopie hier einfügen.', null, null],
     missing: ['Playlist nicht lesbar', 'Sie ist privat, gelöscht oder der Link ist unvollständig. Bei fremden privaten Playlists hilft: in eine eigene Playlist kopieren.', null, null],
     link: ['Das ist kein Playlist-Link', 'In Spotify: Playlist öffnen, „Teilen“, „Link kopieren“.', null, null],

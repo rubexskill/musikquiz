@@ -1,7 +1,7 @@
 // Statistik über alles bisher: alle Runden, beide Modi. Rechnet stats.js, hier steht nur die Ansicht.
-import { S, bestOf, nameOf, on, readStats } from './state.js';
+import { S, bestOf, comesFrom, nameOf, on, readStats } from './state.js';
 import { button, h, icon, put, segmented, tick, withLimit } from './ui.js';
-import { screen } from './nav.js';
+import { go, screen } from './nav.js';
 import { page, plural } from './lists.js';
 import { decadeBars, fact, facts } from './play.js';
 import { decadeName } from './pool.js';
@@ -59,15 +59,16 @@ screen('stats', () => {
   const host = h('div', { class: 'stats-in' }), el = page('Statistik', host, null, 'stats');
   const hearts = h('b', {}), paintHearts = () => { hearts.textContent = S.hearts ? heartCount().toLocaleString('de-DE') : '0'; };
   const show = ({ history, rounds }) => {
-    const s = summary(history, rounds, { yearOf: (e) => S.fixes.get(e.k) ?? e.year, listsOf });
-    if (!s.songs) return put(host, h('p', { class: 'empty' }, 'Noch keine Songs gespielt. Nach der ersten Runde stehen hier eure Zahlen.'));
+    const s = summary(history, rounds, { yearOf: (e) => S.fixes.get(e.k) ?? e.year, listsOf, isStray: (e) => comesFrom(e).stray });
+    const odd = s.strays > 0 && h('div', { class: 'foot-note oddnote' }, h('p', { class: 'dimtext' }, s.strays === 1 ? '1 gespielter Song steht in keiner eurer Playlists und zählt nicht mit.' : `${s.strays.toLocaleString('de-DE')} gespielte Songs stehen in keiner eurer Playlists und zählen nicht mit.`), button('Im Verlauf ansehen', () => go('history'), 'small quiet'));
+    if (!s.songs) return put(host, odd, h('p', { class: 'empty' }, 'Noch keine Songs gespielt. Nach der ersten Runde stehen hier eure Zahlen.'));
     const both = s.year.songs > 0 && s.title.songs > 0, part = h('div', { class: 'stats-mode' }), draw = (t) => put(part, modePart(t ? s.title : s.year, t)); draw(!s.year.songs || (both && S.round?.mode === 'title'));
     paintHearts();
     const top = s.lists.slice(0, 5), most = top[0]?.n ?? 1;
     put(host, facts(fact(span(s.ms), 'Spielzeit'), fact(s.rounds.toLocaleString('de-DE'), s.rounds === 1 ? 'Runde' : 'Runden'), fact(s.songs.toLocaleString('de-DE'), s.songs === 1 ? 'Song' : 'Songs'), h('div', { class: 'fact' }, hearts, h('span', {}, 'Herz-Songs'))),
       both ? segmented([[false, 'Jahr raten'], [true, 'Titel & Künstler']], !s.year.songs || S.round?.mode === 'title', draw, 'Spielart') : h('h2', { class: 'which' }, s.year.songs ? 'Jahr raten' : 'Titel & Künstler'), part,
       top.length > 0 && h('section', {}, h('h2', {}, 'Meistgespielte Playlists'), h('div', { class: 'tops' }, top.map((l) => h('div', { class: 'part', vars: { '--h': l.n / most } }, h('span', {}, l.name || 'Entfernte Playlist'), h('b', {}, plural(Math.max(1, Math.round(l.n)), 'Song', 'Songs')), h('i'))))),
-      s.about && h('p', { class: 'dimtext foot-note' }, 'Spielzeit und Zahl der Runden wurden vor Version 6 nicht gespeichert. Für diese Zeit sind sie, wie auch die Playlists, aus dem Verlauf geschätzt.'));
+      odd, s.about && h('p', { class: 'dimtext foot-note' }, 'Spielzeit und Zahl der Runden wurden vor Version 6 nicht gespeichert. Für diese Zeit sind sie, wie auch die Playlists, aus dem Verlauf geschätzt.'));
   };
   const read = () => {
     put(host, h('p', { class: 'empty late' }, 'Einen Moment …'));

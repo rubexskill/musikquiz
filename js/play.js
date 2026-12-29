@@ -2,7 +2,7 @@
 import { countDecades, decadeName, decadeOf, draw } from './pool.js';
 import { asks, choices, diffOf, isOver, keeps, newRound, position, recap, verdict } from './game.js';
 import { stopwatch, span, one } from './stats.js';
-import { S, bestOf, candidates, checkYears, evenOf, findSong, isJobOf, job, lastYear, logRound, markPlayed, nameOf, on, originOf, pref, saveRound, selName, setPref, setStreak, songsOf, startOver, streakOf, yearNow, yearOf } from './state.js';
+import { S, bestOf, candidates, checkYears, comesFrom, evenOf, findSong, isJobOf, job, lastYear, logRound, markPlayed, nameOf, on, originOf, pref, saveRound, selName, setPref, setStreak, songsOf, startOver, streakOf, yearNow, yearOf } from './state.js';
 import { button, confirmSheet, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
 import { back, cameFrom, go, here, screen } from './nav.js';
 import { AppError } from './errors.js';
@@ -14,7 +14,7 @@ import { login, signedIn } from './spotify.js';
 import { createDeck } from './deck.js';
 import { card, decadeClass } from './card.js';
 import { cardLine } from './line.js';
-import { cover, songSheet, yearSheet } from './detail.js';
+import { cover, fromLine, songSheet, yearSheet } from './detail.js';
 import { heart, loadHearts } from './heart.js';
 import { lyricsView } from './lyrics.js';
 import { drawPicture, savePicture } from './picture.js';
@@ -65,7 +65,7 @@ const cardsOf = (round) => round.items.filter((i) => !i.skipped).map((i) => ({ i
 const resultOf = (i, year) => (i.guess == null ? '' : `${verdict(diffOf(i.guess, year))}${i.guess === year ? '' : `, Tipp ${i.guess}`}`);
 
 // Aus dem aufgedeckten Song wird ein Eintrag der Runde. Hält er die Serie, zählt sie eins weiter.
-const itemOf = (c, song) => ({ k: c.k, id: c.id, guess: c.guess, year: yearOf(song).year, artist: c.artist, title: c.title, from: c.from });
+const itemOf = (c, song) => ({ k: c.k, id: c.id, guess: c.guess, year: yearOf(song).year, artist: c.artist, title: c.title, from: c.from, ...(c.in && { in: c.in }) });
 const streakWith = (round, item) => (keeps(item) ? streakOf(round.mode) + 1 : 0);
 const openSong = (round) => (round.phase === 'reveal' && round.cur ? findSong(round.cur.k, round.cur.id) : null);
 // Die Runde bis jetzt, für den Zwischenstand. Ein schon aufgedeckter Song gehört dazu, ein noch geratener nie. Die Runde selbst bleibt unberührt.
@@ -291,7 +291,7 @@ screen('play', () => {
     }
     el.classList.add('hung', 'rest'); if (!fly) el.classList.add('flown'); say();
   };
-  const openCard = (it) => songSheet(it.song, { note: resultOf(it.item, it.year), from: it.item.from ?? 0, onYear: () => { if (years) line.update(cards(), song?.id); if (round.phase === 'reveal') { paintAnswer(); paintStreak(); } } });
+  const openCard = (it) => songSheet(it.song, { note: resultOf(it.item, it.year), home: comesFrom(it.item, sel.lists), from: it.item.from ?? 0, onYear: () => { if (years) line.update(cards(), song?.id); if (round.phase === 'reveal') { paintAnswer(); paintStreak(); } } });
   const next = () => {
     const c = round.cur; if (!c || round.phase !== 'reveal') return;
     const item = itemOf(c, song), n = streakWith(round, item); remember(false, true);
@@ -371,7 +371,7 @@ screen('play', () => {
     put(answer,
       years && h('div', { class: `verdict ${d === 0 ? 'exact' : ''}` }, h('b', {}, verdict(d)), c.guess != null && d !== 0 && h('span', {}, h('span', { class: 'euer' }, 'Euer '), `Tipp: ${c.guess}`),
         sings && y.flag !== 'unsicher' && h('button', { type: 'button', class: 'pen', 'aria-label': 'Jahr ändern', onclick: fix }, icon('pen', 18))), // nur auf schmalen Bildschirmen zu sehen, dort fehlt die Zeile darunter
-      h('div', { class: 'song' }, cover(song), h('div', { class: 'names' }, h('h1', { class: base.length > 34 ? 'long' : '' }, base), h('p', {}, song.artists.join(', ')), extra && h('small', {}, extra)), heart(song)),
+      h('div', { class: 'song' }, cover(song), h('div', { class: 'names' }, h('h1', { class: base.length > 34 ? 'long' : '' }, base), h('p', {}, song.artists.join(', ')), extra && h('small', {}, extra), fromLine(comesFrom(c, sel.lists))), heart(song)),
       h('div', { class: 'links' }, years && (y.flag === 'unsicher' ? h('button', { type: 'button', class: 'fix warn', onclick: fix }, icon('pen', 18), 'Jahr unsicher, stimmt es?')
         : h('button', { type: 'button', class: 'fix', onclick: fix }, icon('pen', 18), y.flag === 'abweichend' ? `Spotify zeigt ${song.shownYear}` : 'Jahr ändern')), h('a', { class: 'fix', href: song.url, target: '_blank', rel: 'noopener' }, 'In Spotify', icon('out', 16))),
       h('div', { class: `knows ${wanted.length === 1 ? 'one' : ''}` }, wanted.slice().reverse().map((w) => knew(w))),
@@ -454,7 +454,7 @@ const review = (round, mid = null) => {
   const sorted = years ? [...all].sort((a, b) => a.year - b.year) : all, cardOf = (i) => i && all.find((x) => x.id === i.id && x.item.guess === i.guess);
   const best = cardOf(r.best), far = cardOf(r.far), counts = countDecades(all.map((x) => ({ year: Math.max(1950, x.year) }))), most = Math.max(1, ...Object.values(counts));
   const done = () => { saveRound(null); };
-  const open = (it) => songSheet(it.song, { note: years ? resultOf(it.item, it.year) : '', from: it.item.from ?? 0, onYear: () => go(here(), mid, { replace: true }) });
+  const open = (it) => songSheet(it.song, { note: years ? resultOf(it.item, it.year) : '', home: comesFrom(it.item, round.sel?.lists), from: it.item.from ?? 0, onYear: () => go(here(), mid, { replace: true }) });
   const line = years && all.length ? cardLine({ onTap: open, max: 320, peek: true }) : null;
   if (line) line.set(sorted);
 

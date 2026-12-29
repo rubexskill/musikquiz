@@ -7,7 +7,10 @@ import { local } from './store.js';
 import { sameSong } from './text.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let lastOk = 0, armed = false, order = 0, loops = false, quiet = false;
+let lastOk = 0, armed = false, order = 0, loops = false, quiet = false, single = false, asked = false, setting = null;
+// Der Song steht mehrmals im Startbefehl. Lässt sich „Wiederholen“ nicht einschalten, liegt die App im Hintergrund oder tippt jemand am
+// Kopfhörer auf „Weiter“, kommt so derselbe Song noch einmal statt Spotifys Autoplay.
+const COPIES = 8;
 
 export const isPad = () => /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 export const thisDevice = () => (isPad() ? 'dieses iPad' : /iPhone|iPod/.test(navigator.userAgent) ? 'dieses iPhone' : 'dieses Gerät');
@@ -40,7 +43,10 @@ export const unsure = () => { lastOk = 0; };
 export const forget = () => { local.del('lastDevice'); lastOk = 0; };
 
 let going = null; // der Startbefehl, der gerade unterwegs ist. Befehle gehen nie gleichzeitig raus: Im langsamen Netz überholen sie sich sonst.
-const start = (d, body) => { const p = api('PUT', '/me/player/play', { query: d ? { device_id: d.id } : undefined, body, timeout: 7000 }); going = p.catch(() => {}); return p; };
+const start = (d, body) => {
+  const send = () => api('PUT', '/me/player/play', { query: d ? { device_id: d.id } : undefined, body, timeout: 7000 });
+  const p = send().catch((e) => { if (e.status !== 400 || body.uris.length < 2) throw e; single = true; body.uris.length = 1; return send(); }); going = p.catch(() => {}); return p;
+};
 // Schaut nach, bis Spotify wirklich spielt. Rückgabe: Stand, null (nichts zu hören) oder undefined (abgebrochen oder unbekannt).
 const heard = async (mine, waits) => {
   let s;
@@ -69,7 +75,7 @@ const patient = async (mine, fresh, work) => {
 
 // Spielt genau einen Song. Findet das Gerät selbst und versucht es in Ruhe noch einmal. „alt“: die Nummer, unter der Spotify ihn hier führt.
 export const play = async (track, positionMs = 0, { alt = false } = {}) => {
-  const mine = ++order, uri = alt && track.alt?.length ? `spotify:track:${track.alt.at(-1)}` : track.uri, body = { uris: [uri], position_ms: Math.max(0, Math.round(positionMs)) }; quiet = false;
+  const mine = ++order, uri = alt && track.alt?.length ? `spotify:track:${track.alt.at(-1)}` : track.uri, body = { uris: Array(single ? 1 : COPIES).fill(uri), position_ms: Math.max(0, Math.round(positionMs)) }; quiet = false; asked = false;
   await going; if (mine !== order) return undefined; // schnell weitergetippt: Nur der letzte Song wird gestartet
   const fresh = Date.now() - lastOk > 120000;
   let d = local.get('device');
@@ -108,6 +114,11 @@ export const play = async (track, positionMs = 0, { alt = false } = {}) => {
 };
 // Manche Lautsprecher können nicht wiederholen. Dann hält die App den Song selbst am Ende an.
 export const looping = () => loops;
+// Hat Spotify „Wiederholen“ zwischendurch ausgeschaltet, einmal je Song wieder einschalten.
+export const keepLoop = (s) => {
+  if (!armed || asked || !s?.repeat_state || s.repeat_state === 'track') return; asked = true;
+  setting = api('PUT', '/me/player/repeat', { query: { state: 'track' } }).then(() => { loops = true; }, () => {});
+};
 // Bricht einen Start ab, auf den niemand mehr wartet.
 export const drop = () => { order++; };
 
@@ -122,4 +133,4 @@ export const pause = async () => {
 export const finish = async () => {
   await pause().catch(() => {}); await release();
 };
-export const release = async () => { const r = local.get('repeat'); armed = false; if (r !== null) { local.del('repeat'); await api('PUT', '/me/player/repeat', { query: { state: r } }).catch(() => {}); } };
+export const release = async () => { const r = local.get('repeat'); armed = false; await setting; if (r !== null) { local.del('repeat'); await api('PUT', '/me/player/repeat', { query: { state: r } }).catch(() => {}); } };

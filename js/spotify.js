@@ -197,7 +197,7 @@ export const readPlaylist = async (id, onProgress) => {
     const bad = believe(all.filter((t) => t.off).map((t) => t.id), all.length);
     const off = all.filter((t) => bad.has(t.id)), tracks = all.filter((t) => !bad.has(t.id)); all.forEach((t) => { delete t.off; });
     if (!tracks.length) throw new AppError('empty');
-    return { id, name: head.name, img: head.img, url: head.url, total: count, skipped, tracks, off };
+    return { id, snap: head.snap, name: head.name, img: head.img, url: head.url, total: count, skipped, tracks, off };
   } catch (e) {
     if ((e.code === 'missing' || e.code === 'restricted') && editorial) throw new AppError('editorial');
     if (e.code === 'restricted') throw new AppError('missing');
@@ -207,8 +207,8 @@ export const readPlaylist = async (id, onProgress) => {
 
 // Name und Cover. Cover-Adressen von Playlists laufen bei Spotify nach weniger als einem Tag ab.
 export const playlistHead = async (id) => {
-  const p = await api('GET', `/playlists/${id}`, { query: { fields: 'id,name,images,owner(id),external_urls' } });
-  return { name: p?.name || 'Playlist', img: bestImage(p?.images ?? []), owner: p?.owner?.id, url: p?.external_urls?.spotify ?? `https://open.spotify.com/playlist/${id}` };
+  const p = await api('GET', `/playlists/${id}`, { query: { fields: 'id,name,images,owner(id),external_urls,snapshot_id' } });
+  return { snap: p?.snapshot_id ?? '', name: p?.name || 'Playlist', img: bestImage(p?.images ?? []), owner: p?.owner?.id, url: p?.external_urls?.spotify ?? `https://open.spotify.com/playlist/${id}` };
 };
 export const myPlaylists = async () => {
   const out = [];

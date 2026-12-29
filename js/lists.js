@@ -1,6 +1,6 @@
 // Bibliothek: alle Playlists, Auswahl per Häkchen, Sets, Mischen. Dazu Songs, Jahre prüfen und Verlauf.
 import { chances, countDecades, decadeOf } from './pool.js';
-import { S, setOff, checkYears, deleteSet, dropList, evenOf, editList, exclude, fixYear, isJobOf, job, keepList, lastYear, live, nameOf, on, renameSet, saveAsSet, saveSel, selName, songsOf, suggest, takeRound, toggleList, choose, useSet, yearOf } from './state.js';
+import { S, setOff, checkYears, deleteSet, dropList, evenOf, editList, exclude, fixYear, emit, comesFrom, forgetSongs, isJobOf, job, keepList, lastYear, live, nameOf, on, renameSet, saveAsSet, saveSel, selName, songsOf, suggest, takeRound, toggleList, choose, useSet, yearOf } from './state.js';
 import { button, confirmSheet, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
 import { back, go, here, screen } from './nav.js';
 import { db } from './store.js';
@@ -8,7 +8,7 @@ import { login, myPlaylists, parseLinks, playlistHead, readPlaylist, signedIn, u
 import { norm, splitTitle } from './text.js';
 import { AppError, explain } from './errors.js';
 import { card } from './card.js';
-import { songSheet, yearSheet } from './detail.js';
+import { fromText, songSheet, yearSheet } from './detail.js';
 
 export const page = (title, body, right, cls = '') => h('div', { class: `page ${cls}` }, h('header', { class: 'bar' }, iconButton('back', 'Zurück', back), h('h1', {}, title), right ?? h('span')), h('div', { class: 'scroll' }, body));
 export const plural = (n, one, many) => `${n.toLocaleString('de-DE')} ${n === 1 ? one : many}`;
@@ -183,6 +183,26 @@ const freshCovers = async () => {
   }
 };
 
+// Habt ihr eine Playlist in Spotify geändert? Sonst zieht die App weiter Songs, die dort längst nicht mehr stehen. Eine kurze Frage je
+// Playlist genügt (snapshot_id), neu gelesen wird nur, wenn sich etwas getan hat. Nur die Playlists, die gerade dran sind.
+let syncing = false; const SYNC = 5 * 60000;
+export const syncLists = async () => {
+  if (syncing || !signedIn()) return; syncing = true; let out = 0, fresh = 0, named = '';
+  try {
+    const wanted = new Set([...(live()?.sel.lists ?? []), ...S.sel.lists]);
+    for (const l of S.lists.filter((x) => wanted.has(x.id) && Date.now() - (x.synced ?? 0) > SYNC)) {
+      const head = await playlistHead(l.id).catch((e) => { if (e.code === 'missing' || e.code === 'restricted') return null; throw e; });
+      if (!S.lists.includes(l)) continue;
+      if (!head?.snap || head.snap === l.snap) { l.synced = Date.now(); await db.put('lists', l); continue; }
+      const p = await readPlaylist(l.id).catch((e) => { if (e.code !== 'empty') throw e; return { id: l.id, ...head, total: 0, skipped: 0, tracks: [], off: [] }; }); if (!S.lists.includes(l)) continue;
+      const old = new Set([...l.ids, ...(l.off ?? [])]), now = new Set([...p.tracks, ...p.off].map((t) => t.id)), gone = [...old].filter((id) => !now.has(id)).length, added = [...now].filter((id) => !old.has(id)).length;
+      await keepList(p, { select: false }); emit('lists'); if (gone || added) { out += gone; fresh += added; named = named ? 'Playlists' : `„${nameOf(l)}“`; }
+    }
+    if (out || fresh) { checkYears(live()?.sel ?? S.sel); if (['home', 'library'].includes(here())) toast(`${named} abgeglichen: ${[fresh && `${fresh} neu`, out && `${out} entfernt`].filter(Boolean).join(', ')}`); }
+  } catch { /* beim nächsten Mal */ }
+  syncing = false;
+};
+
 // Welche Songs spielt Spotify im Land des Kontos nicht ab? Beim Hinzufügen steht das gleich dabei. Rechte ändern sich aber, und ältere
 // Playlists wurden noch ohne diese Auskunft gelesen. Deshalb höchstens einmal in der Woche leise nachsehen, eine Playlist nach der anderen.
 let sifting = false;
@@ -243,21 +263,32 @@ screen('years', () => {
 
 // ---- Verlauf: gespielte Songs als Karten, neueste zuerst ----
 screen('history', () => {
-  const host = h('div'), el = page('Verlauf', [finder((q) => show(q)), host], null, 'history');
-  let items = [];
+  const host = h('div'), told = h('div'), el = page('Verlauf', [finder((q) => { asked = q; show(); }), told, host], null, 'history');
+  let items = [], asked = '', only = false, odd = new Map(); // odd: Songs, die in keiner Playlist stehen
   const day = (t) => { const d = new Date(t), n = new Date(), days = Math.round((new Date(n.toDateString()) - new Date(d.toDateString())) / 864e5); return days === 0 ? 'Heute' : days === 1 ? 'Gestern' : d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }) }); };
   const songOf = (i) => { const t = S.tracks.get(i.id); return { uri: `spotify:track:${i.id}`, ...t, ...(!t && { id: i.id, shownYear: i.year }), k: i.k, title: i.title, artists: i.artists, img: i.img, url: i.url }; };
-  const show = (q) => {
-    let last = '';
-    host.replaceChildren(...longList(items.filter((i) => matches(i, q)), (i) => {
-      const d = day(i.at), head = d !== last && h('h2', {}, d), year = S.fixes.get(i.k) ?? i.year; last = d;
-      return [head, h('button', { type: 'button', class: 'cell', 'aria-label': `${i.title}, ${i.artists[0]}, ${year}`, onclick: () => songSheet(songOf(i), { onYear: () => show(q) }) }, card(i, year, { tag: 'span' }))].filter(Boolean);
+  // Fremde Songs: markieren und auf Wunsch entfernen. Gelöscht wird nie von selbst.
+  const paintOdd = () => {
+    const n = odd.size; if (!n) { only = false; return put(told); }
+    put(told, h('div', { class: 'errcard odd' }, h('strong', {}, n === 1 ? '1 Song steht in keiner eurer Playlists' : `${n.toLocaleString('de-DE')} Songs stehen in keiner eurer Playlists`),
+      h('p', {}, `${n === 1 ? 'Er ist' : 'Sie sind'} hier markiert und ${n === 1 ? 'zählt' : 'zählen'} in der Statistik nicht mit.`),
+      h('div', { class: 'pair' }, button(only ? 'Alle zeigen' : 'Nur diese zeigen', () => { only = !only; paintOdd(); show(); }, 'small quiet'),
+        button('Entfernen', () => confirmSheet(n === 1 ? 'Song entfernen?' : `${n} Songs entfernen?`, `${n === 1 ? 'Er verschwindet' : 'Sie verschwinden'} endgültig aus Verlauf und Statistik. Eure Playlists und die laufende Runde ändern sich nicht.`, 'Endgültig entfernen', async () => {
+          try { await forgetSongs([...odd.keys()]); items = items.filter((i) => !odd.has(i.at)); sort(); toast(n === 1 ? 'Song entfernt' : `${n} Songs entfernt`); } catch (e) { console.warn(e); toast('Der Speicher antwortet nicht. Nichts entfernt.'); read(); }
+        }, 'danger'), 'small quiet'))));
+  };
+  const sort = () => { odd = new Map(items.map((i) => [i.at, comesFrom(i)]).filter(([, f]) => f.stray)); paintOdd(); show(); };
+  const show = () => {
+    let last = ''; const q = asked;
+    host.replaceChildren(...longList(items.filter((i) => matches(i, q) && (!only || odd.has(i.at))), (i) => {
+      const d = day(i.at), head = d !== last && h('h2', {}, d), year = S.fixes.get(i.k) ?? i.year, from = comesFrom(i); last = d;
+      return [head, h('button', { type: 'button', class: 'cell', 'aria-label': `${i.title}, ${i.artists[0]}, ${year}`, onclick: () => songSheet(songOf(i), { home: from, onYear: () => show() }) }, card(i, year, { tag: 'span' }), h('small', { class: from.stray ? 'odd' : '' }, from.stray ? 'Nicht aus euren Playlists' : from.names.join(', ')))].filter(Boolean);
     }, q ? 'Nichts gefunden.' : 'Noch keine Songs gespielt.', { tag: 'div', cls: 'grid', step: 48 }));
   };
   const read = () => {
     put(host, h('p', { class: 'empty late' }, 'Einen Moment …'));
-    withLimit(db.all('history'), 8000).then((l) => { items = l.sort((a, b) => b.at - a.at); show(''); }, () => put(host, h('p', { class: 'empty' }, 'Der Verlauf ist gerade nicht lesbar.'), button('Nochmal versuchen', read, 'quiet')));
+    withLimit(db.all('history'), 8000).then((l) => { items = l.sort((a, b) => b.at - a.at); sort(); }, () => put(host, h('p', { class: 'empty' }, 'Der Verlauf ist gerade nicht lesbar.'), button('Nochmal versuchen', read, 'quiet')));
   };
-  read();
+  read(); el.leave = on('lists', () => { if (items.length) sort(); });
   return el;
 });

@@ -1,10 +1,49 @@
 # Music: Fortschritt
 
-Stand: 29. Dezember 2026, **Version 7**. Getestet ist mit nachgebautem Spotify in WebKit als Home-Bildschirm-App, auch der Umstieg von Version 4 über 6 auf 7 mit einer laufenden Runde. **Nicht getestet:** echtes iPad, echtes Spotify-Konto, AirPlay und Sonos. Dafür ist die Prüfliste da.
+Stand: 29. Dezember 2026, **Version 8**. Getestet ist mit nachgebautem Spotify in WebKit als Home-Bildschirm-App, auch mit nachgebautem Autoplay und mit dem Umstieg einer laufenden Runde aus Version 4. **Nicht getestet:** echtes iPad, echtes Spotify-Konto, AirPlay und Sonos. Dafür ist die Prüfliste da.
 
 > **Vorab, bitte lesen:** Spotifys Regeln für Entwickler verbieten Spiele, wörtlich „Do not create a game, including trivia quizzes“. Sie verbieten auch, Spotify-Inhalte mit **Songtexten** anderer Dienste zu verbinden. Beides gilt auch privat. Technisch funktioniert es trotzdem. Spotify kann deine Developer-App aber jederzeit sperren. Ob du das möchtest, entscheidest du.
 
 ![So sieht es aus](docs/design/2-fertig.jpg)
+
+## Neu in Version 8: nur noch Songs aus euren Playlists
+
+**Was dahintersteckte.** Dein Verdacht stimmt zum Teil. Ich habe Autoplay nachgebaut und drei Ursachen gefunden:
+
+1. **Fremde Musik lief einfach weiter.** Die App merkte zwar meist, dass in Spotify etwas anderes lief, stoppte es aber nicht. Das passierte am Songende ohne „Wiederholen“, nach „Weiter“ am Kopfhörer oder Sperrbildschirm und bei Songs, die Spotify hier nicht spielt.
+2. **Zu lockerer Vergleich.** Direkt nach dem Start reichten derselbe Künstler und fast dieselbe Länge. So konnte ein Song vom Autoplay als eurer durchgehen, passend zu „oft von passenden Künstlern“.
+3. **Veraltete Playlists.** Die App las eine Playlist nur beim Hinzufügen und bei „Neu laden“. Songs, die ihr in Spotify herausgenommen habt, kamen hier weiter dran, auch auf den Karten.
+
+Titel, Karte und Wertung kamen immer vom gezogenen Song, nie aus Spotifys Wiedergabe. **Steht ein fremder Titel auf der Karte, ist deshalb Ursache 3 am wahrscheinlichsten.** Welche es bei dir war, kann ich von hier nicht sehen.
+
+**1. Nur der gezogene Song**
+
+- Verglichen wird über Nummer, bekannte Zweitnummern und ISRC. Einzige Ausnahme: gleicher Titel vom selben Künstler in gleicher Länge, denn so sehen ausgetauschte Ausgaben desselben Songs aus. Künstler und Länge allein reichen nie.
+- **Läuft etwas Fremdes, startet sofort wieder euer Song,** an derselben Stelle. Bemerkt wird es bei der nächsten Nachfrage, also **nach höchstens etwa 6 Sekunden**. Schneller geht es nicht, weil Spotify sich nicht von selbst meldet.
+- Drängelt sich viermal in einer Minute etwas dazwischen, geht die Musik aus, und ein Hinweis erklärt es.
+- Den nächsten Song zieht immer die App. Spotifys „nächster Song“ wird nirgends benutzt.
+- **Ausnahme:** Habt ihr in der App Pause gemacht und hört in Spotify selbst etwas, bleibt das in Ruhe.
+
+**2. Kein Autoplay am Ende**
+
+- „Wiederholen“ ist beim Spielen an. Schaltet Spotify es aus, schaltet die App es wieder ein.
+- Der Song steht jetzt achtmal im Startbefehl. Geht „Wiederholen“ nicht oder ist die App im Hintergrund, kommt derselbe Song noch einmal. Dasselbe gilt für „Weiter“ am Kopfhörer.
+- Geht „Wiederholen“ nicht und ist die App offen, hält sie knapp 2 Sekunden vor dem Ende an.
+
+**3. Woher der Song kommt**
+
+- Nach dem Aufdecken steht klein unter dem Künstler „Aus Party, Deutsch“, bei mehreren alle ausgewählten. Genauso im Blatt zur Karte an der Schnur, im Rückblick und im Verlauf. Ist es sehr eng, steht die volle Liste im Blatt zur Karte.
+
+**4. Fremde Songs von früher**
+
+- Der Verlauf markiert Songs, die in keiner eurer Playlists stehen. In der Statistik zählen sie nicht mehr mit. Mit „Entfernen“ löscht ihr sie nach einer Nachfrage endgültig. Von selbst gelöscht wird nichts.
+- **Grenzen:** Was Spotify damals wirklich gespielt hat, wurde nie gespeichert. Und Songs aus der Zeit vor Version 6, deren Playlist ihr inzwischen aus der App entfernt habt, sehen auch fremd aus. Fügt ihr die Playlist wieder hinzu, zählen sie wieder.
+- Karten in der laufenden Runde bleiben hängen, damit nichts verloren geht. Im Blatt zur Karte steht dann, dass der Song in keiner Playlist steht.
+
+**5. Playlists bleiben aktuell**
+
+- Die App fragt beim Öffnen und nach der Rückkehr aus Spotify kurz nach, ob sich die ausgewählten Playlists geändert haben, höchstens alle 5 Minuten. Nur dann liest sie neu. Beim ersten Start von Version 8 liest sie jede ausgewählte Playlist einmal neu.
+- **Neu in den Einstellungen:** „Tipp: Autoplay in Spotify ausschalten“, mit dem Weg dorthin. Laut Nutzern in Spotifys Forum greift der Schalter auf Lautsprechern wie Sonos nicht immer.
 
 ## Neu in Version 7
 
@@ -52,56 +91,68 @@ Stand: 29. Dezember 2026, **Version 7**. Getestet ist mit nachgebautem Spotify i
 
 ## Bitte auf dem iPad prüfen
 
-**So kommt Version 7 aufs iPad:** In der laufenden Runde X antippen, „Pause machen, Stand bleibt“, dann mit Internet kurz auf der Startseite bleiben. **Lösch die App dabei nicht**, sonst sind Runde, Anmeldung, Playlists und Bestwert weg.
+**So kommt Version 8 aufs iPad:** In der laufenden Runde X antippen, „Pause machen, Stand bleibt“, dann mit Internet kurz auf der Startseite bleiben. **Lösch die App dabei nicht**, sonst sind Runde, Anmeldung, Playlists und Bestwert weg.
 
-**Neu in Version 7**
+**Neu in Version 8**
 
-1. **Update:** Steht unten auf der Startseite „Version 7“, und ist deine Runde noch da?
-2. **Zwischenstand im Spiel:** Mitten in einem Song X, „Zwischenstand“. Sind alle Songs deiner alten Runde an der Schnur?
-3. **Weiterspielen:** Kommt derselbe Song mit deinem Tipp zurück, und läuft die Musik an derselben Stelle weiter?
-4. **Am nächsten Tag:** Zwischenstand ansehen, App schließen, morgen weiterspielen. Stimmt alles noch?
-5. **Bild:** Im Zwischenstand „Als Bild sichern“. Landet es in Fotos, auch bei deiner langen Runde?
-6. **Runde beenden:** Erst antippen, wenn die Runde wirklich vorbei sein soll. Kommt die Nachfrage und dann der Rückblick?
+1. **Update:** Steht unten auf der Startseite „Version 8“? Kommt kurz danach vielleicht „… abgeglichen: … entfernt“? Dann waren Playlists veraltet. **Sag mir bitte die Zahl**, sie zeigt, ob das die Ursache war.
+2. **Ein paar Songs spielen:** Kommt noch einer, der in keiner Playlist steht? Dann schau, was klein unter dem Künstler steht, und schick mir Titel und Playlist.
+3. **Weiter am Kopfhörer oder Sperrbildschirm:** Mitten im Song „Weiter“ tippen. Kommt derselbe Song noch einmal von vorn?
+4. **Fremder Song:** Während ein Song läuft, in Spotify einen anderen antippen und zurückkommen. Startet euer Song nach ein paar Sekunden von selbst wieder?
+5. **Songende:** Einen Song bis zum Schluss laufen lassen, auch mit der App im Hintergrund und über AirPlay oder Sonos. Bleibt es beim selben Song?
+6. **Playlist-Name:** Steht er nach dem Aufdecken, im Blatt zur Karte und im Verlauf? Stimmt er?
+7. **Fremde Songs im Verlauf:** Stehen dort markierte Songs? Schau sie dir mit „Nur diese zeigen“ an, bevor du „Entfernen“ tippst.
+8. **Playlist ändern:** In Spotify einen Song aus einer Playlist nehmen, nach 5 Minuten zur App zurück. Stimmt die Zahl der Songs?
+9. **Autoplay:** Stimmt der Weg im Tipp in den Einstellungen mit deiner Spotify-App überein?
+
+**Noch offen aus Version 7**
+
+10. **Update:** Ist deine Runde nach dem Update noch da?
+11. **Zwischenstand im Spiel:** Mitten in einem Song X, „Zwischenstand“. Sind alle Songs deiner alten Runde an der Schnur?
+12. **Weiterspielen:** Kommt derselbe Song mit deinem Tipp zurück, und läuft die Musik an derselben Stelle weiter?
+13. **Am nächsten Tag:** Zwischenstand ansehen, App schließen, morgen weiterspielen. Stimmt alles noch?
+14. **Bild:** Im Zwischenstand „Als Bild sichern“. Landet es in Fotos, auch bei deiner langen Runde?
+15. **Runde beenden:** Erst antippen, wenn die Runde wirklich vorbei sein soll. Kommt die Nachfrage und dann der Rückblick?
 
 **Noch offen aus Version 6**
 
-7. **Update:** Steht in der Mitte noch deine Runde mit „Weiterspielen“?
-8. **Runde fortsetzen:** Sind Schnur, Serie und Songnummer wie vorher?
-9. **Playlist dazunehmen:** Mitten in einem Song X, „Auswahl anpassen“, eine Playlist ankreuzen, „Fertig“. Läuft derselbe Song weiter, und kommen danach auch Songs aus der neuen Playlist?
-10. **Zeitraum ändern:** Zum Beispiel ab 1980. Zeigt das Jahresrad beim nächsten Song den neuen Zeitraum?
-11. **Von der Startseite:** Pause machen, „Auswahl anpassen“, eine Playlist abwählen, „Weiterspielen“. Passt es?
-12. **Rückblick:** Runde beenden. Stimmen die Zahlen? Bei der alten Runde steht „geschätzt“ unter der Spielzeit.
-13. **Bild:** „Als Bild sichern“ in beiden Modi. Landet es in Fotos, und gefällt es dir?
-14. **Statistik:** Passen Songs und Trefferquote zu deinem Gefühl? Ist die geschätzte Spielzeit ungefähr richtig? Stimmt die Zahl der Herz-Songs?
-15. **Diagramm:** Einen Balken antippen und mit dem Finger darüberfahren. Ändert sich der Text darüber?
+16. **Update:** Steht in der Mitte noch deine Runde mit „Weiterspielen“?
+17. **Runde fortsetzen:** Sind Schnur, Serie und Songnummer wie vorher?
+18. **Playlist dazunehmen:** Mitten in einem Song X, „Auswahl anpassen“, eine Playlist ankreuzen, „Fertig“. Läuft derselbe Song weiter, und kommen danach auch Songs aus der neuen Playlist?
+19. **Zeitraum ändern:** Zum Beispiel ab 1980. Zeigt das Jahresrad beim nächsten Song den neuen Zeitraum?
+20. **Von der Startseite:** Pause machen, „Auswahl anpassen“, eine Playlist abwählen, „Weiterspielen“. Passt es?
+21. **Rückblick:** Runde beenden. Stimmen die Zahlen? Bei der alten Runde steht „geschätzt“ unter der Spielzeit.
+22. **Bild:** „Als Bild sichern“ in beiden Modi. Landet es in Fotos, und gefällt es dir?
+23. **Statistik:** Passen Songs und Trefferquote zu deinem Gefühl? Ist die geschätzte Spielzeit ungefähr richtig? Stimmt die Zahl der Herz-Songs?
+24. **Diagramm:** Einen Balken antippen und mit dem Finger darüberfahren. Ändert sich der Text darüber?
 
 **Noch offen aus Version 5**
 
-16. **Alte Songs:** Eine Runde mit der Playlist, bei der es hing. Laufen die Songs über 0:02 hinaus weiter, ohne „In Spotify läuft gerade etwas anderes“?
-17. **Nicht abspielbar:** Auf der Startseite ein paar Sekunden warten, dann „Playlists“, „…“ bei einer alten Playlist. Steht dort, wie viele Songs hier nicht abspielbar sind? In Spotify sind solche Songs grau.
-18. **Hinweis:** Kommt oben „Nicht abspielbar, übersprungen“, sag mir bitte, welcher Song es war und ob er in Spotify normal läuft.
-19. **Etwas anderes antippen:** Mitten im Song in Spotify einen anderen Song starten, dann zurück. Steht dort weiterhin ehrlich, dass etwas anderes läuft?
-20. **Cover:** Aufdecken, Cover antippen. Ist es groß und scharf, und geht es weich auf und zu? Dann dasselbe über eine Karte an der Schnur und im Verlauf, iPad quer und hoch, und auf dem iPhone.
-21. **Kaltstart:** Spotify ganz schließen, dann „Runde starten“. Spotify öffnen, einen Song antippen, zurück. Startet die Musik von selbst, ohne „Spotify hat gerade ein Problem“?
-22. **Mischen:** Eine große und zwei kleine Playlists ankreuzen. Den neuen Regler ganz nach links und rechts ziehen: Passen die Balken zu dem, was du erwartest?
-23. **Runde mit drei Playlists:** Kommen die kleinen jetzt oft genug dran? Falls nicht, sag mir, wo der Regler stehen sollte.
-24. **Name, nur wenn du willst:** In Safari noch einmal „Zum Home-Bildschirm“. Heißt das neue Symbol „Music“? Lösch das alte erst, wenn im neuen alles eingerichtet ist.
+25. **Alte Songs:** Eine Runde mit der Playlist, bei der es hing. Laufen die Songs über 0:02 hinaus weiter, ohne „In Spotify läuft gerade etwas anderes“?
+26. **Nicht abspielbar:** Auf der Startseite ein paar Sekunden warten, dann „Playlists“, „…“ bei einer alten Playlist. Steht dort, wie viele Songs hier nicht abspielbar sind? In Spotify sind solche Songs grau.
+27. **Hinweis:** Kommt oben „Nicht abspielbar, übersprungen“, sag mir bitte, welcher Song es war und ob er in Spotify normal läuft.
+28. **Etwas anderes antippen:** In der App Pause tippen, dann in Spotify etwas anderes hören und zurückkommen. Bleibt deine Musik in Ruhe, mit dem Hinweis, dass etwas anderes läuft?
+29. **Cover:** Aufdecken, Cover antippen. Ist es groß und scharf, und geht es weich auf und zu? Dann dasselbe über eine Karte an der Schnur und im Verlauf, iPad quer und hoch, und auf dem iPhone.
+30. **Kaltstart:** Spotify ganz schließen, dann „Runde starten“. Spotify öffnen, einen Song antippen, zurück. Startet die Musik von selbst, ohne „Spotify hat gerade ein Problem“?
+31. **Mischen:** Eine große und zwei kleine Playlists ankreuzen. Den neuen Regler ganz nach links und rechts ziehen: Passen die Balken zu dem, was du erwartest?
+32. **Runde mit drei Playlists:** Kommen die kleinen jetzt oft genug dran? Falls nicht, sag mir, wo der Regler stehen sollte.
+33. **Name, nur wenn du willst:** In Safari noch einmal „Zum Home-Bildschirm“. Heißt das neue Symbol „Music“? Lösch das alte erst, wenn im neuen alles eingerichtet ist.
 
 **Noch offen aus Version 4**
 
-25. **Mitlaufen:** Passt nach dem Aufdecken die helle Zeile zur Musik? Falls nicht: mit − oder + verschieben.
-26. **Von Hand und Springen:** Hoch und runter wischen, 15 Sekunden springen, eine Zeile antippen. Folgt der Text jedes Mal?
-27. **iPhone:** Ist der Text groß genug, und sind dir die Karten an der Schnur noch groß genug?
+34. **Mitlaufen:** Passt nach dem Aufdecken die helle Zeile zur Musik? Falls nicht: mit − oder + verschieben.
+35. **Von Hand und Springen:** Hoch und runter wischen, 15 Sekunden springen, eine Zeile antippen. Folgt der Text jedes Mal?
+36. **iPhone:** Ist der Text groß genug, und sind dir die Karten an der Schnur noch groß genug?
 
 **Noch offen aus Version 3**
 
-28. **Schleier:** Läuft der Hintergrund oben nahtlos weiter, auch über dem Anfang der Schnur? Falls nicht, hilft vielleicht ein neues Symbol (Punkt 24), denn iPadOS liest eine der Einstellungen nur beim Hinzufügen. Sag mir dann auch deine iPadOS-Version.
-29. **Flug an die Schnur:** Fliegt die Karte ohne Ruck los, auch bei der zehnten Karte?
-30. **App beenden:** Mitten in der Runde wegwischen und neu öffnen. Ist die Runde noch da? Ist in Spotify „Wiederholen“ aus, wenn du sie beendest?
-31. **AirPlay:** In Spotify einen Lautsprecher über AirPlay wählen. Startet jeder Song nur einmal, und klappen Pause und Spulen?
-32. **Sonos direkt:** Dasselbe mit dem Lautsprecher aus Spotifys Geräteliste. Falls Spotify das sperrt, sagt es die App.
-33. **Schlechtes Netz:** Flugmodus an, „Weiter“ tippen, Flugmodus aus. Geht es von selbst weiter?
-34. **Große Playlist:** Eine mit 500 oder mehr Songs hinzufügen. Bleibt alles flott?
+37. **Schleier:** Läuft der Hintergrund oben nahtlos weiter, auch über dem Anfang der Schnur? Falls nicht, hilft vielleicht ein neues Symbol (Punkt 33), denn iPadOS liest eine der Einstellungen nur beim Hinzufügen. Sag mir dann auch deine iPadOS-Version.
+38. **Flug an die Schnur:** Fliegt die Karte ohne Ruck los, auch bei der zehnten Karte?
+39. **App beenden:** Mitten in der Runde wegwischen und neu öffnen. Ist die Runde noch da? Ist in Spotify „Wiederholen“ aus, wenn du sie beendest?
+40. **AirPlay:** In Spotify einen Lautsprecher über AirPlay wählen. Startet jeder Song nur einmal, und klappen Pause und Spulen?
+41. **Sonos direkt:** Dasselbe mit dem Lautsprecher aus Spotifys Geräteliste. Falls Spotify das sperrt, sagt es die App.
+42. **Schlechtes Netz:** Flugmodus an, „Weiter“ tippen, Flugmodus aus. Geht es von selbst weiter?
+43. **Große Playlist:** Eine mit 500 oder mehr Songs hinzufügen. Bleibt alles flott?
 
 ## Frühere Versionen
 
@@ -318,6 +369,17 @@ Bei „Take on Me“ zählen zwei Jahre als richtig: 1984 erste Single, 1985 die
 So geht die App vor: ISRC bei MusicBrainz nachschlagen, dann nach früheren Aufnahmen mit gleichem Titel und Künstler suchen (ohne Live, Remix und Cover), dann mit Spotify vergleichen. Unsichere Jahre sind markiert. Das Prüfen dauert für 100 Songs etwa 2 bis 3 Minuten, je nachdem, wie voll MusicBrainz ist. Spielen kann man meist schon nach ein paar Sekunden, und jedes Ergebnis bleibt gespeichert.
 
 ## Was getestet ist
+
+**Version 8**
+
+- **Fehler zuerst nachgestellt:** Mit nachgebautem Autoplay spielte Version 7 in allen drei Versuchen einen fremden Song weiter (gesperrter Song, Songende ohne „Wiederholen“, „Weiter“ am Sperrbildschirm).
+- **41 Regel-Tests und die ganze Suite mit 262 Tests in WebKit** als Home-Bildschirm-App, alle bestanden. 31 sind neu:
+  - **19 zu Autoplay, Abgleich und Herkunft:** Songende mit und ohne „Wiederholen“, App im Hintergrund, App beendet, „Weiter“ am Sperrbildschirm, gesperrter Song mit ähnlichem Ersatz, ständiges Dazwischenfunken, geänderte Playlists, Playlist-Namen, fremde Songs markieren und entfernen.
+  - **12 zum Aussehen,** einer je Bildschirmgröße, mit langen Playlist-Namen.
+- **Geänderte Erwartung:** Tippt jemand mitten im Song in Spotify etwas anderes an, startet jetzt euer Song neu. Bisher blieb der fremde an. Zwei alte Tests habe ich dafür angepasst. Ein dritter prüfte den zu lockeren Vergleich und ist entfallen.
+- **Umstieg:** Eine in Version 4 begonnene Runde lief über Version 7 bis Version 8. Songs und laufender Song waren gleich.
+- **Bilder einzeln durchgesehen:** iPad quer, iPad mini, kleines iPad quer, iPhone groß, klein und quer.
+- **Nicht prüfbar von hier:** wie das echte Spotify auf den achtfachen Song im Startbefehl reagiert. Lehnt es ihn ab, schickt die App ihn einzeln, das ist getestet.
 
 **Version 7**
 
