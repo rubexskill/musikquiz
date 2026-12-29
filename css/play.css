@@ -143,3 +143,8 @@
   .notice { left: 50%; right: calc(var(--side) + var(--sar)); top: 8px; } .notice .errcard { padding: 14px; gap: 8px; } .notice .pair { flex-wrap: nowrap; gap: 8px; } .notice .pair .btn { padding-inline: 8px; } .ly-list { font-size: 21px; } .still .ly-list { font-size: 18px; } .ly-foot { min-height: 0; } .ly-lag { display: none; }
   .recap .rope { height: 190px; } .recap-end { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); } .recap-end .btn { white-space: nowrap; padding-inline: 10px; }
 }
+/* Kleines iPhone quer: Hinweise, Ergebnis und Knöpfe bleiben einzeilig */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 700px) {
+  .hints { gap: 3px; } .chip { padding: 3px 7px; font-size: 14px; } .bulb { margin-right: 0; } .verdict b { font-size: 20px; } .verdict span { font-size: 15px; }
+  .notice .errcard strong { font-size: 18px; } .notice .pair .btn { padding-inline: 4px; font-size: 15px; }
+}
