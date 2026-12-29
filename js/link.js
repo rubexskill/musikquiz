@@ -64,14 +64,15 @@ const wire = ({ url, user, pass }, topic, { onData, onChange }) => {
       const r = mqtt.read(all); rest = r.rest;
       for (const m of r.out) {
         if (m.type === 2) { if (m.body[1]) return retry(); ws.send(mqtt.subscribe(topic)); }
-        else if (m.type === 9) { clearTimeout(late); tries = 0; set(true); let quiet = 0; ping = setInterval(() => { if (quiet++ > 1) return retry(); try { ws.send(mqtt.ping()); } catch { retry(); } }, ALIVE * 400); ws.onpong = () => { quiet = 0; }; }
+        else if (m.type === 9) { clearTimeout(late); tries = 0; set(true); let quiet = 0; ping = setInterval(() => { if (quiet++ > 1) return retry(); try { ws.send(mqtt.ping()); } catch { retry(); } }, ALIVE * 400); ws.onpong = () => { quiet = 0; clearTimeout(late); }; }
         else if (m.type === 13) ws.onpong?.();
         else if (m.type === 3) onData(m.body);
       }
     };
   };
   open();
-  return { get up() { return up; }, send: (to, body) => { if (up) try { ws.send(mqtt.publish(to, body)); } catch { retry(); } }, wake: () => { if (!up) { tries = 0; drop(); open(); } }, close: () => { gone = true; clearTimeout(again); drop(); } };
+  return { get up() { return up; }, send: (to, body) => { if (up) try { ws.send(mqtt.publish(to, body)); } catch { retry(); } }, // Nach einer Pause wirkt eine Leitung oft noch offen, ist aber tot. Antwortet der Vermittler nicht gleich, wird neu verbunden.
+    wake: () => { tries = 0; if (!up) { drop(); open(); } else { try { ws.send(mqtt.ping()); } catch { return retry(); } clearTimeout(late); late = setTimeout(retry, 3500); } }, close: () => { gone = true; clearTimeout(again); drop(); } };
 };
 
 // role: „h“ (iPad) oder „g“ (Handy). Das iPad hört alle Handys, die Handys hören das iPad.

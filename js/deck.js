@@ -1,13 +1,13 @@
 // Die Player-Leiste und alles, was dahinter läuft: Abspielen, Pause, Spulen, Abgleich mit Spotify.
-// Titel, Künstler und Cover kommen hier nirgends vor.
+// Aussehen und Ziehen der Leiste stehen in bar.js. Titel, Künstler und Cover kommen hier nirgends vor.
 import { AppError } from './errors.js';
-import { h, icon, put, tick, withLimit } from './ui.js';
+import { tick, withLimit } from './ui.js';
+import { playerBar } from './bar.js';
 import { learn, markOff } from './state.js';
 import { sameSong } from './text.js';
 import { aboutTrack } from './spotify.js';
 import * as player from './player.js';
 
-const time = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const CHECK = 6000; // so oft wird die Zeit mit Spotify abgeglichen
 const DOUBT = 6500; // so lange darf Spotify nach dem Start noch etwas anderes melden, bevor die App etwas unternimmt
 const ALIEN = 2500; // Ist es sicher ein fremder Song, greift sie schon nach so kurzer Zeit ein
@@ -16,7 +16,7 @@ let main = null;    // die Leiste der laufenden Runde, damit ein anderer Song si
 
 // c ist der gespeicherte Stand { pos, t }: Position in Millisekunden zum Zeitpunkt t.
 export const createDeck = ({ onState = () => {}, onFail, onSkip, onHeard = () => {}, save = () => {}, isMain = false }) => {
-  let song = null, c = null, playing = false, busy = false, sent = 0, gap = CHECK, checkT = 0, seekT = 0, drag = null, lent = false, gone = false, moved = false;
+  let song = null, c = null, playing = false, busy = false, sent = 0, gap = CHECK, checkT = 0, seekT = 0, lent = false, gone = false, moved = false;
   // proof: Nach dem Startbefehl ist noch offen, ob Spotify wirklich diesen Song spielt. foreign: In Spotify läuft etwas anderes.
   // twin: die Nummer, unter der Spotify ihn gerade spielt. told: Spotifys Auskunft zu diesem Song.
   let proof = null, foreign = false, twin = '', told = null;
@@ -24,28 +24,15 @@ export const createDeck = ({ onState = () => {}, onFail, onSkip, onHeard = () =>
   // strays: wann zuletzt ein fremder Song gestoppt wurde. ended: Der Song ging gerade zu Ende. was: Er lief, als die App beendet wurde.
   let seen = '', prior = '', past = null, strays = [], ended = 0, was = false;
 
-  const now = h('span', { class: 'p-time' }, '0:00'), rest = h('span', { class: 'p-time end' }, '0:00');
-  const fill = h('i', { class: 'p-fill' }), knob = h('b', { class: 'p-knob' });
-  const track = h('div', { class: 'p-track', role: 'slider', tabindex: '0', 'aria-label': 'Stelle im Song', 'aria-valuemin': '0' }, h('span', { class: 'p-line' }, fill), knob);
-  const key = (name, label, fn, cls = '', text) => h('button', { type: 'button', class: `p-key ${cls}`, 'aria-label': label, onclick: fn }, icon(name, 34), text && h('small', { 'aria-hidden': 'true' }, text));
-  const main1 = key('play', 'Abspielen', () => toggle(), 'big');
-  const el = h('div', { class: 'deck' }, h('div', { class: 'p-row' }, now, track, rest),
-    h('div', { class: 'p-keys' }, key('rew', '15 Sekunden zurück', () => jump(-15000), '', '15'), main1, key('fwd', '15 Sekunden vor', () => jump(15000), '', '15'), onSkip && key('skip', 'Überspringen', () => onSkip(), 'skip')));
-
   const dur = () => song?.durationMs || 0;
   const where = () => {
     if (!c) return 0;
     const p = c.pos + (playing && !busy && !proof?.late ? Date.now() - c.t : 0); // solange Spotify noch startet, steht die Zeit
     return dur() ? (player.looping() ? p % dur() : Math.min(p, dur())) : p;
   };
-  const paint = () => {
-    const d = dur() || 1, p = drag?.at ?? where();
-    now.textContent = time(p); rest.textContent = `−${time(d - p)}`;
-    track.style.setProperty('--q', Math.min(1, p / d));
-    track.setAttribute('aria-valuemax', Math.round(d / 1000)); track.setAttribute('aria-valuenow', Math.round(p / 1000)); track.setAttribute('aria-valuetext', `${time(p)} von ${time(d)}`);
-  };
+  const bar = playerBar({ where, dur, ready: () => !!song && dur() > 0, toggle: () => toggle(), jump: (d) => jump(d), seek: (ms) => seekTo(ms), skip: onSkip && (() => onSkip()) }), { el, paint } = bar;
   const setPlaying = (on, text = '') => {
-    playing = on; if (c) c.on = on; put(main1, icon(on ? 'pause' : 'play', 34)); main1.setAttribute('aria-label', on ? 'Pause' : 'Abspielen'); el.classList.toggle('on', on);
+    playing = on; if (c) c.on = on; bar.setOn(on);
     onState(on, text); paint(); plan(on ? 1800 : 0);
   };
   const stand = (pos) => { c.pos = pos; c.t = Date.now(); save(); };
@@ -99,12 +86,12 @@ export const createDeck = ({ onState = () => {}, onFail, onSkip, onHeard = () =>
   };
   const giveUp = (code, sure = false) => { const at = proof.from; proof = null; player.drop(); stand(at); setPlaying(false); onFail?.(new AppError(code, { sure })); if (code === 'song' && !busy && !gone) player.pause().catch(() => {}); }; // was stattdessen läuft, hört auf
   const check = async () => {
-    if (!song || busy || lent || drag || document.visibilityState !== 'visible') return plan();
+    if (!song || busy || lent || bar.dragging || document.visibilityState !== 'visible') return plan();
     const mine = song, order = sent, t0 = performance.now(); let lost = false;
     try {
       const s = await player.state();
       gap = CHECK;
-      if (song === mine && sent === order && !busy && !lent && !drag) adopt(s, (performance.now() - t0) / 2);
+      if (song === mine && sent === order && !busy && !lent && !bar.dragging) adopt(s, (performance.now() - t0) / 2);
     } catch { gap = Math.min(60000, gap * 2); lost = true; }
     plan(Date.now() - sent < 1300 ? 1500 : proof && !lost ? 1400 : gap); // direkt nach einem Befehl ist die Antwort noch alt: gleich nochmal fragen
   };
@@ -150,27 +137,8 @@ export const createDeck = ({ onState = () => {}, onFail, onSkip, onHeard = () =>
   };
   const jump = (d) => { tick(); seekTo(where() + d); };
 
-  // ---- Ziehen: überall auf der Leiste, kurzes Antippen springt dorthin ----
-  const share = (x) => { const r = track.getBoundingClientRect(); return (x - r.left) / r.width; };
-  track.addEventListener('pointerdown', (e) => {
-    if (!song || !dur()) return;
-    track.setPointerCapture(e.pointerId); drag = { x: e.clientX, from: where(), at: where(), moved: false }; el.classList.add('drag'); paint();
-  });
-  track.addEventListener('pointermove', (e) => {
-    if (!drag) return; const w = track.getBoundingClientRect().width;
-    if (Math.abs(e.clientX - drag.x) > 4) drag.moved = true;
-    if (drag.moved) { drag.at = Math.max(0, Math.min(dur() - 1500, drag.from + ((e.clientX - drag.x) / w) * dur())); paint(); }
-  });
-  const drop = (e) => {
-    if (!drag) return; const d = drag; drag = null; el.classList.remove('drag');
-    if (e.type === 'pointercancel') return paint();
-    seekTo(d.moved ? d.at : share(e.clientX) * dur());
-  };
-  track.addEventListener('pointerup', drop); track.addEventListener('pointercancel', drop);
-  track.addEventListener('keydown', (e) => { const d = { ArrowLeft: -5000, ArrowRight: 5000, ArrowDown: -5000, ArrowUp: 5000 }[e.key]; if (d) { e.preventDefault(); seekTo(where() + d); } });
-
   const clock = setInterval(() => {
-    if (!playing || drag) return;
+    if (!playing || bar.dragging) return;
     paint();
     // Ohne Wiederholung würde Spotify gleich von selbst etwas anderes spielen: kurz vorher anhalten.
     if (dur() && !player.looping() && !busy && Date.now() - sent > 3000 && where() > dur() - 1800) { stand(0); sent = ended = Date.now(); setPlaying(false, 'Song zu Ende'); plan(2500); player.pause().catch(() => {}); }

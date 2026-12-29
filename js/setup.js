@@ -4,7 +4,9 @@ import { button, confirmSheet, errorCard, h, icon, iconButton, put, segmented, s
 import { back, go, screen } from './nav.js';
 import { clientId, finishLogin, login, redirectUri, setClientId, signOut, signedIn, validClientId } from './spotify.js';
 import { devices, forget, isPad, thisDevice, usable } from './player.js';
-import { askEnd, flame, played, startRound } from './play.js';
+import { askEnd, played, startRound } from './play.js';
+import { partySheet } from './lobby.js';
+import { flame } from './bits.js';
 import { plural } from './lists.js';
 import { local } from './store.js';
 import { cardLine } from './line.js';
@@ -88,7 +90,7 @@ screen('home', (arg) => {
       title && h('div', { class: 'duo' }, segmented([['title', 'Titel'], ['artist', 'Künstler'], ['both', 'Beides']], pref('ask'), (v) => setPref('ask', v), 'Was wird geraten?'),
         segmented([['knew', 'Gewusst?'], ['choice', '4 Antworten']], pref('how'), (v) => setPref('how', v), 'Wie wird geantwortet?')),
       segmented([[10, '10 Songs'], [20, '20 Songs'], [0, 'Endlos']], pref('size'), (v) => setPref('size', v), 'Länge der Runde'),
-      h('div', { class: 'startrow' }, open.length > 0 && iconButton('back', open.length === 1 ? 'Zur offenen Runde' : 'Zu den offenen Runden', back, 'strong'), button('Runde starten', () => startRound(), 'main', { disabled: !n })));
+      h('div', { class: 'startrow' }, open.length > 0 && iconButton('back', open.length === 1 ? 'Zur offenen Runde' : 'Zu den offenen Runden', back, 'strong'), button('Runde starten', () => startRound(), 'main', { disabled: !n }), h('button', { type: 'button', class: 'withphones', 'aria-label': 'Mit Handys spielen', disabled: !n, onclick: () => partySheet() }, icon('phone', 28), h('span', {}, 'Mit Handys'))));
   };
   let el = null; paint();
   el = h('div', { class: `home ${fresh() ? '' : 'open'}` }, line.el, h('div', { class: 'hero' }, h('header', { class: 'brand' }, h('h1', {}, 'Music'), best), set),

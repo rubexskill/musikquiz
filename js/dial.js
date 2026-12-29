@@ -5,7 +5,7 @@ import { h, tick } from './ui.js';
 const STEP = 22; // Pixel je Jahr, muss zu --step in app.css passen
 
 export const dial = ({ from, to, value, onInput, label = 'Jahr' }) => {
-  let year = value, shown = null, touched = false, frame = 0;
+  let year = value, shown = null, touched = false, led = false, frame = 0;
   const strip = h('div', { class: 'dial-strip' });
   for (let y = from; y <= to; y++) {
     const kind = y % 10 === 0 ? 'ten' : y % 5 === 0 ? 'five' : '';
@@ -20,9 +20,9 @@ export const dial = ({ from, to, value, onInput, label = 'Jahr' }) => {
     shown = year; rail.setAttribute('aria-valuenow', year); onInput(year, touched);
   };
   const go = (y, smooth) => { year = clamp(y); rail.scrollTo({ left: (year - from) * STEP, behavior: smooth ? 'smooth' : 'instant' }); if (!smooth) show(); };
-  const touch = () => { if (!touched) { touched = true; onInput(year, true); } };
+  const touch = () => { led = false; if (!touched) { touched = true; onInput(year, true); } };
   rail.addEventListener('scroll', () => {
-    frame ||= requestAnimationFrame(() => { frame = 0; if (!touched) return; year = clamp(from + Math.round(rail.scrollLeft / STEP)); show(); });
+    frame ||= requestAnimationFrame(() => { frame = 0; if (!touched || led) return; year = clamp(from + Math.round(rail.scrollLeft / STEP)); show(); });
   }, { passive: true });
   for (const ev of ['touchstart', 'wheel']) rail.addEventListener(ev, touch, { passive: true });
 
@@ -43,5 +43,8 @@ export const dial = ({ from, to, value, onInput, label = 'Jahr' }) => {
   });
   // Nach Drehen des Geräts steht die Skala wieder auf demselben Jahr.
   const ro = new ResizeObserver(() => { rail.scrollLeft = (year - from) * STEP; }); ro.observe(rail);
-  return { el, set: (y, isTouched = false) => { touched = isTouched; shown = null; go(y); onInput(year, touched); }, get value() { return touched ? year : null; }, stop: () => ro.disconnect() };
+  return { el, span: { from, to }, set: (y, isTouched = false) => { led = false; touched = isTouched; shown = null; go(y); onInput(year, touched); },
+    // Ein anderes Gerät dreht am Rad (Party-Modus): Das Jahr gilt sofort, die Skala gleitet hinterher.
+    lead: (y) => { touched = led = true; year = shown = clamp(y); rail.setAttribute('aria-valuenow', year); rail.scrollTo({ left: (year - from) * STEP, behavior: 'smooth' }); onInput(year, true); },
+    get value() { return touched ? year : null; }, stop: () => ro.disconnect() };
 };

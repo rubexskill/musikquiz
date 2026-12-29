@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; manifest-src 'none'; img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com; connect-src 'self' wss://broker.emqx.io:8084 wss://test.mosquitto.org:8081 wss://public.cloud.shiftr.io; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Music: Mitspielen</title>
+<meta name="description" content="Mit dem Handy bei einer Runde „Music“ mitmachen.">
+<meta name="theme-color" content="#0c1719">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/cards.css">
+<link rel="stylesheet" href="css/play.css">
+<link rel="stylesheet" href="css/party.css">
+</head>
+<body class="guest">
+<main id="app"></main>
+<div id="layer"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="edge" aria-hidden="true"></div>
+<noscript>Diese Seite braucht JavaScript.</noscript>
+<script type="module" src="js/guest.js"></script>
+</body>
+</html>

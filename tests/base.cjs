@@ -34,4 +34,13 @@ const asV4 = (page) => page.evaluate(async () => {
   h.getAll().onsuccess = (e) => e.target.result.forEach((x) => { delete x.r; delete x.knows; delete x.in; h.put(x); }); m.getAllKeys().onsuccess = (e) => e.target.result.filter((k) => /^round-/.test(k)).forEach((k) => m.delete(k));
   await new Promise((ok) => { t.oncomplete = ok; }); d.close();
 });
-module.exports = { ...M, finish, past, asV4, sure, test, expect, round, current, tap, store, allYears, running };
+// Ein Handy im Party-Modus: eigener Browser-Kontext, iPhone-Größe, ohne Spotify. Jeder Fehler dort lässt den Test scheitern.
+const phones = []; test.afterEach(async () => { const bad = phones.splice(0).flatMap((p) => p.bad); expect(bad, 'Fehler auf dem Handy').toEqual([]); });
+const guest = async (browser, broker, code, { size: name = 'gross', id } = {}) => {
+  const { safe: s, ...o } = M.SIZES[name], c = await browser.newContext(o), page = await c.newPage(); page.bad = []; phones.push(page);
+  page.on('pageerror', (e) => page.bad.push(e.message)); page.on('console', (m) => { if (/Refused to|Content Security/i.test(m.text()) && !/unsafe-inline/.test(m.text())) page.bad.push(m.text()); });
+  await M.asApp(page, { safe: s, standalone: false }); await broker.attach(page); await page.route(/scdn\.co|spotifycdn/, (r) => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#884"/></svg>' }));
+  if (id) await page.addInitScript((x) => { localStorage['music-gast'] ??= JSON.stringify(x); }, id);
+  await page.goto(`${M.APP}mit.html#${code}`); return page;
+};
+module.exports = { ...M, guest, finish, past, asV4, sure, test, expect, round, current, tap, store, allYears, running };

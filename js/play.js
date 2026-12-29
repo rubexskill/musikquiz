@@ -9,7 +9,8 @@ import { AppError } from './errors.js';
 import { calm, confetti } from './fx.js';
 import { db } from './store.js';
 import { dial } from './dial.js';
-import { clue, clueText, splitTitle } from './text.js';
+import { clueText, splitTitle } from './text.js';
+import { WHAT, bulb, clueOf, clueRow, decadeBars, fact, facts, flame, hintChip, knewFixed, knewSwitch } from './bits.js';
 import { login, signedIn } from './spotify.js';
 import { createDeck } from './deck.js';
 import { card, decadeClass } from './card.js';
@@ -20,28 +21,33 @@ import { lyricsView } from './lyrics.js';
 import { drawPicture, savePicture } from './picture.js';
 import * as player from './player.js';
 import { findHits, hunt } from './hunt.js';
+import { partySheet } from './lobby.js';
+import { closeParty, inviteSheet, openParty, phoneButton, refresh, tell, useStage } from './party.js';
 import { packId } from './hits.js';
 import { local } from './store.js';
 
 const LAND = (c) => { try { return new Intl.DisplayNames(['de'], { type: 'region' }).of(c); } catch { return c; } };
 const capital = (s) => s.replace(/(^|[\s-])\p{L}/gu, (m) => m.toLocaleUpperCase('de'));
-const WHAT = { title: 'Titel', artist: 'Künstler' };
-export const flame = (n, cls = '') => h('span', { class: `flame ${n ? '' : 'cold'} ${cls}`, 'aria-label': `Serie: ${n}` }, icon('flame', 22), h('b', {}, String(n)));
 
 // ---- Einstieg ----
-export const startRound = () => {
+// party: Die Runde läuft mit Handys, siehe party.js.
+export const startRound = (party = null, { replace = false } = {}) => {
   const mode = pref('mode'), sel = { ...S.sel, name: selName() };
   const begin = () => {
-    if (!addRound(newRound({ mode, ask: pref('ask'), how: pref('how'), sel, size: pref('size'), streak: streakOf(mode) }))) return toast('Der Speicher ist voll. Beendet oder löscht zuerst eine offene Runde.');
-    go('play');
+    if (!addRound({ ...newRound({ mode, ask: pref('ask'), how: pref('how'), sel, size: pref('size'), streak: streakOf(mode) }), ...(party && { party }) })) return toast('Der Speicher ist voll. Beendet oder löscht zuerst eine offene Runde.');
+    go('play', null, { replace });
   };
-  if (pref('hintSeen')) return begin();
+  firstHint(begin);
+};
+// Einmal vor der allerersten Runde.
+export const firstHint = (then) => {
+  if (pref('hintSeen')) return then();
   sheet('Bevor es losgeht', (close) => [
     h('ol', { class: 'steps' },
       h('li', {}, 'Spotify öffnen und irgendeinen Song kurz antippen. Wer über AirPlay hört, wählt dort den Lautsprecher.'),
       h('li', {}, 'Hierher zurückkommen. Die Musik läuft dann über Spotify.'),
       h('li', {}, h('b', {}, 'Nicht in Spotify schauen:'), ' Dort steht der Titel. Auch Sperrbildschirm und Kontrollzentrum verraten ihn.')),
-    h('div', { class: 'stack' }, h('a', { class: 'btn quiet', href: 'spotify:' }, 'Spotify öffnen'), button('Verstanden, los', () => { setPref('hintSeen', true); close(); begin(); })),
+    h('div', { class: 'stack' }, h('a', { class: 'btn quiet', href: 'spotify:' }, 'Spotify öffnen'), button('Verstanden, los', () => { setPref('hintSeen', true); close(); then(); })),
   ]);
 };
 
@@ -133,7 +139,7 @@ screen('play', () => {
   const question = h('div', { class: 'question' });
   const ask = h('section', { class: 'panel ask' }, hints, clues, years ? h('div', { class: 'pick' }, number, wheel.el) : question, !choose && button('Aufdecken', () => reveal(), 'main'));
   const answer = h('section', { class: 'panel answer' });
-  const deck = createDeck({ isMain: true, save: () => saveSoon(), onSkip: () => (round.phase === 'reveal' ? next() : skip()), onFail: (e) => fail(e), onHeard: () => { misses = 0; }, onState: (on1, text, fresh) => {
+  const deck = createDeck({ isMain: true, save: () => { saveSoon(); refresh(true); }, onSkip: () => onward(), onFail: (e) => fail(e), onHeard: () => { misses = 0; }, onState: (on1, text, fresh) => {
     el.classList.toggle('playing', on1); said = text; say(); lyrics?.follow();
     const c = round.cur;
     if (c && round.phase === 'play' && pref('timer')) {
@@ -142,15 +148,17 @@ screen('play', () => {
     }
     arm();
   } });
-  const line = years ? cardLine({ onTap: (it) => openCard(it), onLost: () => settle(false), snug: sings }) : null;
+  const line = years ? cardLine({ onTap: (it) => openCard(it), onLost: () => settle(false), snug: sings, ...(round.party && { max: 290 }) }) : null;
   // Bei „Jahr raten“ stehen die Lyrics unter der Schnur, auf dem iPad an der Stelle der Platte. Gibt es keinen Text, bleibt dort
   // die Platte, und die Zeile darunter sagt es leise.
   const QUIET = { load: 'Lyrics werden geladen …', none: 'Keine Lyrics gefunden', instrumental: 'Instrumental, hier singt niemand' };
-  let said = '', quiet = ''; const say = () => { status.textContent = said || (el.classList.contains('hung') ? quiet : ''); };
+  let said = '', quiet = ''; const say = () => { status.textContent = said || (el.classList.contains('hung') ? quiet : ''); refresh(); };
   const lyrics = !years || sings ? lyricsView({ where: () => deck.where(), isPlaying: () => deck.playing, seek: (ms) => { deck.seekTo(ms); if (!deck.playing) deck.toggle(); },
     onKind: (kind) => { if (!sings) return; quiet = QUIET[kind] ?? ''; el.classList.toggle('words', !!kind && !QUIET[kind]); say(); } }) : null;
-  const el = h('div', { class: `play ${years ? 'm-year' : 'm-title'} ${choose ? 'choose' : ''} ${sings ? 'sing' : ''}` },
-    h('header', { class: 'bar' }, iconButton('close', 'Runde verlassen', () => leaveSheet()), h('div', { class: 'counts' }, count, share), streak),
+  openParty(round); const party = round.party, phones = party && phoneButton(() => inviteSheet(round, { onStop: () => { round.party = null; closeParty(); saveRound(); goOn = deck.playing; go('play', null, { replace: true }); } }));
+  // „beam“: Im Party-Modus schauen alle aus der Entfernung zu. Gleiche Gestaltung, nur größer.
+  const el = h('div', { class: `play ${years ? 'm-year' : 'm-title'} ${choose ? 'choose' : ''} ${sings ? 'sing' : ''} ${party ? `beam by-${party.kind}` : ''}` },
+    h('header', { class: 'bar' }, h('div', { class: 'lead' }, iconButton('close', 'Runde verlassen', () => leaveSheet()), phones), h('div', { class: 'counts' }, count, share), streak),
     line?.el, stage, lyrics?.el, deck.el, notice, h('div', { class: 'panels' }, ask, answer));
 
   let saving = 0;
@@ -173,8 +181,8 @@ screen('play', () => {
 
   // ---- Meldungen ----
   let cut = false;
-  const hideNotice = () => { asleep = cut = false; notice.hidden = true; notice.replaceChildren(); el.classList.remove('blocked'); };
-  const showNotice = (...kids) => { put(notice, kids); notice.hidden = false; el.classList.add('blocked'); };
+  const hideNotice = () => { asleep = cut = false; notice.hidden = true; notice.replaceChildren(); el.classList.remove('blocked'); refresh(); };
+  const showNotice = (...kids) => { put(notice, kids); notice.hidden = false; el.classList.add('blocked'); refresh(); };
   const start = (ms) => { hideNotice(); return deck.begin(ms); };
   const fail = (e) => {
     if (e.code === 'song' && ++misses < 4) return pass();
@@ -213,7 +221,7 @@ screen('play', () => {
     markPlayed(round.mode, pick.k);
     song = pick.song;
     const len = song.durationMs || 180000, at = pref('start') === 'random' ? Math.round(len * (0.15 + Math.random() * 0.45)) : 0;
-    round.cur = { k: song.k, id: song.id, in: homesNow(song), span: [sel.from, sel.to], guess: null, hints: {}, artist: false, title: false, from: at, pos: at, t: Date.now(), until: 0 };
+    round.cur = { no: Date.now(), k: song.k, id: song.id, in: homesNow(song), span: [sel.from, sel.to], guess: null, hints: {}, artist: false, title: false, from: at, pos: at, t: Date.now(), until: 0 };
     if (choose) {
       const all = songsOf(sel).filter((s) => !S.excluded.has(s.k)).map((s) => ({ song: s, year: yearOf(s).year }));
       // Falsche Antworten kommen aus derselben Playlist wie der Song. Reicht das nicht, aus der ganzen Auswahl.
@@ -286,6 +294,7 @@ screen('play', () => {
     if (years && !calm()) { const c = round.cur; ready1 = setTimeout(() => { if (round.cur === c && round.phase === 'reveal') prepare(); }, 1000); }
     hang = setTimeout(() => settle(true), calm() ? 0 : years ? 1900 : 1500);
   };
+  const onward = () => (round.phase === 'reveal' ? next() : skip());
   const cards = () => { const list = cardsOf(round); if (round.phase === 'reveal' && song) list.push({ id: song.id, item: round.cur, song, year: yearOf(song).year }); return list; };
   const prepare = () => { if (line.prepare(cards().at(-1), big.firstElementChild?.getBoundingClientRect())) el.classList.add('rest'); };
   // Die Karte verlässt die Mitte: an die Schnur (Jahr) oder zur Seite, damit die Lyrics Platz haben (Titel).
@@ -309,67 +318,58 @@ screen('play', () => {
     nextSong();
   };
   const finish = () => { round.cur = null; round.done = true; freeStreak(round); saveRound(); player.finish(); go('recap', null, { replace: true }); };
+  const interim = () => { goOn = deck.playing; go('interim', { game: true }); };
   const leaveSheet = () => sheet(roundName(round), (close) => h('div', { class: 'stack' },
-    button('Weiterspielen', close), h('div', { class: 'twin' }, button('Auswahl anpassen', () => { close(); goOn = deck.playing; go('library', 'round'); }, 'quiet'), button('Zwischenstand', () => { close(); goOn = deck.playing; go('interim', { game: true }); }, 'quiet')), button('Pause machen, Stand bleibt', () => { close(); if (deck.playing) deck.stop().catch(() => {}); go('home', null, { replace: true }); }, 'quiet'),
+    button('Weiterspielen', close), h('div', { class: 'twin' }, button('Auswahl anpassen', () => { close(); goOn = deck.playing; go('library', 'round'); }, 'quiet'), button('Zwischenstand', () => { close(); interim(); }, 'quiet'), !party && button([icon('phone', 22), 'Mit Handys spielen'], () => { close(); partySheet(round, () => { goOn = deck.playing; }); }, 'quiet wide')), button('Pause machen, Stand bleibt', () => { close(); if (deck.playing) deck.stop().catch(() => {}); go('home', null, { replace: true }); }, 'quiet'),
     played(round) ? button('Runde beenden', () => { close(); askEnd(); }, 'quiet')
       : button('Runde abbrechen', () => { close(); player.finish(); dropRound(round); go('home', null, { replace: true }); }, 'quiet')));
 
   // ---- Zeichnen ----
+  let flames = { n: 0, cls: '' };
   const paintStreak = () => {
     const c = round.cur, before = round.streak ?? 0;
     const ok = round.phase === 'reveal' && c && keeps({ ...c, year: yearOf(song).year });
     // Noch nicht gerettet? Dann bleibt die Zahl stehen, aber die Flamme ist aus, bis ihr „gewusst“ tippt oder weitergeht.
-    put(streak, flame(ok ? before + 1 : before, ok ? 'up' : round.phase === 'reveal' ? 'cold' : ''));
+    flames = { n: ok ? before + 1 : before, cls: ok ? 'up' : round.phase === 'reveal' ? 'cold' : '' }; put(streak, flame(flames.n, flames.cls)); refresh();
   };
   // Solange die Jahre im Hintergrund laden, meldet sich jede Sekunde etwas Neues. Die Knöpfe werden nur neu gebaut, wenn es
   // diesen Song betrifft: Sonst geht ein Tipp verloren, der genau in den Moment fällt.
   let hinted = ''; const hintKey = () => { const y = yearOf(song); return `${song.k}|${y.known}|${y.mbid ?? ''}`; };
-  const paintHints = () => {
-    const c = round.cur, y = yearOf(song); hinted = hintKey();
-    const chip = (key, text, get, show = true) => {
-      const open = c.hints[key]; if (open && !show) return null;
-      return h('button', { type: 'button', class: `chip ${open ? 'open' : ''}`, 'aria-label': open ? `${text}: ${open}` : `Hinweis: ${text}`, onclick: async (e) => {
-        if (c.hints[key]) return;
-        const b = e.currentTarget; b.classList.add('load');
-        let v; try { v = await get(); } catch { v = null; }
-        c.hints[key] = v || 'unbekannt'; saveRound(); tick();
-        if (round.cur === c && round.phase === 'play') paintHints();
-      } }, h('span', {}, text), open && h('b', {}, open));
-    };
-    // Anfangsbuchstaben und Wortlängen, groß in einer eigenen Zeile. Lange Titel brechen zwischen den Wörtern um.
-    const slots = (key, value) => c.hints[key] && h('div', { vars: { '--w': Math.max(...clue(value).map((w) => w.length)) }, class: `clue ${value.length > 48 ? 'huge' : value.length > 26 ? 'long' : ''}`, role: 'text', 'aria-label': `${WHAT[key]}: ${clueText(value)}` }, h('span', { class: 'clue-name' }, WHAT[key]),
-      h('span', { class: 'clue-words', 'aria-hidden': 'true' }, clue(value).map((w) => h('span', { class: 'clue-word' }, w.map((x) => (x === null ? h('i') : /[\p{L}\p{N}]/u.test(x) ? h('i', {}, x) : h('u', {}, x)))))));
-    const title = splitTitle(song.title).base, artist = song.artists[0], letters = (w) => !choose && wanted.includes(w);
-    put(hints, h('span', { class: 'bulb', 'aria-hidden': 'true' }, icon('bulb', 20)),
-      chip('decade', 'Jahrzehnt', async () => { if (!y.known) await withLimit(yearNow(song), 9000, new AppError('timeout')).catch(() => {}); return decadeName(decadeOf(yearOf(song).year)); }),
-      letters('artist') && chip('artist', 'Künstler', () => clueText(artist), false), letters('title') && chip('title', 'Titel', () => clueText(title), false),
-      y.mbid && chip('origin', 'Herkunft', () => withLimit(originOf(song), 12000, new AppError('timeout')).then((o) => [o?.genres?.[0] && capital(o.genres[0]), o?.country && LAND(o.country)].filter(Boolean).join(', '))));
-    put(clues, slots('artist', artist), slots('title', title));
+  // Welche Hinweise es zu diesem Song gibt. „line“: steht groß in einer eigenen Zeile statt im Knopf.
+  const hintsNow = () => {
+    const y = yearOf(song), title = splitTitle(song.title).base, artist = song.artists[0], letters = (w) => !choose && wanted.includes(w);
+    return [{ key: 'decade', text: 'Jahrzehnt', get: async () => { if (!y.known) await withLimit(yearNow(song), 9000, new AppError('timeout')).catch(() => {}); return decadeName(decadeOf(yearOf(song).year)); } },
+      letters('artist') && { key: 'artist', text: WHAT.artist, get: () => clueText(artist), line: artist }, letters('title') && { key: 'title', text: WHAT.title, get: () => clueText(title), line: title },
+      y.mbid && { key: 'origin', text: 'Herkunft', get: () => withLimit(originOf(song), 12000, new AppError('timeout')).then((o) => [o?.genres?.[0] && capital(o.genres[0]), o?.country && LAND(o.country)].filter(Boolean).join(', ')) }].filter(Boolean);
   };
+  const openHint = async (key) => {
+    const c = round.cur, x = song && round.phase === 'play' && hintsNow().find((i) => i.key === key); if (!x || c.hints[key]) return;
+    let v; try { v = await x.get(); } catch { v = null; }
+    c.hints[key] = v || 'unbekannt'; saveRound(); tick();
+    if (round.cur === c && round.phase === 'play') paintHints();
+  };
+  const paintHints = () => {
+    const c = round.cur, all = hintsNow(); hinted = hintKey();
+    put(hints, bulb(), all.map((x) => !(x.line && c.hints[x.key]) && hintChip(x.text, c.hints[x.key], (e) => { if (c.hints[x.key]) return; e.currentTarget.classList.add('load'); openHint(x.key); })));
+    put(clues, all.map((x) => x.line && c.hints[x.key] && clueRow(clueOf(x.key, x.line)))); refresh();
+  };
+  const rightOf = (w) => (w === 'title' ? splitTitle(song.title).base : song.artists[0]);
+  let asked = null; // welche der beiden Fragen gerade zu sehen ist
+  const askText = (w) => ({ title: 'Wie heißt der Song?', artist: 'Von wem ist das?' }[w] ?? 'Wie heißt der Song, und von wem ist er?');
   const paintQuestion = () => {
     const c = round.cur;
-    const text = { title: 'Wie heißt der Song?', artist: 'Von wem ist das?' };
-    if (!choose) return put(question, h('h2', {}, wanted.length > 1 ? 'Wie heißt der Song, und von wem ist er?' : text[wanted[0]]));
-    const open = wanted.find((w) => c.said[w] == null); if (!open) return;
-    put(question, h('h2', {}, text[open], wanted.length > 1 && h('small', {}, `${wanted.indexOf(open) + 1} von 2`)), h('div', { class: 'options' }, c.options[open].map((o) => h('button', { type: 'button', class: 'option', onclick: (e) => {
-      if (c.said[open] != null || round.phase !== 'play') return;
-      const right = o === (open === 'title' ? splitTitle(song.title).base : song.artists[0]);
-      c.said[open] = o; c[open] = right; saveRound(); tick();
-      const box = e.currentTarget.parentElement; box.classList.add('done'); e.currentTarget.classList.add(right ? 'right' : 'wrong');
-      if (!right) [...box.children][c.options[open].findIndex((x) => x === (open === 'title' ? splitTitle(song.title).base : song.artists[0]))]?.classList.add('right');
-      setTimeout(() => { if (round.cur !== c || round.phase !== 'play') return; if (wanted.some((w) => c.said[w] == null)) paintQuestion(); else reveal(); }, right ? 650 : 1150);
-    } }, o))));
+    if (!choose) return put(question, h('h2', {}, askText(wanted.length > 1 ? 'both' : wanted[0])));
+    const open = wanted.find((w) => c.said[w] == null); if (!open) return; asked = open; refresh();
+    put(question, h('h2', {}, askText(open), wanted.length > 1 && h('small', {}, `${wanted.indexOf(open) + 1} von 2`)), h('div', { class: 'options' }, c.options[open].map((o) => h('button', { type: 'button', class: 'option', onclick: () => answerWith(open, o) }, o))));
   };
-  const knew = (key) => {
-    const c = round.cur, what = WHAT[key];
-    if (choose) return h('div', { class: `knew fixed ${c[key] ? 'yes' : ''}` }, h('span', {}, what), h('b', {}, c[key] ? 'richtig' : 'falsch'));
-    // Ein echter Schalter liegt unsichtbar über dem Knopf: So gibt iOS beim Antippen spürbares Feedback.
-    const text = h('b', {}), box = h('input', { type: 'checkbox', switch: true, role: 'switch', 'aria-label': `${what} gewusst`, onchange: () => { c[key] = box.checked; saveRound(); mark(); paintStreak(); } });
-    const el1 = h('label', { class: 'knew' }, h('span', {}, what), text, box);
-    const mark = () => { el1.classList.toggle('yes', c[key]); text.textContent = c[key] ? 'gewusst' : 'nicht gewusst'; };
-    box.checked = c[key]; mark();
-    return el1;
+  const answerWith = (w, o) => {
+    const c = round.cur; if (!choose || w !== asked || c?.said[w] != null || round.phase !== 'play' || !c.options[w].includes(o)) return;
+    const right = rightOf(w); c.said[w] = o; c[w] = o === right; saveRound(); tick(); refresh();
+    const box = question.querySelector('.options'); box.classList.add('done'); c.options[w].forEach((x, i) => { if (x === right) box.children[i].classList.add('right'); else if (x === o) box.children[i].classList.add('wrong'); });
+    setTimeout(() => { if (round.cur !== c || round.phase !== 'play') return; if (wanted.some((x) => c.said[x] == null)) paintQuestion(); else reveal(); }, o === right ? 650 : 1150);
   };
+  const switches = {};
+  const knew = (key) => (switches[key] = choose ? knewFixed(key, round.cur[key]) : knewSwitch(key, round.cur[key], (v) => { round.cur[key] = v; saveRound(); paintStreak(); }));
   const paintAnswer = () => {
     const c = round.cur, y = yearOf(song), { base, extra } = splitTitle(song.title);
     el.classList.remove(...[...el.classList].filter((x) => /^d\d{4}$/.test(x))); el.classList.add(decadeClass(y.year));
@@ -400,6 +400,35 @@ screen('play', () => {
     paintStreak();
   };
 
+  // ---- Party-Modus: was die Handys sehen und was sie auslösen dürfen. Titel und Künstler gehen erst beim Aufdecken hinaus. ----
+  const view = () => {
+    const c = round.cur, alert = notice.hidden ? '' : notice.querySelector('strong')?.textContent ?? ''; if (!c || !song) return { phase: 'wait', note: alert || 'Gleich geht es weiter …' };
+    const open = round.phase === 'reveal', all = open ? [] : hintsNow(), y = yearOf(song), d = diffOf(c.guess, y.year);
+    return { phase: round.phase, key: c.no ??= Date.now(), mode: round.mode, how: round.how, count: count.textContent, pct: share.textContent, streak: flames, said, alert, last: isLast(), play: { on: deck.playing, dur: song.durationMs || 0 },
+      ...(years && wheel && { dial: { ...wheel.span, mid: middle, guess: c.guess } }),
+      ...(!open && { hints: all.filter((x) => !(x.line && c.hints[x.key])).map((x) => ({ key: x.key, text: x.text, open: c.hints[x.key] })), clues: all.filter((x) => x.line && c.hints[x.key]).map((x) => clueOf(x.key, x.line)) }),
+      ...(!open && !years && { question: { what: asked, text: askText(choose ? asked : wanted.length > 1 ? 'both' : wanted[0]), ...(choose && asked && { sub: wanted.length > 1 ? `${wanted.indexOf(asked) + 1} von 2` : '', options: c.options[asked], said: c.said[asked] ?? null, ...(c.said[asked] != null && { right: rightOf(asked) }) }) } }),
+      ...(open && { song: { title: splitTitle(song.title).base, artists: song.artists, year: y.year, img: song.img, home: answer.querySelector('.from span')?.textContent ?? '', liked: !!answer.querySelector('.heart.on'), verdict: verdict(d), exact: d === 0, tip: c.guess != null && d !== 0 ? `Euer Tipp: ${c.guess}` : '' }, knows: wanted.slice().reverse().map((w) => [w, !!c[w]]) }) };
+  };
+  const lead = (y) => { if (years && round.phase === 'play' && Number.isInteger(y) && y >= wheel.span.from && y <= wheel.span.to && y !== wheel.value) wheel.lead(y); };
+  const act = (what, x) => {
+    const c = round.cur; if (!c || !song || !el.isConnected) return; const mine = (x?.k ?? x) === c.no, open = round.phase === 'reveal';
+    if (what === 'guess') { if (mine) lead(x.y); }
+    else if (what === 'toggle') { if (deck.playing !== x) deck.toggle(); }
+    else if (what === 'seek') { if (Number.isFinite(x)) deck.seekTo(x); }
+    else if (what === 'interim') interim();
+    else if (!mine) return; // galt noch dem Song davor
+    else if (what === 'reveal') { if (!open && !choose) { lead(x.y); reveal(); } }
+    else if (what === 'skip') onward();
+    else if (what === 'next') next();
+    else if (what === 'hint') openHint(x.w);
+    else if (what === 'choice') answerWith(x.w, x.o);
+    else if (what === 'knew') { if (open && !choose && wanted.includes(x.w)) { c[x.w] = !!x.v; switches[x.w]?.set(!!x.v); saveRound(); paintStreak(); } }
+    else if (what === 'heart' && open) { answer.querySelector('.heart')?.click(); setTimeout(() => { refresh(); if (document.querySelector('#layer .sheet')) tell('Bitte kurz auf das iPad schauen.'); }, 500); }
+  };
+  const offStage = party ? useStage(round, { view, act, where: () => Math.round(deck.where()) }) : () => {};
+  const offHearts = party ? on('hearts', () => setTimeout(refresh, 0)) : () => {};
+
   // ---- Zurück aus einer anderen App ----
   const awake = async () => {
     if (document.visibilityState !== 'visible') { watch.tick(); return saveRound(); }
@@ -427,13 +456,13 @@ screen('play', () => {
 
   if (line) line.set(cards());
   if (!round.cur || !song) queueMicrotask(nextSong);
-  else { deck.load(song, round.cur); paint(); checkThis(); if (round.phase === 'reveal') queueMicrotask(() => settle(false)); queueMicrotask(goOn && ['library', 'interim'].includes(cameFrom()) ? () => start(deck.where()) : awake); }
-  goOn = false;
+  else { deck.load(song, round.cur); paint(); checkThis(); if (round.phase === 'reveal') queueMicrotask(() => settle(false)); queueMicrotask(goOn && ['library', 'interim', 'lobby', 'play'].includes(cameFrom()) ? () => start(deck.where()) : awake); }
+  goOn = false; refresh();
   keepScreenOn();
   el.leave = () => {
     const playing = deck.playing, c = round.cur; if (c?.until && round.phase === 'play') { c.left = Math.max(1000, c.until - Date.now()); c.until = 0; } // das Zeitlimit wartet mit
     document.removeEventListener('visibilitychange', awake); removeEventListener('pageshow', awake);
-    watch.tick(); clearInterval(beat); document.removeEventListener('pointerdown', alive, true); clearTimeout(timer); clearTimeout(scout); asleep = false; clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); clearTimeout(settling); clearTimeout(counting); local.del('inplay'); removeEventListener('online', online); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
+    offStage(); offHearts(); phones?.stop(); watch.tick(); clearInterval(beat); document.removeEventListener('pointerdown', alive, true); clearTimeout(timer); clearTimeout(scout); asleep = false; clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); clearTimeout(settling); clearTimeout(counting); local.del('inplay'); removeEventListener('online', online); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
     if (S.round === round) { round.seen = Date.now(); saveRound(); if (round.items.length || round.phase === 'reveal') logRound(round); }
     // Auch beim Zurückwischen: Musik anhalten und Spotify so hinterlassen, wie es war.
     if (!round.done && S.round === round) (playing ? player.finish : player.release)().catch(() => {});
@@ -442,10 +471,6 @@ screen('play', () => {
 });
 
 // ---- Rückblick ----
-export const fact = (big, text, cls = '') => h('div', { class: `fact ${cls}` }, h('b', {}, big), h('span', {}, text));
-export const facts = (...list) => { const l = list.flat().filter(Boolean); return h('div', { class: `facts n${l.length}`, vars: { '--n': l.length } }, l); };
-// Balken je Jahrzehnt. list: [{ d, value (0 bis 1), text }]
-export const decadeBars = (list, label) => h('div', { class: 'bars told', role: 'group', 'aria-label': label }, list.map((x) => h('div', { class: `bar-d ${decadeClass(x.d)} ${x.text ? '' : 'off'}`, vars: { '--h': x.value }, role: 'img', 'aria-label': `${decadeName(x.d)}: ${x.say ?? (x.text || 'nichts')}` }, h('b', {}, x.text), h('i'), h('span', {}, String(x.d % 100).padStart(2, '0')))));
 
 // Zwischenstand: derselbe Rückblick mitten in der Runde. Er ändert nichts an ihr.
 screen('interim', (arg) => {
@@ -480,6 +505,7 @@ const review = (round, mid = null) => {
   let blob = null; const when = new Date(mid ? Date.now() : round.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
   const save = button([icon('image', 22), 'Als Bild sichern'], async () => { try { blob ??= await withLimit(picture, 10000, new AppError('timeout')); await savePicture(blob, mid ? 'music-zwischenstand.png' : 'music-runde.png'); } catch { toast('Das Bild ließ sich nicht erstellen.'); } }, 'quiet');
   const guessLine = (name, x) => x && { name, item: x, text: resultOf(x.item, x.year) };
+  const again = (e, replace = false) => { const { mode, ask, how, size, party } = round; selFrom(round.sel); done(); Object.entries({ mode, ask, how }).forEach(([k, v]) => v && setPref(k, v)); if (size) setPref('size', [10, 20].includes(size) ? size : pref('size')); startRound(party, { replace }); }, resume = () => (mid.game ? back() : go('play', null, { replace: true }));
   const picture = all.length ? new Promise((ok) => setTimeout(ok, 500)).then(() => drawPicture(sorted, { ...(mid && { title: 'Zwischenstand' }), sub: `${when}  ·  ${years ? 'Jahr raten' : 'Titel & Künstler'}`, kind: years ? 'year' : 'title', values: [[String(r.longest), streak], ...values], guesses: [guessLine('Beste Schätzung', best), guessLine('Am weitesten daneben', far)].filter(Boolean), bars })).then((b) => (blob = b)) : null; picture?.catch(() => {});
 
   const guessCard = (name, x) => x && h('section', { class: 'far' }, h('h2', {}, name), h('button', { type: 'button', class: 'row', onclick: () => open(x) }, card(x.song, x.year, { tag: 'span' }), h('div', {}, h('b', {}, splitTitle(x.song.title).base), h('span', {}, x.song.artists[0]), h('small', {}, resultOf(x.item, x.year)))));
@@ -493,7 +519,9 @@ const review = (round, mid = null) => {
       all.length > 0 && h('div', { class: 'after' }, (best || far) && h('div', { class: 'guesses' }, guessCard('Beste Schätzung', best), guessCard('Am weitesten daneben', far)),
         h('section', {}, h('h2', {}, 'Eure Jahrzehnte'), decadeBars(bars, 'Wie viele Songs aus jedem Jahrzehnt'))),
       skipped.length > 0 && h('section', {}, h('h2', {}, 'Übersprungen'), h('ul', { class: 'list' }, skipped.map((s) => h('li', {}, h('button', { type: 'button', class: 'row', onclick: () => songSheet(s) }, card(s, yearOf(s).year, { tag: 'span' }), h('div', {}, h('b', {}, splitTitle(s.title).base), h('span', {}, s.artists[0]))))))),
-      h('div', { class: 'recap-end' }, all.length > 0 && save, mid ? button('Weiterspielen', () => (mid.game ? back() : go('play', null, { replace: true })), 'main') : button('Noch eine Runde', () => { const { mode, ask, how, size } = round; selFrom(round.sel); done(); Object.entries({ mode, ask, how }).forEach(([k, v]) => v && setPref(k, v)); if (size) setPref('size', [10, 20].includes(size) ? size : pref('size')); startRound(); }, 'main'), button('Zur Startseite', () => { goOn = false; if (!mid) done(); go('home', null, { replace: true }); }, 'quiet'))));
-  el.leave = () => line?.stop();
+      h('div', { class: 'recap-end' }, all.length > 0 && save, mid ? button('Weiterspielen', resume, 'main') : button('Noch eine Runde', again, 'main'), button('Zur Startseite', () => { goOn = false; if (!mid) done(); go('home', null, { replace: true }); }, 'quiet'))));
+  const recapView = { name: roundName(round), longest: r.longest, streak, values, bars, cards: years ? sorted.slice(-60).map((x) => [x.id, splitTitle(x.song.title).base, x.song.artists.slice(0, 2), x.year]) : [] };
+  const off = round.party ? useStage(round, { view: () => ({ phase: mid ? 'interim' : 'recap', recap: recapView }), act: (what) => { if (!el.isConnected) return; if (what === 'back' && mid) resume(); else if (what === 'again' && !mid) again(null, true); } }) : () => {};
+  el.leave = () => { off(); line?.stop(); };
   return el;
 };

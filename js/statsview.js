@@ -3,7 +3,7 @@ import { S, bestOf, comesFrom, nameOf, on, readStats } from './state.js';
 import { button, h, icon, put, segmented, tick, withLimit } from './ui.js';
 import { go, screen } from './nav.js';
 import { page, plural } from './lists.js';
-import { decadeBars, fact, facts } from './play.js';
+import { decadeBars, fact, facts } from './bits.js';
 import { decadeName } from './pool.js';
 import { heartCount, loadHearts } from './heart.js';
 import { FEW, one, percent, span, summary } from './stats.js';

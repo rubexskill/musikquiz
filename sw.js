@@ -3,8 +3,8 @@
 // So hieß die App bis Version 4. Der Name bleibt, damit alte Zwischenspeicher aufgeräumt werden.
 importScripts('version.js');
 const CACHE = `jahrgang-v${self.APP_VERSION}.${self.APP_BUILD ?? 0}`;
-const FILES = ['./', 'version.js', 'manifest.webmanifest', 'css/app.css', 'css/cards.css', 'css/play.css', 'fonts/jost.woff2', 'fonts/jost-ext.woff2', 'fonts/jost-italic.woff2', 'icons/icon-180.png', 'icons/icon-192.png',
-  ...['app', 'card', 'deck', 'detail', 'dial', 'errors', 'fx', 'game', 'heart', 'hitdata', 'hits', 'hunt', 'line', 'link', 'lists', 'lyrics', 'nav', 'picture', 'play', 'player', 'pool', 'qr', 'setup', 'spotify', 'state', 'stats', 'statsview', 'store', 'text', 'ui', 'years'].map((f) => `js/${f}.js`)];
+const FILES = ['./', 'version.js', 'manifest.webmanifest', 'css/app.css', 'css/cards.css', 'css/play.css', 'css/party.css', 'mit.html', 'fonts/jost.woff2', 'fonts/jost-ext.woff2', 'fonts/jost-italic.woff2', 'icons/icon-180.png', 'icons/icon-192.png',
+  ...['app', 'bar', 'bits', 'card', 'deck', 'detail', 'dial', 'errors', 'fx', 'game', 'guest', 'heart', 'hitdata', 'hits', 'hunt', 'line', 'link', 'lists', 'lobby', 'lyrics', 'nav', 'party', 'picture', 'play', 'player', 'pool', 'qr', 'remote', 'setup', 'spotify', 'state', 'stats', 'statsview', 'store', 'text', 'ui', 'years'].map((f) => `js/${f}.js`)];
 
 const fill = async () => {
   const c = await caches.open(CACHE);
@@ -26,7 +26,8 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || !u.href.startsWith(self.registration.scope)) return;
-  const key = e.request.mode === 'navigate' ? self.registration.scope : u.origin + u.pathname;
+  // Die Seite für die Handys (mit.html) ist eine eigene Seite, alles andere ist die App.
+  const guest = /\/mit(\.html)?$/.test(u.pathname), key = e.request.mode !== 'navigate' ? u.origin + u.pathname : self.registration.scope + (guest ? 'mit.html' : '');
   e.respondWith((async () => {
     const hit = await (await caches.open(CACHE)).match(key);
     return hit ?? fetch(e.request);

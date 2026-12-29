@@ -27,6 +27,21 @@ Version 10 kommt in Teilen. Fertige Punkte sind sofort live, die Liste hier wäc
 
 - **Ehrlich:** Die drei Vermittler sind kostenlose Dienste zum Ausprobieren. Niemand garantiert, dass sie immer laufen. Deshalb sind es drei. Von hier aus konnte ich nur shiftr.io echt testen, hin und zurück in etwa 0,25 Sekunden. Die beiden anderen sind von meinem Testrechner aus gesperrt und nur nachgebaut getestet.
 
+**2. Ein Handy als Fernbedienung**
+
+- Auf der Startseite gibt es neben „Runde starten“ den Knopf **„Mit Handys“**. Dort „Ein Handy für alle“ wählen, dann erscheint der QR-Code groß auf dem Beamer.
+- Das Handy scannt ihn mit der Kamera und ist verbunden. Kein Spotify, keine App, kein Konto.
+- Auf dem Handy liegen dieselben Bausteine wie auf dem iPad: Jahresrad, Hinweise, Aufdecken, die ganze Player-Leiste, Weiter, Herz, „gewusst“ und Zwischenstand. Auch „Titel & Künstler“ mit vier Antworten geht so. Das iPad lässt sich weiter ganz normal bedienen, beide bleiben gleich.
+- Am Beamer sieht alles aus wie bisher, nur sind Jahr, Ergebnis, Titel, Karten und Lyrics größer. Das gilt für das iPad im Querformat.
+- In einer laufenden Runde: X antippen, „Mit Handys spielen“. Das Handy-Symbol oben links zeigt den QR-Code jederzeit noch einmal, zum Beispiel wenn ein Akku leer ist.
+- Reißt die Verbindung ab, verbindet sich alles von selbst neu, und der letzte Tipp kommt nach. Nach einer Pause geht es ohne neuen QR-Code weiter.
+
+**Bitte prüfen:**
+
+1. iPad an den Beamer, Runde mit einem Handy spielen. Ist alles von hinten gut lesbar?
+2. Reagiert das Handy schnell genug, auch im Mobilfunk statt im WLAN?
+3. Handy kurz sperren und wieder öffnen: Ist es nach ein paar Sekunden wieder verbunden?
+
 ## Neu in Version 9: Spielstände, Fortschritt, bekannte Hits
 
 ![Offene Runden, bekannte Hits, Prozent im Spiel und das iPhone](docs/design/9-neu.jpg)

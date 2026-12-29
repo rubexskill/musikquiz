@@ -20,7 +20,10 @@ Ein ruhiges Musik-Ratespiel mit den eigenen Spotify-Playlists, für ein iPad ode
 | `js/pool.js`, `js/game.js` | Doppelte entfernen, Mischen (erst Hits oder eigene, dann Playlist, dann Jahrzehnt, dann Song), Serie, Rückblick |
 | `js/hitdata.js`, `js/hits.js`, `js/hunt.js` | Bekannte Hits je Jahrzehnt: Listen mit Quellen, Auswahl der richtigen Aufnahme, Suche bei Spotify |
 | `js/stats.js`, `js/statsview.js` | Spielzeit und Statistik: Rechnung und Ansicht |
-| `js/link.js`, `js/qr.js` | Party-Modus: verschlüsselte Verbindung über öffentliche Vermittler, QR-Code |
+| `mit.html`, `js/guest.js`, `js/remote.js` | Party-Modus, Seite für die Handys: Verbindung halten, Fernbedienung |
+| `js/party.js`, `js/lobby.js` | Party-Modus auf dem iPad: Handys, Stand verschicken, Einladung |
+| `js/link.js`, `js/qr.js` | Verschlüsselte Verbindung über öffentliche Vermittler, QR-Code |
+| `js/bar.js`, `js/bits.js` | Player-Leiste und kleine Bausteine, die iPad und Handy gemeinsam benutzen |
 | `js/state.js`, `js/store.js` | Alles, was gespeichert bleibt, auch die offenen Runden |
 | `js/play.js`, `js/lists.js`, `js/setup.js` | Bildschirme |
 | `sw.js` | Offline-Start und Updates. Neue Dateien dort in `FILES` eintragen. |
