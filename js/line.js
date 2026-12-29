@@ -29,7 +29,7 @@ export const cardLine = ({ onTap, onLost, max = 210, all: fitAll = false, peek =
 
   const measure = () => {
     if (peek) el.style.height = ''; W = el.clientWidth; H = el.clientHeight; el.classList.toggle('tiny', H < TOP + 76); if (!W || !H) return false;
-    s = Math.floor(clamp(H - TOP - HANG - (H < 130 ? 16 : 30), 52, max));
+    s = Math.floor(clamp(H - TOP - HANG - (fitAll ? (H < 130 ? 22 : 58) : H < 130 ? 16 : 30), 52, max)); // auf der Startseite bleibt unter den Karten Luft bis zum Namen
     if (fitAll) { const each = Math.floor((W - 2 * EDGE) / (nodes.length * 1.13)); s = Math.min(s, each >= 72 ? each : Math.floor(W / 3.44)); } // alle auf einen Blick, sonst drei ganze Karten
     // Im Rückblick passen alle hin, oder die letzte Karte ist angeschnitten: So sieht man, dass es weitergeht.
     if (peek && nodes.length) { const room = W - EDGE, each = Math.floor((room - EDGE) / (nodes.length * 1.13)); if (each >= 140) s = Math.min(s, each); else if (nodes.length * s * 1.13 > room) s = Math.max(52, Math.floor(room / ((Math.ceil(room / (s * 1.13) - 0.5) + 0.5) * 1.13))); }
@@ -57,6 +57,7 @@ export const cardLine = ({ onTap, onLost, max = 210, all: fitAll = false, peek =
   };
 
   const draw = () => {
+    if (!W) return;
     for (const c of nodes) {
       const sx = c.x - scroll, off = sx < -s || sx > W + s;
       if (off !== c.off) { c.off = off; c.el.style.visibility = off ? 'hidden' : ''; }
@@ -66,8 +67,9 @@ export const cardLine = ({ onTap, onLost, max = 210, all: fitAll = false, peek =
     let d = ''; for (let i = 0; i <= 28; i++) { const x = (i / 28) * W; d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${height(x).toFixed(2)}`; }
     cord.setAttribute('d', d);
     if (mark && !tip.hidden) {
-      tip.style.transform = `translate3d(${tipX.toFixed(1)}px,${(height(tipX - scroll) - 31).toFixed(2)}px,0) translateX(-50%)`;
-      const goal = nodes.find((c) => c.item.id === mark.id);
+      // Liegt der Tipp außerhalb des Bildes, bleibt das Schild am Rand stehen, statt abgeschnitten zu sein. Weiter als bis zur neuen Karte wandert es nie.
+      const goal = nodes.find((c) => c.item.id === mark.id), gx = goal ? goal.to : tipX, at = clamp(tipX, Math.min(scroll + 52, Math.max(gx, 52)), Math.max(scroll + W - 52, Math.min(gx, wide - 52)));
+      tip.style.transform = `translate3d(${at.toFixed(1)}px,${(height(at - scroll) - 31).toFixed(2)}px,0) translateX(-50%)`;
       if (goal && !goal.away) { const a = tipX - scroll, b = goal.x - scroll; let p = ''; for (let i = 0; i <= 14; i++) { const x = a + ((b - a) * i) / 14; p += `${i ? 'L' : 'M'}${x.toFixed(1)} ${height(x).toFixed(2)}`; } span.setAttribute('d', p); } else span.setAttribute('d', '');
     }
   };
@@ -118,7 +120,8 @@ export const cardLine = ({ onTap, onLost, max = 210, all: fitAll = false, peek =
 
   // Vor dem Flug: Die fliegende Karte liegt schon genau über der Karte in der Mitte, die neue Karte hängt unsichtbar an der
   // Schnur. Beim Abflug muss der Browser dann nichts Neues mehr zeichnen, nur noch bewegen.
-  const FAINT = '.004'; let kit = null;
+  const FAINT = '.001'; // wird gezeichnet, ändert aber kein einziges Pixel
+  let kit = null;
   const veil = (e, on) => { e.style.opacity = on ? FAINT : ''; e.style.pointerEvents = on ? 'none' : ''; };
   const flyer = (item, size) => { const f = h('div', { class: 'fly', 'aria-hidden': 'true' }, card(item.song, item.year)); f.style.width = `${size}px`; return f; };
   const unprepare = (lost) => { if (!kit) return; const k = kit; kit = null; k.fly.remove(); if (!nodes.includes(k.c)) k.c.el.remove(); if (lost) onLost?.(); };
@@ -162,7 +165,11 @@ export const cardLine = ({ onTap, onLost, max = 210, all: fitAll = false, peek =
     flight(performance.now()); wake();
   });
 
-  const ro = new ResizeObserver(() => requestAnimationFrame(() => { if (!gone && measure()) { unprepare(true); flight?.(Infinity); arrange(true); const n = nodes.find((c) => c.item.id === eye); if (n) center(n, false); } })); ro.observe(el);
+  const refit = () => { if (gone || !measure()) return; unprepare(true); flight?.(Infinity); arrange(true); const n = nodes.find((c) => c.item.id === eye); if (n) center(n, false); draw(); };
+  const ro = new ResizeObserver(() => requestAnimationFrame(refit)); ro.observe(el);
+  // Sobald der Bildschirm steht, gleich richtig zeichnen: Sonst liegen im ersten Bild alle Karten übereinander links außen.
+  const placed = () => { if (!gone && !el.isConnected) return; removeEventListener('bildschirm', placed); if (!s) refit(); };
+  addEventListener('bildschirm', placed);
   return {
     el, add, prepare, unprepare,
     set: (items, focus) => { set(items); eye = focus ?? null; const c = focus && nodes.find((x) => x.item.id === focus); c?.el.classList.add('new'); if (measure()) { arrange(true); if (c) center(c, false); } },
@@ -171,6 +178,6 @@ export const cardLine = ({ onTap, onLost, max = 210, all: fitAll = false, peek =
     guess: (m) => { mark = m; placeTip(); wake(); },
     calmDown: () => { unprepare(); flight?.(Infinity); mark = null; placeTip(); nodes.forEach((c) => c.el.classList.remove('new')); wake(); },
     get size() { return s; },
-    stop: () => { gone = true; ro.disconnect(); cancelAnimationFrame(run); run = 1; unprepare(); flight?.(Infinity); flight = null; },
+    stop: () => { gone = true; ro.disconnect(); removeEventListener('bildschirm', placed); cancelAnimationFrame(run); run = 1; unprepare(); flight?.(Infinity); flight = null; },
   };
 };

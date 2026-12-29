@@ -18,7 +18,7 @@
 .fly { position: fixed; z-index: 8; left: 0; top: 0; transform-origin: 50% 50%; will-change: transform, opacity; pointer-events: none; }
 
 /* Wird einmal unsichtbar gezeichnet, siehe warmUp in play.js. */
-.warm { position: fixed; inset: 0; z-index: -1; opacity: .004; pointer-events: none; overflow: hidden; contain: strict; } .warm .screen { animation: none; }
+.warm { position: fixed; inset: 0; z-index: -1; opacity: .001; pointer-events: none; overflow: hidden; contain: strict; } .warm .screen { animation: none; }
 /* ---- Runde: Aufteilung ---- */
 .play { display: grid; grid-template: "bar" auto "stage" minmax(0, 1fr) "deck" auto "side" auto / minmax(0, 1fr); row-gap: 10px; overflow: hidden; padding-bottom: calc(max(var(--sab), 14px) + 6px); }
 .play > .bar { grid-area: bar; } .stage, .play > .rope, .play > .lyrics { grid-area: stage; } .play > .deck { grid-area: deck; margin: 0 var(--side); } .panels { grid-area: side; }

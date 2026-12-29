@@ -107,3 +107,18 @@ test('Sehr schnell gestartet: Das unsichtbare Aufwärmen hört sofort auf und st
   await ready(page, world); await page.reload(); await page.evaluate(() => { window.most = 0; new MutationObserver(() => { if (document.querySelector('#app .play')) window.most = Math.max(window.most, document.querySelectorAll('.warm').length); }).observe(document.body, { childList: true, subtree: true }); });
   await page.locator('.warm').waitFor({ state: 'attached', timeout: 4000 }).catch(() => {}); await page.getByRole('button', { name: 'Runde starten' }).evaluate((b) => b.click()); await tap(page, 'Verstanden, los'); await page.locator('.play.playing').waitFor(); await page.waitForTimeout(1200); expect(await page.evaluate(() => window.most)).toBe(0);
 });
+const PNG = require('./png.cjs');
+test('Startseite: Schon im ersten Bild hängen die Karten verteilt, nicht übereinander am Rand', async ({ page, world }) => {
+  await ready(page, world); await page.evaluate(() => { window.first = []; new MutationObserver(() => { const l = document.querySelectorAll('#app .home .peg'); if (l.length) requestAnimationFrame(() => setTimeout(() => window.first.push(new Set([...l].map((e) => Math.round(e.getBoundingClientRect().left))).size))); }).observe(document.getElementById('app'), { childList: true }); });
+  await tap(page, 'Einstellungen'); await tap(page, 'Zurück'); await page.locator('.home').waitFor(); await page.waitForTimeout(500); expect((await page.evaluate(() => window.first))[0]).toBe(8);
+});
+test('Unsichtbar Vorgezeichnetes ist wirklich unsichtbar: Kein Bildpunkt ändert sich', async ({ page, world }) => {
+  await ready(page, world); await page.waitForTimeout(2500); const spots = [...Array(60)].map((_, i) => [12 + (i % 6) * 20, 330 + Math.floor(i / 6) * 60]), look = async () => { const p = PNG(await page.screenshot({ scale: 'css' })); return spots.filter(([, y]) => y < p.h).map(([x, y]) => p.at(x, y).join()); };
+  const a = await look(); await page.evaluate(() => { const w = document.createElement('div'); w.className = 'warm'; w.innerHTML = '<div style="position:absolute;inset:0;background:#fff"></div>'; document.body.append(w); }); await page.waitForTimeout(200); expect(await look()).toEqual(a);
+  expect(await page.evaluate(async () => (await (await fetch('js/line.js')).text()).match(/FAINT = '([.\d]+)'/)[1])).toBe('.001');
+});
+for (const size of ['gross', 'klein', 'halb', 'pad']) test(`Schild „Tipp“ ist nie abgeschnitten, der Name nie an den Karten (${size})`, async ({ page, world }) => {
+  const { SIZES } = require('./mock.cjs'); await page.setViewportSize(SIZES[size].viewport); await ready(page, world); await page.getByRole('radio', { name: /Titel & Künstler/ }).tap(); await page.waitForTimeout(900);
+  const room = await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.brand h1')); return r.getBoundingClientRect().top + 8 - Math.max(0, ...[...document.querySelectorAll('.home .rope:not(.tiny) .peg')].map((e) => e.getBoundingClientRect().bottom)); }); expect(room, 'Luft zwischen Karten und Name').toBeGreaterThan(14);
+  await page.getByRole('radio', { name: /Jahr raten/ }).tap(); await begin(page); await running(page); for (let i = 0; i < 4; i++) { const s = await current(page); await guess(page, s.orig < 1990 ? 2024 : 1955); await tap(page, 'Aufdecken'); await page.locator('.play.hung').waitFor(); await page.waitForTimeout(1900); const b = await page.locator('.rope-tip').boundingBox(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize().width); await tap(page, 'Weiter'); }
+});
