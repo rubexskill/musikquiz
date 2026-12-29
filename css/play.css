@@ -6,7 +6,8 @@
 /* Im Rückblick scrollt auch die Seite: senkrecht wischen geht dort auch auf der Schnur. */
 .recap .rope-scroll { touch-action: pan-x pan-y; overscroll-behavior-y: auto; }
 .rope-strip { position: relative; height: 100%; min-width: 100%; }
-.peg { position: absolute; left: 0; top: 0; width: var(--s); padding-top: 7px; transform-origin: 50% 0; will-change: transform; }
+.rope-wide { position: absolute; left: 0; top: 0; height: 1px; pointer-events: none; }
+.peg { position: absolute; left: 0; top: 0; width: var(--s); padding-top: 7px; transform-origin: 50% 0; will-change: transform, opacity; }
 .pin { position: absolute; z-index: 1; left: 50%; top: -8px; width: calc(var(--s) * .055); height: calc(9px + var(--s) * .085); margin-left: calc(var(--s) * -.029); border-radius: 3px; background: linear-gradient(90deg, #e8cd97, #c7a368); box-shadow: 0 2px 4px #0006; } .pin::after { content: ""; position: absolute; left: 0; right: 0; top: 44%; height: 2px; background: #0003; }
 .peg .c-in { grid-template-rows: 29cqw minmax(0, 1fr) 24cqw; padding-top: 7cqw; }
 .peg.new .c-in { box-shadow: 0 0 0 3px var(--lamp), 0 3cqw 9cqw -4cqw #000b; }
@@ -14,7 +15,7 @@
 .rope.tiny { visibility: hidden; }
 .rope.empty::after { content: "Hier hängen gleich eure Karten"; position: absolute; left: 0; right: 0; top: 50%; text-align: center; color: #6f8784; font-size: 18px; }
 .deko .c-year { font-size: 33cqw; margin: 0; } .deko .c-in { grid-template: 1fr / 1fr; padding: 8cqw 0 0; } .deko .d2000 .c-year, .deko .d2010 .c-year, .deko .d2020 .c-year { font-size: 25cqw; }
-.fly { position: fixed; z-index: 8; left: 0; top: 0; transform-origin: 50% 50%; will-change: transform; pointer-events: none; }
+.fly { position: fixed; z-index: 8; left: 0; top: 0; transform-origin: 50% 50%; will-change: transform, opacity; pointer-events: none; }
 
 /* Wird einmal unsichtbar gezeichnet, siehe warmUp in play.js. */
 .warm { position: fixed; inset: 0; z-index: -1; opacity: .004; pointer-events: none; overflow: hidden; contain: strict; } .warm .screen { animation: none; }
@@ -36,7 +37,9 @@
 /* Ohne eigenen Platz (iPhone) erscheint die Schnur dort, wo vorher die Platte war. */
 .play > .rope, .play > .lyrics { position: relative; z-index: 1; }
 .play > .rope { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; } .hung > .rope { opacity: 1; visibility: visible; transition: opacity .3s; }
-.m-year.hung .flip { transform: none; transition: none; } .m-year.hung .front { visibility: hidden; } .m-year.hung .behind { visibility: hidden; transition: none; } .m-year.hung .disc { opacity: 0; } .m-year.hung .status { display: none; }
+/* „rest“: Die fliegende Karte liegt schon deckungsgleich obenauf, darunter dreht sich ungesehen die Platte zurück. Das passiert in der
+   ruhigen Lesepause. Beim Abflug selbst würde es neu gezeichnet werden müssen und ruckeln. */
+.m-year.rest .flip { transform: none; transition: none; } .m-year.rest .front { visibility: visible; transition: none; pointer-events: none; } .m-year.hung .front { pointer-events: auto; } .m-year.rest .behind { visibility: hidden; transition: none; } .m-year.hung .front { visibility: hidden; } .m-year.hung .behind { visibility: hidden; transition: none; } .m-year.hung .disc { opacity: 0; } .m-year.hung .status { display: none; }
 .play > .lyrics { opacity: 0; visibility: hidden; } .hung > .lyrics { opacity: 1; visibility: visible; transition: opacity .45s .1s; } .m-title.hung .stage { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; } .m-title.flown .stage { transition: none; }
 
 .panels { position: relative; --pad: var(--side); display: grid; grid-template-columns: minmax(0, 1fr); padding: 0 var(--side); min-height: 0; } .panel { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); align-content: end; min-width: 0; transition: opacity .24s, transform .34s var(--ease), visibility 0s .34s; }

@@ -85,6 +85,26 @@ test.describe('iPad als Home-Bildschirm-App', () => {
     await page.goto(APP); await page.getByLabel('Client ID').fill(CLIENT); await page.waitForTimeout(500); expect((await lifted()).move).toMatch(/-/); await page.getByRole('button', { name: 'Mit Spotify verbinden' }).tap(); await page.getByText('Jetzt eine Playlist dazu').waitFor();
     await tap(page, 'Playlist hinzufügen'); await page.getByLabel('Playlist-Links').fill(LINK); await page.waitForTimeout(500); expect((await lifted()).kb).not.toBe('0px'); await tap(page, 'Hinzufügen'); await page.locator('.ok').waitFor(); await page.waitForTimeout(600); expect((await lifted()).kb).toBe('0px'); expect(world.count(/^GET \/playlists\/[^/]+\/items/)).toBe(1);
   });
+  test('Abflug ohne Hänger: Alles liegt vorher bereit, beim Abflug wird nur noch bewegt', async ({ page, world }) => {
+    test.setTimeout(60000); await ready(page, world); await begin(page); await running(page); await tap(page, 'Aufdecken'); await page.locator('.play.hung').waitFor(); await page.waitForTimeout(1300); await tap(page, 'Weiter'); await running(page);
+    // Mitschreiben, was sich beim Abflug am Aufbau ändert. Früher: Karte dreht sich zurück und die Schnurfläche wird breiter, beides zeichnet alle Karten neu (78 ms).
+    await page.evaluate(() => { const at = (e) => { const r = e?.getBoundingClientRect(); return r && [r.left, r.top, r.width].map(Math.round); }, look = () => ({ fly: at(document.querySelector('.fly .card')), mid: at(document.querySelector('.behind .card')), turn: getComputedStyle(document.querySelector('.flip')).transform, strip: document.querySelector('.rope-strip').offsetWidth, pegs: document.querySelectorAll('.peg').length }); window.log = {};
+      new MutationObserver(() => { const c = document.querySelector('.play').classList; if (c.contains('rest') && !c.contains('hung')) window.log.before ??= look(); if (c.contains('hung')) window.log.start ??= look(); }).observe(document.querySelector('.play'), { attributes: true, attributeFilter: ['class'] }); });
+    await tap(page, 'Aufdecken'); await page.locator('.play.hung').waitFor(); const { before, start } = await page.evaluate(() => window.log); expect(before, 'liegt schon vor dem Abflug bereit').toBeTruthy();
+    before.fly.forEach((v, i) => expect(Math.abs(v - before.mid[i]), 'genau über der Karte in der Mitte').toBeLessThanOrEqual(1)); expect(start.turn).toBe('none'); expect(start.turn).toBe(before.turn); expect(start.strip).toBe(before.strip); expect(before.pegs).toBe(2); expect(start.pegs).toBe(2);
+    await expect(page.locator('.fly')).toHaveCount(0, { timeout: 4000 }); await expect(page.locator('.peg.new')).toHaveCSS('opacity', '1');
+  });
+  test('Mitten im Aufdecken: Weiter, Drehen, App-Wechsel und Verlassen hinterlassen nichts', async ({ page, world }) => {
+    test.setTimeout(60000); await ready(page, world); await begin(page); await running(page); const clean = async (n, where) => { await expect(page.locator('.fly'), where).toHaveCount(0); await expect(page.locator('.peg'), where).toHaveCount(n); };
+    // Weiter, bevor die Karte losfliegt: Sie hängt trotzdem beim nächsten Mal an der Schnur.
+    for (const wait of [200, 1300]) { await tap(page, 'Aufdecken'); await page.waitForTimeout(wait); await tap(page, 'Weiter'); await running(page); await expect(page.locator('.fly')).toHaveCount(0); expect(await page.evaluate(() => getComputedStyle(document.querySelector('.play .front')).visibility)).toBe('visible'); }
+    // Gerät drehen, während die Karte bereitliegt.
+    await tap(page, 'Aufdecken'); await page.waitForTimeout(1250); await page.setViewportSize({ width: 1024, height: 1366 }); await page.locator('.play.hung').waitFor(); await page.waitForTimeout(1300); await clean(3, 'gedreht'); await page.setViewportSize({ width: 1366, height: 1024 }); await page.waitForTimeout(400); await tap(page, 'Weiter');
+    // Zu Spotify wechseln und zurück, mitten im Aufdecken.
+    await tap(page, 'Aufdecken'); await page.waitForTimeout(1200); await page.evaluate(() => window.__app('hidden')); await page.waitForTimeout(1500); await page.evaluate(() => window.__app('visible')); await page.locator('.play.hung').waitFor(); await page.waitForTimeout(1300); await clean(4, 'App-Wechsel'); await tap(page, 'Weiter');
+    await tap(page, 'Aufdecken'); await page.waitForTimeout(1250); await tap(page, 'Runde verlassen'); await tap(page, 'Pause machen, Stand bleibt'); await page.locator('.home').waitFor(); await page.waitForTimeout(1500); await expect(page.locator('.fly')).toHaveCount(0); await expect(page.locator('.confetti')).toHaveCount(0);
+    await tap(page, 'Weiterspielen'); await expect(page.locator('.play.hung')).toBeVisible(); await clean(5, 'zurück');
+  });
   // So verhält sich iPadOS: Es meldet die Höhe um die Statusleiste zu klein. Unten bleibt ein Streifen, in dem nur die Farbe von html zu sehen ist.
   const short = (page, by = 32) => page.addInitScript((n) => { const real = Object.getOwnPropertyDescriptor(window, 'innerHeight').get; Object.defineProperty(window, 'innerHeight', { get: () => real.call(window) - n }); }, by);
   test('Unten: kein Streifen, und die Versionsnummer ist ganz zu sehen', async ({ page, world }) => {

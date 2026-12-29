@@ -70,7 +70,7 @@ screen('play', () => {
   checkYears(sel); loadHearts();
 
   let song = round.cur ? findSong(round.cur.k, round.cur.id) : null;
-  let asleep = false, timer = 0, lastCheck = 0, wake = null, hang = 0;
+  let asleep = false, timer = 0, lastCheck = 0, wake = null, hang = 0, ready1 = 0;
   const now = new Date().getFullYear(), end = lastYear(sel);
   const lo = sel.from > 1950 ? sel.from : Math.min(1950, decadeOf(sel.from) || 1950), from = Math.max(1950, lo);
   const middle = Math.round((Math.max(from, 1960) + Math.min(now, end)) / 2);
@@ -102,7 +102,7 @@ screen('play', () => {
     }
     arm();
   } });
-  const line = years ? cardLine({ onTap: (it) => openCard(it) }) : null;
+  const line = years ? cardLine({ onTap: (it) => openCard(it), onLost: () => settle(false) }) : null;
   const lyrics = years ? null : lyricsView({ where: () => deck.where(), isPlaying: () => deck.playing, seek: (ms) => { deck.seekTo(ms); if (!deck.playing) deck.toggle(); } });
   const el = h('div', { class: `play ${years ? 'm-year' : 'm-title'} ${choose ? 'choose' : ''}` },
     h('header', { class: 'bar' }, iconButton('close', 'Runde verlassen', () => leaveSheet()), count, streak),
@@ -143,7 +143,9 @@ screen('play', () => {
 
   // ---- Ablauf ----
   const nextSong = () => {
-    round.cur = null; song = null; clearTimeout(hang); line?.calmDown(); lyrics?.clear(); el.classList.remove('hung', 'flown'); deck.load(null);
+    round.cur = null; song = null; clearTimeout(hang); clearTimeout(ready1); line?.calmDown(); lyrics?.clear();
+    if (el.classList.contains('hung')) { el.classList.add('rest'); void disc.offsetWidth; } // sonst dreht sich die alte Karte sichtbar zurück
+    el.classList.remove('hung', 'flown', 'rest', 'open'); deck.load(null);
     const c = candidates(sel, { unchecked: round.unchecked || !years, mode: round.mode });
     let pool = c.fresh;
     if (!pool.length && c.open && !round.unchecked && years) return waitForYears();
@@ -211,21 +213,23 @@ screen('play', () => {
     if (!song || round.phase !== 'play') return;
     round.phase = 'reveal'; if (years) round.cur.guess = wheel.value; round.cur.until = 0; round.cur.left = null;
     clearTimeout(timer); ring.hidden = true; hideNotice(); saveRound(); remember(false); glide(paint);
-    if (years && diffOf(round.cur.guess, yearOf(song).year) === 0) setTimeout(() => { if (round.phase === 'reveal') { tick(); confetti(stage, ['var(--dec)', 'var(--lamp)', '#fff']); } }, calm() ? 0 : 480);
+    if (years && diffOf(round.cur.guess, yearOf(song).year) === 0) setTimeout(() => { if (round.phase === 'reveal') { tick(); confetti(stage, [getComputedStyle(el).getPropertyValue('--dec'), 'var(--lamp)', '#fff']); } }, calm() ? 0 : 480);
     // Erst in Ruhe lesen, dann ordnet sich die Karte ein.
+    if (years && !calm()) { const c = round.cur; ready1 = setTimeout(() => { if (round.cur === c && round.phase === 'reveal') prepare(); }, 1000); }
     hang = setTimeout(() => settle(true), calm() ? 0 : years ? 1900 : 1500);
   };
   const cards = () => { const list = cardsOf(round); if (round.phase === 'reveal' && song) list.push({ id: song.id, item: round.cur, song, year: yearOf(song).year }); return list; };
+  const prepare = () => { if (line.prepare(cards().at(-1), big.firstElementChild?.getBoundingClientRect())) el.classList.add('rest'); };
   // Die Karte verlässt die Mitte: an die Schnur (Jahr) oder zur Seite, damit die Lyrics Platz haben (Titel).
   const settle = (fly) => {
-    clearTimeout(hang); if (round.phase !== 'reveal' || !song) return;
+    clearTimeout(hang); clearTimeout(ready1); if (round.phase !== 'reveal' || !song) return;
     const box = big.firstElementChild?.getBoundingClientRect();
     if (years) {
       const c = round.cur, y = yearOf(song).year;
       line.guess(c.guess != null && c.guess !== y ? { guess: c.guess, id: song.id } : null);
       if (fly) line.add(cards(), song.id, box?.width ? box : null); else line.set(cards(), song.id);
     }
-    el.classList.add('hung'); if (!fly) el.classList.add('flown');
+    el.classList.add('hung', 'rest'); if (!fly) el.classList.add('flown');
   };
   const openCard = (it) => songSheet(it.song, { note: resultOf(it.item, it.year), from: it.item.from ?? 0, onYear: () => { if (years) line.update(cards(), song?.id); if (round.phase === 'reveal') { paintAnswer(); paintStreak(); } } });
   const next = () => {
@@ -304,7 +308,7 @@ screen('play', () => {
     const c = round.cur, y = yearOf(song), { base, extra } = splitTitle(song.title);
     el.classList.remove(...[...el.classList].filter((x) => /^d\d{4}$/.test(x))); el.classList.add(decadeClass(y.year));
     put(big, card(song, y.year, { kind: years ? 'year' : 'title' }));
-    const fix = () => yearSheet(song, () => { if (el.classList.contains('hung')) line.update(cards(), song.id); line.guess(c.guess != null && c.guess !== yearOf(song).year ? { guess: c.guess, id: song.id } : null); paintAnswer(); paintStreak(); });
+    const fix = () => yearSheet(song, () => { if (el.classList.contains('hung')) line.update(cards(), song.id); else if (el.classList.contains('rest')) prepare(); line.guess(c.guess != null && c.guess !== yearOf(song).year ? { guess: c.guess, id: song.id } : null); paintAnswer(); paintStreak(); });
     const d = diffOf(c.guess, y.year);
     put(answer,
       years && h('div', { class: `verdict ${d === 0 ? 'exact' : ''}` }, h('b', {}, verdict(d)), c.guess != null && d !== 0 && h('span', {}, `Euer Tipp: ${c.guess}`)),
@@ -356,7 +360,7 @@ screen('play', () => {
   keepScreenOn();
   el.leave = () => {
     document.removeEventListener('visibilitychange', awake); removeEventListener('pageshow', awake);
-    clearTimeout(timer); clearTimeout(saving); clearTimeout(hang); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); wake?.release?.().catch(() => {});
+    clearTimeout(timer); clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
     if (S.round === round) saveRound();
   };
   return el;

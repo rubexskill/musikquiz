@@ -11,12 +11,15 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const svgEl = (tag, cls) => { const e = document.createElementNS(NS, tag); e.setAttribute('class', cls); return e; };
 
 // items: [{ id, song, year }]
-export const cardLine = ({ onTap, max = 210, all: fitAll = false, peek = false, top: TOP = 34 } = {}) => {
+export const cardLine = ({ onTap, onLost, max = 210, all: fitAll = false, peek = false, top: TOP = 34 } = {}) => {
   const strip = h('div', { class: 'rope-strip' }), box = h('div', { class: 'rope-scroll' }, strip);
   const svg = svgEl('svg', 'rope-cord'), cord = svgEl('path', 'cord'), span = svgEl('path', 'span'); svg.append(cord, span); svg.setAttribute('aria-hidden', 'true');
   const tip = h('span', { class: 'rope-tip', hidden: true });
   const el = h('section', { class: 'rope', 'aria-label': 'Karten nach Jahr' }, svg, box);
-  strip.append(tip);
+  // Die Breite zum Scrollen gibt ein eigener, leerer Streifen vor. Würde sich „strip“ selbst ändern, müsste der Browser alle Karten
+  // neu zeichnen, und zwar genau beim Abflug.
+  const room = h('i', { class: 'rope-wide' });
+  strip.append(tip, room);
 
   let nodes = [], W = 0, H = 0, s = 0, gap = 0, wide = 0, scroll = 0, run = 0, last = 0, still = 0, flight = null, glide = null, mark = null, eye = null, gone = false, lastScroll = 0, lastV = 0;
   // Schwingungen der Schnur: drei Grundformen, dazu der Durchhang, der mit den Karten zunimmt.
@@ -38,7 +41,7 @@ export const cardLine = ({ onTap, max = 210, all: fitAll = false, peek = false, 
   const arrange = (snap) => {
     if (!s && !measure()) return;
     const n = nodes.length, all = n * (s + gap) - gap;
-    wide = Math.max(W, all + 2 * EDGE); strip.style.width = `${wide}px`;
+    wide = Math.max(W, all + 2 * EDGE); room.style.width = `${wide}px`;
     const start = (wide - all) / 2;
     nodes.forEach((c, i) => { c.to = start + i * (s + gap) + s / 2; if (snap || c.x == null) { c.x = c.to; c.v = 0; } });
     sag.to = (8 + Math.min(n, 9) * 1.8) * (H < 130 ? 0.5 : 1); if (snap) { sag.q = sag.to; sag.v = 0; }
@@ -56,7 +59,7 @@ export const cardLine = ({ onTap, max = 210, all: fitAll = false, peek = false, 
   const draw = () => {
     for (const c of nodes) {
       const sx = c.x - scroll, off = sx < -s || sx > W + s;
-      if (off !== c.off) { c.off = off; c.el.style.visibility = off || c.away ? 'hidden' : ''; }
+      if (off !== c.off) { c.off = off; c.el.style.visibility = off ? 'hidden' : ''; }
       if (!off || c.x !== c.px) c.el.style.transform = `translate3d(${(c.x - s / 2).toFixed(2)}px,${height(sx).toFixed(2)}px,0) rotate(${c.a.toFixed(4)}rad)`;
       c.px = c.x;
     }
@@ -113,9 +116,22 @@ export const cardLine = ({ onTap, max = 210, all: fitAll = false, peek = false, 
   };
   const center = (c, smooth) => { const to = clamp(c.to - W / 2, 0, Math.max(0, wide - W)); if (smooth && !calm()) glide = { from: box.scrollLeft, to }; else { glide = null; box.scrollLeft = scroll = to; } };
 
+  // Vor dem Flug: Die fliegende Karte liegt schon genau über der Karte in der Mitte, die neue Karte hängt unsichtbar an der
+  // Schnur. Beim Abflug muss der Browser dann nichts Neues mehr zeichnen, nur noch bewegen.
+  const FAINT = '.004'; let kit = null;
+  const veil = (e, on) => { e.style.opacity = on ? FAINT : ''; e.style.pointerEvents = on ? 'none' : ''; };
+  const flyer = (item, size) => { const f = h('div', { class: 'fly', 'aria-hidden': 'true' }, card(item.song, item.year)); f.style.width = `${size}px`; return f; };
+  const unprepare = (lost) => { if (!kit) return; const k = kit; kit = null; k.fly.remove(); if (!nodes.includes(k.c)) k.c.el.remove(); if (lost) onLost?.(); };
+  const prepare = (item, from) => {
+    unprepare(); if (calm() || !from?.width || (!s && !measure())) return false;
+    const c = make(item), fly = flyer(item, from.width); veil(c.el, true); fly.style.transform = `translate3d(${from.left}px,${from.top}px,0)`;
+    strip.insertBefore(c.el, nodes.find((x) => x.item.year > item.year)?.el ?? null); document.body.append(fly); kit = { c, fly, size: from.width }; return true;
+  };
+
   const set = (items) => {
     flight?.(Infinity);
-    const old = new Map(nodes.map((c) => [c.item.id, c]));
+    const spare = kit?.c, fits = spare && items.some((x) => x.id === spare.item.id && x.year === spare.item.year); if (spare && !fits) unprepare();
+    const old = new Map(nodes.map((c) => [c.item.id, c])); if (fits && !old.has(spare.item.id)) { veil(spare.el, false); old.set(spare.item.id, spare); }
     nodes = items.map((item, n) => { const c = old.get(item.id); old.delete(item.id); const it = { ...item, n }; if (!c || c.item.year !== item.year) { const f = make(it); if (c) { f.x = c.x; f.v = c.v; c.el.remove(); } return f; } c.item = it; return c; });
     old.forEach((c) => c.el.remove()); sort(); el.classList.toggle('empty', !nodes.length);
   };
@@ -127,14 +143,15 @@ export const cardLine = ({ onTap, max = 210, all: fitAll = false, peek = false, 
     const c = nodes.find((x) => x.item.id === id); if (!c || !s) return done();
     c.x = c.to; c.v = 0; center(c, true); c.el.classList.add('new');
     const land = () => {
-      c.away = false; c.el.style.visibility = ''; tick();
+      c.away = false; veil(c.el, false); tick();
       const u = clamp((c.x - scroll) / W, 0.05, 0.95); waves.forEach((m) => { m.v += Math.sin(m.n * Math.PI * u) * (m.n === 1 ? 105 : 60); });
       for (const x of nodes) { const d = (x.x - c.x) / (s + gap); if (x === c) x.va += 1.1; else x.va += Math.sign(d) * 1.5 * Math.exp(-Math.abs(d) * 0.55); }
       wake(); done();
     };
-    if (!from || calm()) { if (calm()) arrange(true); return land(); }
-    c.away = true; c.el.style.visibility = 'hidden';
-    const size = from.width, fly = h('div', { class: 'fly', 'aria-hidden': 'true' }, card(c.item.song, c.item.year)); fly.style.width = `${size}px`; document.body.append(fly);
+    if (!from || calm()) { unprepare(); if (calm()) arrange(true); return land(); }
+    c.away = true; veil(c.el, true);
+    const size = from.width, ready = kit && kit.c === c && Math.abs(kit.size - size) < 0.5 ? kit.fly : null, fly = ready ?? flyer(c.item, size);
+    if (ready) kit = null; else { unprepare(); document.body.append(fly); }
     const sx = from.left + size / 2, sy = from.top + size / 2; const host = el.getBoundingClientRect(); let t0 = null;
     flight = (t) => {
       const p = t === Infinity ? 1 : Math.min(1, (t - (t0 ??= t)) / 880), e = ease(p), arc = Math.sin(Math.PI * p);
@@ -145,15 +162,15 @@ export const cardLine = ({ onTap, max = 210, all: fitAll = false, peek = false, 
     flight(performance.now()); wake();
   });
 
-  const ro = new ResizeObserver(() => requestAnimationFrame(() => { if (!gone && measure()) { flight?.(Infinity); arrange(true); const n = nodes.find((c) => c.item.id === eye); if (n) center(n, false); } })); ro.observe(el);
+  const ro = new ResizeObserver(() => requestAnimationFrame(() => { if (!gone && measure()) { unprepare(true); flight?.(Infinity); arrange(true); const n = nodes.find((c) => c.item.id === eye); if (n) center(n, false); } })); ro.observe(el);
   return {
-    el, add,
+    el, add, prepare, unprepare,
     set: (items, focus) => { set(items); eye = focus ?? null; const c = focus && nodes.find((x) => x.item.id === focus); c?.el.classList.add('new'); if (measure()) { arrange(true); if (c) center(c, false); } },
     // Jahr korrigiert: Die Karte wandert an ihren neuen Platz.
     update: (items, focus) => { set(items); eye = focus ?? null; const c = nodes.find((x) => x.item.id === focus); arrange(calm()); if (c) { c.el.classList.add('new'); center(c, true); } },
     guess: (m) => { mark = m; placeTip(); wake(); },
-    calmDown: () => { flight?.(Infinity); mark = null; placeTip(); nodes.forEach((c) => c.el.classList.remove('new')); wake(); },
+    calmDown: () => { unprepare(); flight?.(Infinity); mark = null; placeTip(); nodes.forEach((c) => c.el.classList.remove('new')); wake(); },
     get size() { return s; },
-    stop: () => { gone = true; ro.disconnect(); cancelAnimationFrame(run); run = 1; flight?.(Infinity); flight = null; },
+    stop: () => { gone = true; ro.disconnect(); cancelAnimationFrame(run); run = 1; unprepare(); flight?.(Infinity); flight = null; },
   };
 };
