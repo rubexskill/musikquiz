@@ -1,7 +1,7 @@
 // Die Runde: hören, raten, aufdecken, einordnen, Rückblick. Zwei Modi: „Jahr raten“ und „Titel & Künstler“.
 import { decadeName, decadeOf, draw } from './pool.js';
 import { asks, choices, diffOf, isOver, keeps, newRound, position, recap, verdict } from './game.js';
-import { S, bestOf, candidates, checkYears, findSong, isJobOf, job, lastYear, markPlayed, on, originOf, pref, saveRound, selName, setPref, setStreak, songsOf, startOver, streakOf, yearNow, yearOf } from './state.js';
+import { S, bestOf, candidates, checkYears, evenOf, findSong, isJobOf, job, lastYear, markPlayed, on, originOf, pref, saveRound, selName, setPref, setStreak, songsOf, startOver, streakOf, yearNow, yearOf } from './state.js';
 import { button, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
 import { back, go, here, screen } from './nav.js';
 import { AppError } from './errors.js';
@@ -77,7 +77,7 @@ screen('play', () => {
   checkYears(sel); loadHearts();
 
   let song = round.cur ? findSong(round.cur.k, round.cur.id) : null;
-  let asleep = false, timer = 0, lastCheck = 0, wake = null, hang = 0, ready1 = 0, settling = 0, since = 0;
+  let asleep = false, looking = false, scout = 0, misses = 0, timer = 0, lastCheck = 0, wake = null, hang = 0, ready1 = 0, settling = 0, since = 0;
   const now = new Date().getFullYear(), end = lastYear(sel);
   const lo = sel.from > 1950 ? sel.from : Math.min(1950, decadeOf(sel.from) || 1950), from = Math.max(1950, lo);
   const middle = Math.round((Math.max(from, 1960) + Math.min(now, end)) / 2);
@@ -100,7 +100,7 @@ screen('play', () => {
   const question = h('div', { class: 'question' });
   const ask = h('section', { class: 'panel ask' }, hints, clues, years ? h('div', { class: 'pick' }, number, wheel.el) : question, !choose && button('Aufdecken', () => reveal(), 'main'));
   const answer = h('section', { class: 'panel answer' });
-  const deck = createDeck({ isMain: true, save: () => saveSoon(), onSkip: () => (round.phase === 'reveal' ? next() : skip()), onFail: (e) => fail(e), onState: (on1, text, fresh) => {
+  const deck = createDeck({ isMain: true, save: () => saveSoon(), onSkip: () => (round.phase === 'reveal' ? next() : skip()), onFail: (e) => fail(e), onHeard: () => { misses = 0; }, onState: (on1, text, fresh) => {
     el.classList.toggle('playing', on1); said = text; say(); lyrics?.follow();
     const c = round.cur;
     if (c && round.phase === 'play' && pref('timer')) {
@@ -144,7 +144,8 @@ screen('play', () => {
   const showNotice = (...kids) => { put(notice, kids); notice.hidden = false; el.classList.add('blocked'); };
   const start = (ms) => { hideNotice(); return deck.begin(ms); };
   const fail = (e) => {
-    if (['device', 'gone', 'restricted'].includes(e.code)) return sleepy(e);
+    if (e.code === 'song' && ++misses < 4) return pass();
+    if (['device', 'gone', 'restricted'].includes(e.code) || (e.code === 'song' && !e.sure)) return sleepy(e.code === 'song' ? new AppError('device') : e);
     cut = e.code === 'offline';
     showNotice(errorCard(e, { retry: () => start(deck.where()), login: () => login(), settings: () => go('settings'), skip: () => skip() }));
   };
@@ -154,7 +155,9 @@ screen('play', () => {
     const known = e.code !== 'device', card1 = errorCard(e, {}), text = known ? [...card1.querySelectorAll('strong, p')] : [h('strong', {}, 'Spotify kurz öffnen, dann zurück'), h('p', {}, 'Tippt dort kurz einen Song an, damit Spotify wach wird. Danach geht es hier von selbst weiter.')];
     showNotice(h('div', { class: 'errcard', role: 'alert' }, text, h('div', { class: 'pair' }, h('a', { class: 'btn small', href: 'spotify:' }, 'Spotify öffnen'),
       e.code === 'gone' ? button(`Auf ${player.thisDevice().replace('dieses', 'diesem')} spielen`, () => { player.forget(); start(deck.where()); }, 'small quiet') : button('Nochmal versuchen', () => start(deck.where()), 'small quiet'))));
-    asleep = true;
+    asleep = true; clearTimeout(scout);
+    // Neben Spotify geöffnet (Split View) oder auf einem anderen Gerät gestartet: Dann wechselt niemand die App, also selbst nachsehen.
+    if (e.none) { let n = 0; const look = async () => { if (!asleep || ++n > 24) return; if (!looking && document.visibilityState === 'visible' && await player.ready()) { if (asleep && round.cur) start(deck.where()); return; } scout = setTimeout(look, 2500); }; scout = setTimeout(look, 2500); }
   };
 
   // ---- Ablauf ----
@@ -167,7 +170,7 @@ screen('play', () => {
     if (!pool.length && c.open && !round.unchecked && years) return waitForYears();
     if (!c.fits.length) return nothing();
     if (!pool.length) { pool = startOver(round.mode, c.fits); toast('Alle Songs waren dran. Ab jetzt wird neu gemischt.'); }
-    const pick = draw(pool, { balance: sel.balance / 100, recent: round.items.slice(-3).map((i) => decadeOf(i.year)) });
+    const pick = draw(pool, { even: evenOf(sel) / 100, balance: sel.balance / 100, recent: round.items.slice(-3).map((i) => decadeOf(i.year)) });
     markPlayed(round.mode, pick.k);
     song = pick.song;
     const len = song.durationMs || 180000, at = pref('start') === 'random' ? Math.round(len * (0.15 + Math.random() * 0.45)) : 0;
@@ -204,7 +207,7 @@ screen('play', () => {
       button('Mit Spotify-Jahren spielen', () => { round.unchecked = true; finish1(); }, 'small quiet'), button('Zurück', () => back(), 'small quiet'))));
     count.textContent = ''; look();
   };
-  const nothing = () => { el.classList.add('waiting'); showNotice(h('div', { class: 'errcard' }, h('strong', {}, 'Kein Song passt'), h('p', {}, sel.from <= 1900 && years ? `Bei keinem Song in „${sel.name}“ ist das Jahr bekannt. Unter „Jahre prüfen“ könnt ihr es eintragen.` : `Im Zeitraum ${sel.from} bis ${end} gibt es in „${sel.name}“ keine Songs.`), button('Auswahl anpassen', () => { saveRound(null); go('library', null, { replace: true }); }, 'small'))); };
+  const nothing = () => { el.classList.add('waiting'); showNotice(h('div', { class: 'errcard' }, h('strong', {}, 'Kein Song passt'), h('p', {}, !songsOf(sel).length ? `Von den Songs in „${sel.name}“ spielt Spotify hier gerade keinen ab.` : sel.from <= 1900 && years ? `Bei keinem Song in „${sel.name}“ ist das Jahr bekannt. Unter „Jahre prüfen“ könnt ihr es eintragen.` : `Im Zeitraum ${sel.from} bis ${end} gibt es in „${sel.name}“ keine Songs.`), button('Auswahl anpassen', () => { saveRound(null); go('library', null, { replace: true }); }, 'small'))); };
 
   const remember = (skipped) => {
     const c = round.cur;
@@ -215,6 +218,12 @@ screen('play', () => {
     toast(`Übersprungen: ${splitTitle(song.title).base} – ${song.artists[0]}`);
     remember(true); round.items.push({ k: song.k, id: song.id, year: yearOf(song).year, skipped: true });
     nextSong();
+  };
+  // Spotify spielt diesen Song hier nicht: still weiter zum nächsten. Er zählt nicht und steht nicht im Rückblick.
+  // Klappt es mehrmals hintereinander nicht, liegt es nicht an den Songs (siehe fail).
+  const pass = () => {
+    toast(`Nicht abspielbar${round.phase === 'play' ? ', übersprungen' : ''}: ${splitTitle(song.title).base} – ${song.artists[0]}`);
+    if (round.phase === 'play') nextSong();
   };
   // Beim Aufdecken wird unten Platz frei. Karte und Leiste gleiten dann an ihren neuen Platz, statt zu springen.
   const glide = (change) => {
@@ -350,7 +359,6 @@ screen('play', () => {
   };
 
   // ---- Zurück aus einer anderen App ----
-  let looking = false;
   const awake = async () => {
     if (document.visibilityState !== 'visible') return;
     keepScreenOn();
@@ -358,12 +366,12 @@ screen('play', () => {
     deck.paint();
     if (asleep) {
       // Spotify braucht nach dem Öffnen einen Moment, bis es sich meldet: ein paar Mal leise nachsehen.
-      if (looking) return; looking = true;
-      for (let i = 0; i < 6 && asleep && here() === 'play' && document.visibilityState === 'visible'; i++) {
+      if (looking) return; looking = true; const head = notice.querySelector('strong'), was = head?.textContent; if (head) head.textContent = 'Spotify wird gesucht …';
+      for (let i = 0; i < 8 && asleep && here() === 'play' && document.visibilityState === 'visible'; i++) {
         if (await player.ready()) { looking = false; if (asleep && round.cur === c) start(deck.where()); return; }
         await new Promise((r) => setTimeout(r, 1200));
       }
-      looking = false; return;
+      looking = false; if (head) head.textContent = was; return;
     }
     if (c.until && Date.now() >= c.until) return timeUp();
     lyrics?.follow(false);
@@ -381,7 +389,7 @@ screen('play', () => {
   el.leave = () => {
     const playing = deck.playing;
     document.removeEventListener('visibilitychange', awake); removeEventListener('pageshow', awake);
-    clearTimeout(timer); clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); clearTimeout(settling); removeEventListener('online', online); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
+    clearTimeout(timer); clearTimeout(scout); asleep = false; clearTimeout(saving); clearTimeout(hang); clearTimeout(ready1); clearTimeout(settling); removeEventListener('online', online); offYears(); waiting?.(); wheel && wheel.stop(); line?.stop(); lyrics?.stop(); deck.end(); document.querySelectorAll('.confetti').forEach((x) => x.remove()); wake?.release?.().catch(() => {});
     if (S.round === round) saveRound();
     // Auch beim Zurückwischen: Musik anhalten und Spotify so hinterlassen, wie es war.
     if (!round.done && S.round === round) (playing ? player.finish : player.release)().catch(() => {});
@@ -403,7 +411,7 @@ screen('recap', () => {
 
   // Das Bild wird vorab gemalt, damit das Teilen-Menü direkt beim Antippen aufgehen darf.
   let blob = null; const when = new Date(round.at).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
-  const save = button([icon('image', 22), 'Als Bild sichern'], async () => { try { blob ??= await withLimit(picture, 10000, new AppError('timeout')); await savePicture(blob, 'jahrgang-runde.png'); } catch { toast('Das Bild ließ sich nicht erstellen.'); } }, 'quiet');
+  const save = button([icon('image', 22), 'Als Bild sichern'], async () => { try { blob ??= await withLimit(picture, 10000, new AppError('timeout')); await savePicture(blob, 'music-runde.png'); } catch { toast('Das Bild ließ sich nicht erstellen.'); } }, 'quiet');
   const picture = all.length ? new Promise((ok) => setTimeout(ok, 500)).then(() => drawPicture(sorted, { facts: [when, r.songs === 1 ? '1 Song' : `${r.songs} Songs`, `Längste Serie ${r.longest}`] })).then((b) => (blob = b)) : null; picture?.catch(() => {});
 
   const el = h('div', { class: 'recap' },

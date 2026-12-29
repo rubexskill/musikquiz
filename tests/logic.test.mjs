@@ -1,8 +1,8 @@
 // Regeln, Mischen, Jahre: alles ohne Browser.   node --test tests/logic.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanTitle, clueText, dedupeKey, kindOf, norm, sameArtist, sameTitle, splitTitle } from '../js/text.js';
-import { countDecades, decadeName, decadeOf, dedupe, draw, shares } from '../js/pool.js';
+import { akin, cleanTitle, clueText, dedupeKey, kindOf, norm, sameArtist, sameSong, sameTitle, splitTitle } from '../js/text.js';
+import { chances, countDecades, decadeName, decadeOf, dedupe, draw, shares } from '../js/pool.js';
 import { asks, choices, diffOf, isOver, keeps, newRound, position, recap, verdict } from '../js/game.js';
 import { MusicBrainz, decide, isrcYear, pickByIsrc, pickEarlier, resolveYears } from '../js/years.js';
 import { parseLinks, toTrack, validClientId } from '../js/spotify.js';
@@ -49,6 +49,47 @@ test('Doppelte: gleiche ISRC oder gleicher Titel vom selben Künstler', () => {
 });
 
 // ---- Mischen ----
+// Drei Playlists: groß (400 Songs, fast nur 2020er), mittel (100, bunt), klein (20, nur 1980er). 10 Songs stehen in „mittel“ und „klein“.
+const three = () => [
+  ...Array.from({ length: 400 }, (_, i) => ({ k: `g${i}`, year: i < 360 ? 2020 + (i % 6) : 1990 + (i % 10), in: ['groß'] })),
+  ...Array.from({ length: 90 }, (_, i) => ({ k: `m${i}`, year: 1960 + (i % 6) * 10, in: ['mittel'] })),
+  ...Array.from({ length: 10 }, (_, i) => ({ k: `b${i}`, year: 1980 + i, in: ['mittel', 'klein'] })),
+  ...Array.from({ length: 10 }, (_, i) => ({ k: `k${i}`, year: 1980 + i, in: ['klein'] })),
+];
+// Wie oft kommt jede Playlist dran? Songs aus zwei Playlists zählen je zur Hälfte.
+const tally = (even, balance, n, random) => { const c = {}, dec = {}, pool = three(); for (let i = 0; i < n; i++) { const e = draw(pool, { even, balance, random }); e.in.forEach((l) => { c[l] = (c[l] ?? 0) + 1 / e.in.length / n; }); const d = decadeOf(e.year); dec[d] = (dec[d] ?? 0) + 1 / n; } return { c, dec }; };
+const near = (a, b, tol, text) => assert.ok(Math.abs(a - b) < tol, `${text}: ${(a * 100).toFixed(1)} % statt etwa ${(b * 100).toFixed(1)} %`);
+
+test('Playlists ausgleichen, ganz links: nach Songanzahl, jeder Song gleich oft (20000 Ziehungen)', () => {
+  const { c } = tally(0, 0, 20000, seeded(11)); near(c.groß, 400 / 510, 0.012, 'groß'); near(c.mittel, 95 / 510, 0.012, 'mittel'); near(c.klein, 15 / 510, 0.008, 'klein');
+  const hits = {}, random = seeded(12), pool = three(); for (let i = 0; i < 51000; i++) { const e = draw(pool, { even: 0, balance: 0, random }); hits[e.k] = (hits[e.k] ?? 0) + 1; }
+  const both = Array.from({ length: 10 }, (_, i) => hits[`b${i}`]).reduce((a, b) => a + b) / 10; assert.ok(Math.abs(both - 100) < 12, `Song in zwei Playlists: ${both} statt etwa 100, also nicht doppelt so oft`);
+});
+test('Playlists ausgleichen, ganz rechts: Alle drei Playlists kommen gleich oft (20000 Ziehungen)', () => {
+  // Gezogen wird jede zu einem Drittel. Ein Song aus zwei Playlists wird beiden halb angerechnet, deshalb wird hier mit getrennten Songs gemessen.
+  const pool = three().map((e) => ({ ...e, in: e.in.slice(-1) })), c = {}, random = seeded(13); for (let i = 0; i < 20000; i++) { const e = draw(pool, { even: 1, balance: 1, random }); c[e.in[0]] = (c[e.in[0]] ?? 0) + 1 / 20000; }
+  for (const l of ['groß', 'mittel', 'klein']) near(c[l], 1 / 3, 0.012, l);
+});
+test('Standard, weit Richtung gleich oft: Die kleine Playlist geht nicht unter, die Reihenfolge bleibt', () => {
+  const pool = three().map((e) => ({ ...e, in: e.in.slice(-1) })), { lists } = chances(pool, { even: 0.85, balance: 1 }); assert.ok(lists.get('groß') > lists.get('mittel') && lists.get('mittel') > lists.get('klein')); assert.ok(lists.get('klein') > 0.24 && lists.get('groß') < 0.45, JSON.stringify([...lists]));
+  const p = [0, 0.25, 0.5, 0.75, 1].map((even) => chances(pool, { even }).lists.get('klein')); assert.ok(p.every((x, i) => !i || x > p[i - 1]), 'Der Regler wirkt gleichmäßig'); near(p[4], 1 / 3, 1e-9, 'ganz rechts');
+});
+test('Die Balken-Vorschau stimmt mit dem überein, was wirklich gezogen wird', () => {
+  for (const [even, balance, s] of [[0, 1, 21], [0.85, 1, 22], [0.85, 0, 23], [1, 0.5, 24]]) {
+    const odds = chances(three(), { even, balance }), { dec } = tally(even, balance, 20000, seeded(s)); near([...odds.lists.values()].reduce((a, b) => a + b), 1, 1e-9, 'Summe Playlists'); near([...odds.decades.values()].reduce((a, b) => a + b), 1, 1e-9, 'Summe Jahrzehnte');
+    for (const [d, p] of odds.decades) near(dec[d] ?? 0, p, 0.015, `Regler ${even}/${balance}, ${d}er`);
+  }
+});
+test('Keine Wiederholung, bis alles durch ist. Ist eine Playlist aufgebraucht, übernehmen die anderen', () => {
+  const pool = three(), played = new Set(), order = [], random = seeded(31);
+  while (played.size < pool.length) { const e = draw(pool.filter((x) => !played.has(x.k)), { even: 0.85, balance: 1, random }); assert.ok(e && !played.has(e.k)); played.add(e.k); order.push(e); }
+  const small = order.map((e, i) => [e, i]).filter(([e]) => e.in.includes('klein')).map((x) => x[1]); assert.ok(small.at(-1) < 150, `Die 20 Songs der kleinen Playlist sind früh durch (Platz ${small.at(-1)})`);
+  assert.ok(small.filter((i) => i < 30).length >= 6, 'in den ersten 30 Songs ist die kleine gut vertreten'); assert.deepEqual(new Set(order.slice(-50).flatMap((e) => e.in)), new Set(['groß']), 'am Ende bleibt nur die große');
+});
+test('Derselbe Song in zwei Playlists: einmal im Pool, mit beiden Playlists', () => {
+  const out = dedupe([{ ...T('Hit', 'Band', 1999, 'DEXX19900001', 'x'), in: ['A'] }, { ...T('Hit - 2010 Remaster', 'Band', 1985, 'DEXX11000009', 'y'), in: ['B'] }, { ...T('Hit', 'Band', 2001, '', 'z'), in: ['A'] }, { ...T('Solo', 'Band'), in: ['B'] }]);
+  assert.equal(out.length, 2); assert.deepEqual(out[0].in, ['A', 'B']); assert.equal(out[0].shownYear, 1985); assert.deepEqual(out[1].in, ['B']);
+});
 // 80 % der Songs aus den 2020ern, wie im Wunsch beschrieben.
 const skewed = () => Object.entries({ 1960: 5, 1970: 10, 1980: 20, 1990: 25, 2000: 20, 2010: 20, 2020: 400 }).flatMap(([d, n]) => Array.from({ length: n }, (_, i) => ({ k: `${d}-${i}`, year: +d + (i % 7) })));
 const sample = (balance, n, rnd) => { const c = {}, recent = [], pool = skewed(); for (let i = 0; i < n; i++) { const d = decadeOf(draw(pool, { balance, recent, random: rnd }).year); c[d] = (c[d] ?? 0) + 1; recent.push(d); if (recent.length > 3) recent.shift(); } return c; };
@@ -184,8 +225,20 @@ test('Playlist-Links in allen Formen', () => {
 test('Song aus der neuen Antwort (Feld „item“), Podcasts und lokale Dateien fallen raus', () => {
   const item = { type: 'track', id: 'a', uri: 'spotify:track:a', name: 'X', artists: [{ name: 'Y' }], external_ids: { isrc: 'us-rc1-76-07839' }, album: { name: 'Z', release_date: '1976-08', images: [{ url: 'g', width: 640 }, { url: 'm', width: 300 }] }, duration_ms: 1 };
   const t = toTrack({ item }); assert.equal(t.isrc, 'USRC17607839'); assert.equal(t.shownYear, 1976); assert.equal(t.img, 'm');
-  assert.equal(toTrack({ item: { ...item, type: 'episode' } }), null); assert.equal(toTrack({ is_local: true, item }), null); assert.equal(toTrack({ item: null }), null); assert.equal(toTrack({ item: { ...item, is_playable: false } }), null);
+  assert.equal(toTrack({ item: { ...item, type: 'episode' } }), null); assert.equal(toTrack({ is_local: true, item }), null); assert.equal(toTrack({ item: null }), null); 
+  // Relinking: Die Nummer aus der Playlist bleibt die richtige, die hier gespielte wird dazu gemerkt.
+  assert.equal(toTrack({ item: { ...item, is_playable: false } }).off, true); assert.equal(t.off, undefined); assert.equal(t.alt, undefined); assert.equal(t.big, 'g');
+  const r = toTrack({ item: { ...item, id: 'b', uri: 'spotify:track:b', is_playable: true, linked_from: { id: 'a', uri: 'spotify:track:a' } } }); assert.deepEqual([r.id, r.uri, r.alt], ['a', 'spotify:track:a', ['b']]);
   assert.ok(validClientId('0123456789abcdef0123456789abcdef')); assert.ok(!validClientId('0123'));
+});
+test('Derselbe Song: Nummer, Ursprungsnummer, ISRC oder Titel und Künstler. Andere Songs nie', () => {
+  const song = { id: 'a', uri: 'spotify:track:a', title: 'Dreams - 2004 Remaster', artists: ['Fleetwood Mac'], isrc: 'USWB10400050', durationMs: 257000 };
+  const item = (x) => ({ id: 'z', uri: 'spotify:track:z', name: 'Etwas', artists: [{ name: 'Jemand' }], duration_ms: 100000, ...x });
+  assert.ok(sameSong(item({ id: 'a' }), song)); assert.ok(sameSong(item({ linked_from: { id: 'a' } }), song)); assert.ok(sameSong(item({ external_ids: { isrc: 'us-wb1-04-00050' } }), song)); assert.ok(sameSong(item({}), { ...song, alt: ['z'] }));
+  assert.ok(sameSong(item({ name: 'Dreams', artists: [{ name: 'Fleetwood Mac' }] }), song)); assert.ok(sameSong(item({ name: 'Dreams (Super Deluxe Edition)', artists: [{ name: 'Jemand' }, { name: 'Fleetwood Mac' }] }), song));
+  assert.ok(!sameSong(item({}), song)); assert.ok(!sameSong(item({ name: 'Dreams', artists: [{ name: 'The Cranberries' }] }), song), 'gleicher Titel, anderer Künstler'); assert.ok(!sameSong(item({ name: 'Dreams - Live', artists: [{ name: 'Fleetwood Mac' }] }), song), 'Live ist eine andere Aufnahme');
+  assert.ok(!sameSong(item({ external_ids: {} }), { ...song, isrc: '' }), 'keine ISRC ist kein Treffer'); assert.ok(!sameSong(null, song)); assert.ok(!sameSong(item({ linked_from: {} }), song));
+  assert.ok(akin(item({ artists: [{ name: 'Fleetwood Mac' }], duration_ms: 258500 }), song)); assert.ok(!akin(item({ artists: [{ name: 'Fleetwood Mac' }], duration_ms: 270000 }), song)); assert.ok(!akin(item({ duration_ms: 257000 }), song)); assert.ok(!akin(null, song));
 });
 test('Gerät: Was gerade spielt, bleibt. Sonst eigene Wahl, zuletzt benutzt, dieses Gerät', () => {
   const D = [{ id: 'l', name: 'Laptop', type: 'Computer', is_active: true }, { id: 'p', name: 'iPad', type: 'Tablet' }, { id: 'h', name: 'iPhone', type: 'Smartphone' }, { id: 't', name: 'Küche', type: 'Speaker', is_restricted: true }], still = D.map((d) => ({ ...d, is_active: false }));

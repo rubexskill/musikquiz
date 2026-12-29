@@ -2,6 +2,7 @@
 // Stand: Personal-Tarif, Changelogs Februar bis Dezember 2026.
 import { AppError } from './errors.js';
 import { db, local } from './store.js';
+import { codeOf } from './text.js';
 import { toast } from './ui.js';
 
 const ACCOUNTS = 'https://accounts.spotify.com', API = 'https://api.spotify.com/v1';
@@ -137,8 +138,10 @@ export const api = async (method, path, { query, body, timeout = 10000 } = {}) =
 
 // Alle Seiten einer Liste einsammeln.
 const pages = async (path, limit, query, each) => {
+  let more = query;
   for (let offset = 0; ; offset += limit) {
-    const page = await api('GET', path, { query: { ...query, limit, offset }, timeout: 20000 });
+    const read = () => api('GET', path, { query: { ...more, limit, offset }, timeout: 20000 });
+    const page = await read().catch((e) => { if (e.status !== 400 || !more.market) throw e; const { market, ...rest } = more; more = rest; return read(); }); // ohne Länderangabe fehlt nur die Auskunft, ob ein Song hier läuft
     each(page?.items ?? [], page?.total ?? 0, offset);
     if (!page?.next || !page.items?.length) return;
   }
@@ -152,31 +155,49 @@ export const parseLinks = (text) => {
 };
 
 export const bestImage = (images = []) => ([...images].sort((a, b) => (a.width ?? 0) - (b.width ?? 0)).find((i) => (i.width ?? 0) >= 300) ?? images[0])?.url ?? '';
+const bigImage = (images = []) => [...images].sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0]?.url ?? '';
 export const toTrack = (it) => {
   const t = it?.item ?? it?.track;
-  if (!t || t.type !== 'track' || !t.name?.trim() || it.is_local || t.is_local || !t.id || t.is_playable === false) return null;
+  if (!t || t.type !== 'track' || !t.name?.trim() || it.is_local || t.is_local || !t.id) return null;
+  // Hat Spotify den Song für dieses Land ausgetauscht, bleibt die Nummer aus der Playlist die richtige. Die andere merken wir uns.
+  const from = t.linked_from?.id, other = from && from !== t.id;
   return {
-    id: t.id, uri: t.uri, title: t.name, artists: (t.artists ?? []).map((a) => a.name).filter(Boolean),
-    isrc: t.external_ids?.isrc?.toUpperCase().replace(/[^A-Z0-9]/g, '') || '', album: t.album?.name ?? '',
-    shownYear: parseInt(t.album?.release_date, 10) || 0, img: bestImage(t.album?.images), durationMs: t.duration_ms || 0,
+    id: other ? from : t.id, uri: other ? t.linked_from.uri ?? `spotify:track:${from}` : t.uri, ...(other && { alt: [t.id] }), ...(t.is_playable === false && { off: true }), title: t.name, artists: (t.artists ?? []).map((a) => a.name).filter(Boolean),
+    isrc: codeOf(t), album: t.album?.name ?? '',
+    shownYear: parseInt(t.album?.release_date, 10) || 0, img: bestImage(t.album?.images), big: bigImage(t.album?.images), durationMs: t.duration_ms || 0,
     url: t.external_urls?.spotify ?? `https://open.spotify.com/track/${t.id}`,
   };
 };
+
+// Mit „market“ sagt Spotify zu jedem Song, ob er im Land des Kontos läuft (is_playable).
+const HERE = { market: 'from_token' };
+// Angeblich fast alles gesperrt? Dann stimmt eher die Auskunft nicht. Lieber beim Abspielen merken, als die Playlist zu leeren.
+const believe = (ids, n) => new Set(ids.length > 4 && ids.length > n * 0.8 ? [] : ids);
+// Nur nachsehen, welche Songs einer Playlist hier nicht laufen.
+export const unplayable = async (list) => {
+  const bad = []; let n = 0;
+  await pages(`/playlists/${list}/items`, 100, { fields: 'next,total,items(item(id,is_playable,linked_from(id)))', ...HERE }, (items) => { for (const i of items) { const t = i?.item ?? i?.track; if (!t?.id) continue; n++; if (t.is_playable === false) bad.push(t.linked_from?.id ?? t.id); } });
+  return believe(bad, n);
+};
+// Auskunft zu einem Song: Läuft er hier? Und unter welcher Nummer spielt ihn Spotify?
+export const aboutTrack = async (id) => { const t = await api('GET', `/tracks/${id}`, { query: HERE, timeout: 6000 }); return { off: t?.is_playable === false, id: t?.id, isrc: codeOf(t) }; };
 
 export const readPlaylist = async (id, onProgress) => {
   const editorial = id.startsWith('37i9dQZ');
   try {
     const head = await playlistHead(id);
     if (head.owner === 'spotify') throw new AppError('editorial');
-    const tracks = [];
+    const all = [];
     let count = 0, skipped = 0;
-    await pages(`/playlists/${id}/items`, 100, { additional_types: 'track' }, (items, total, offset) => {
+    await pages(`/playlists/${id}/items`, 100, { additional_types: 'track', ...HERE }, (items, total, offset) => {
       count = total;
-      for (const it of items) { const t = toTrack(it); if (t && t.artists.length) tracks.push(t); else skipped++; }
+      for (const it of items) { const t = toTrack(it); if (t && t.artists.length) all.push(t); else skipped++; }
       onProgress?.(Math.min(offset + 100, total), total);
     });
+    const bad = believe(all.filter((t) => t.off).map((t) => t.id), all.length);
+    const off = all.filter((t) => bad.has(t.id)), tracks = all.filter((t) => !bad.has(t.id)); all.forEach((t) => { delete t.off; });
     if (!tracks.length) throw new AppError('empty');
-    return { id, name: head.name, img: head.img, url: head.url, total: count, skipped, tracks };
+    return { id, name: head.name, img: head.img, url: head.url, total: count, skipped, tracks, off };
   } catch (e) {
     if ((e.code === 'missing' || e.code === 'restricted') && editorial) throw new AppError('editorial');
     if (e.code === 'restricted') throw new AppError('missing');
@@ -198,8 +219,9 @@ export const me = async () => (await api('GET', '/me'))?.id;
 export const createPlaylist = async (name, description) => (await api('POST', '/me/playlists', { body: { name, description, public: false } }))?.id;
 export const addTo = (list, uri) => api('POST', `/playlists/${list}/items`, { body: { uris: [uri] } });
 export const removeFrom = (list, uri) => api('DELETE', `/playlists/${list}/items`, { body: { items: [{ uri }] } });
+// Nummern aller Songs einer Playlist, dazu die ISRC: Dieselbe Aufnahme kann dort unter einer anderen Nummer liegen.
 export const trackIds = async (list) => {
-  const out = [];
-  await pages(`/playlists/${list}/items`, 100, { fields: 'next,total,items(item(id))' }, (items) => out.push(...items.map((i) => (i?.item ?? i?.track)?.id).filter(Boolean)));
-  return out;
+  const ids = [], codes = {};
+  await pages(`/playlists/${list}/items`, 100, { fields: 'next,total,items(item(id,external_ids(isrc)))' }, (items) => { for (const i of items) { const t = i?.item ?? i?.track; if (!t?.id) continue; ids.push(t.id); if (codeOf(t)) codes[codeOf(t)] ??= t.id; } });
+  return { ids, codes };
 };

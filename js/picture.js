@@ -40,7 +40,7 @@ export const drawPicture = async (items, { title = 'Unsere Runde', facts = [] } 
     g.strokeStyle = '#d9c79f'; g.lineWidth = 5; g.beginPath(); for (let x = 0; x <= W; x += 32) g[x ? 'lineTo' : 'moveTo'](x, at(x)); g.stroke();
     const all = row.length * (s + gap) - gap; row.forEach((it, i) => { const x = (W - all) / 2 + i * (s + gap) + s / 2; drawCard(g, it, x, at(x), s, (((i * 7 + r * 3) % 5) - 2) * 0.007); });
   }
-  g.fillStyle = '#7d918d'; g.font = '400 32px Jost, sans-serif'; g.textAlign = 'center'; g.fillText('Jahrgang  ·  Songdaten von Spotify', W / 2, H - 46);
+  g.fillStyle = '#7d918d'; g.font = '400 32px Jost, sans-serif'; g.textAlign = 'center'; g.fillText('Music  ·  Songdaten von Spotify', W / 2, H - 46);
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Bild'))), 'image/png'));
 };
 

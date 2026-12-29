@@ -1,10 +1,10 @@
 // Bibliothek: alle Playlists, Auswahl per Häkchen, Sets, Mischen. Dazu Songs, Jahre prüfen und Verlauf.
-import { countDecades, decadeOf, shares } from './pool.js';
-import { S, checkYears, deleteSet, dropList, editList, exclude, fixYear, isJobOf, job, keepList, lastYear, nameOf, on, renameSet, saveAsSet, saveSel, selName, songsOf, suggest, toggleList, choose, useSet, yearOf } from './state.js';
+import { chances, countDecades, decadeOf } from './pool.js';
+import { S, setOff, checkYears, deleteSet, dropList, evenOf, editList, exclude, fixYear, isJobOf, job, keepList, lastYear, nameOf, on, renameSet, saveAsSet, saveSel, selName, songsOf, suggest, toggleList, choose, useSet, yearOf } from './state.js';
 import { button, confirmSheet, errorCard, h, icon, iconButton, put, sheet, tick, toast, withLimit } from './ui.js';
 import { back, go, here, screen } from './nav.js';
 import { db } from './store.js';
-import { login, myPlaylists, parseLinks, playlistHead, readPlaylist, signedIn } from './spotify.js';
+import { login, myPlaylists, parseLinks, playlistHead, readPlaylist, signedIn, unplayable } from './spotify.js';
 import { norm, splitTitle } from './text.js';
 import { AppError, explain } from './errors.js';
 import { card } from './card.js';
@@ -75,7 +75,7 @@ const addSheet = () => {
 
 const nameField = (value, label) => h('input', { type: 'text', value, maxlength: '40', 'aria-label': label, autocomplete: 'off', enterkeyhint: 'done' });
 const editSheet = (l) => sheet('Playlist', (close) => {
-  const f = nameField(nameOf(l), 'Name der Playlist'), info = h('p', { class: 'dimtext' }, plural(l.ids.length, 'Song', 'Songs'), l.skipped ? `, ${l.skipped} nicht spielbar` : ''), out = h('div', { class: 'results' });
+  const f = nameField(nameOf(l), 'Name der Playlist'), lost = (l.skipped ?? 0) + (l.off?.length ?? 0), info = h('p', { class: 'dimtext' }, plural(l.ids.length, 'Song', 'Songs'), lost ? `, ${lost} hier nicht abspielbar` : ''), out = h('div', { class: 'results' });
   const save = () => { const v = f.value.trim(); editList(l, { own: v && v !== l.name ? v : '' }); close(); };
   f.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
   const again = button('Neu laden', async () => {
@@ -98,10 +98,13 @@ const setSheet = (set) => sheet(set ? 'Set' : 'Als Set speichern', (close) => {
 // ---- Mischen: Zeitraum und Ausgleich für die Auswahl ----
 const mixer = () => {
   const el = h('section', { class: 'mix' }), now = new Date().getFullYear(), range = h('b'), amount = h('span');
-  let bars;
+  let bars, parts;
+  // Vorschau: wie oft jede Playlist und jedes Jahrzehnt ungefähr drankommt. Rechnet mit denselben Regeln wie das Ziehen.
   const paintBars = () => {
-    const sel = S.sel, end = lastYear(sel), all = songsOf(sel).filter((s) => !S.excluded.has(s.k) && !yearOf(s).none).map((s) => ({ year: yearOf(s).year }));
-    const inside = all.filter((e) => e.year >= sel.from && e.year <= sel.to), share = shares(countDecades(inside), sel.balance / 100), counts = countDecades(all);
+    const sel = S.sel, end = lastYear(sel), all = songsOf(sel).filter((s) => !S.excluded.has(s.k) && !yearOf(s).none).map((s) => ({ year: yearOf(s).year, in: s.in }));
+    const inside = all.filter((e) => e.year >= sel.from && e.year <= sel.to), odds = chances(inside, { even: evenOf(sel) / 100, balance: sel.balance / 100 }), share = odds.decades, counts = countDecades(all);
+    const most = Math.max(...odds.lists.values(), 0.01);
+    put(parts, S.lists.filter((l) => sel.lists.includes(l.id)).map((l) => { const p = odds.lists.get(l.id) ?? 0; return h('div', { class: `part ${p ? '' : 'off'}`, vars: { '--h': p / most } }, h('span', {}, nameOf(l)), h('b', {}, `${p > 0 && p < 0.01 ? '<1' : Math.round(p * 100)} %`), h('i')); }));
     const top = Math.max(...share.values(), 0.01), first = Math.min(1950, ...Object.keys(counts).map(Number)), list = [];
     for (let d = first; d <= decadeOf(now); d += 10) list.push(h('div', { class: `bar-d d${Math.max(1950, d)} ${share.has(d) ? '' : 'off'}`, vars: { '--h': (share.get(d) ?? 0) / top }, title: plural(counts[d] ?? 0, 'Song', 'Songs') }, h('i'), h('span', {}, String(d % 100).padStart(2, '0'))));
     put(bars, list);
@@ -110,16 +113,18 @@ const mixer = () => {
   };
   const paint = () => {
     const sel = S.sel; if (!songsOf(sel).length) { el.hidden = true; return; }
-    el.hidden = false; bars = h('div', { class: 'bars', role: 'img', 'aria-label': 'Wie oft jedes Jahrzehnt drankommt' });
+    el.hidden = false; bars = h('div', { class: 'bars', role: 'img', 'aria-label': 'Wie oft jedes Jahrzehnt drankommt' }); parts = h('div', { class: 'parts', role: 'group', 'aria-label': 'Wie oft jede Playlist drankommt' });
     const slide = (label, min, max, value, onInput, cls = '') => h('input', { type: 'range', class: cls, min: String(min), max: String(max), value: String(value), 'aria-label': label, oninput: (e) => { onInput(+e.target.value, e.target); paintBars(); }, onchange: () => saveSel() });
     const two = h('div', { class: 'two' }), span = () => { const p = (v) => (Math.max(1950, v) - 1950) / (now - 1950); two.style.setProperty('--a', p(sel.from)); two.style.setProperty('--b', p(lastYear(sel))); };
     const lo = slide('Von Jahr', 1950, now, Math.max(1950, sel.from), (v, t) => { sel.from = Math.min(v, lastYear(sel) - 4); if (sel.from <= 1950) sel.from = 1900; t.value = Math.max(1950, sel.from); span(); }, 'lo');
     const hi = slide('Bis Jahr', 1950, now, lastYear(sel), (v, t) => { const y = Math.max(v, Math.max(1950, sel.from) + 4); sel.to = y >= now ? 9999 : y; t.value = y; span(); }, 'hi');
     two.append(h('i'), lo, hi); span();
-    const one = slide('Jahrzehnte ausgleichen', 0, 100, sel.balance, (v) => { sel.balance = v; fill(); }, 'one'), fill = () => one.style.setProperty('--b', sel.balance / 100); fill();
+    const level = (name, get, set) => { const el1 = slide(name, 0, 100, get(), (v) => { set(v); fill(); }, 'one'), fill = () => el1.style.setProperty('--b', get() / 100); fill(); return el1; };
+    const leveled = (name, el1, low) => h('div', { class: 'field' }, h('div', { class: 'split' }, h('span', {}, name)), el1, h('div', { class: 'split tiny' }, h('span', {}, low), h('span', {}, 'Alle gleich oft')));
     put(el, h('h2', {}, 'Mischen'), bars,
       h('div', { class: 'field' }, h('div', { class: 'split' }, h('span', {}, 'Zeitraum'), h('span', {}, range, ' · ', amount)), two),
-      h('div', { class: 'field' }, h('div', { class: 'split' }, h('span', {}, 'Jahrzehnte ausgleichen')), one, h('div', { class: 'split tiny' }, h('span', {}, 'Wie in der Playlist'), h('span', {}, 'Alle gleich oft'))));
+      sel.lists.length > 1 && [leveled('Playlists ausgleichen', level('Playlists ausgleichen', () => evenOf(sel), (v) => { sel.even = v; }), 'Nach Songanzahl'), parts],
+      leveled('Jahrzehnte ausgleichen', level('Jahrzehnte ausgleichen', () => sel.balance, (v) => { sel.balance = v; }), 'Wie in der Playlist'));
     paintBars();
   };
   return { el, paint, bars: () => bars && !el.hidden && paintBars() };
@@ -174,6 +179,21 @@ const freshCovers = async () => {
     // „leise“: Nur die Liste der Playlists wird neu gezeichnet. Die Regler darunter bleiben stehen, falls gerade jemand schiebt.
     try { const p = await playlistHead(l.id); await editList(l, { img: p.img, name: p.name, seen: Date.now() }, 'lists'); } catch (e) { if (e.code !== 'missing') return; await editList(l, { seen: Date.now() }, 'lists'); }
   }
+};
+
+// Welche Songs spielt Spotify im Land des Kontos nicht ab? Beim Hinzufügen steht das gleich dabei. Rechte ändern sich aber, und ältere
+// Playlists wurden noch ohne diese Auskunft gelesen. Deshalb höchstens einmal in der Woche leise nachsehen, eine Playlist nach der anderen.
+let sifting = false;
+export const siftLists = async () => {
+  if (sifting || !signedIn()) return; sifting = true; let n = 0;
+  try {
+    for (const l of S.lists.filter((x) => Date.now() - (x.checked ?? 0) > 7 * 864e5)) {
+      const bad = await unplayable(l.id).catch((e) => { if (e.code === 'missing' || e.code === 'restricted') return null; throw e; });
+      if (S.lists.includes(l)) n += await setOff(l, bad ?? new Set(l.off), { checked: Date.now() });
+    }
+  } catch { /* beim nächsten Mal */ }
+  sifting = false;
+  if (n && ['home', 'library'].includes(here())) toast(n === 1 ? 'Einen Song spielt Spotify hier nicht ab. Er wird ausgelassen.' : `${n} Songs spielt Spotify hier nicht ab. Sie werden ausgelassen.`);
 };
 
 // Lange Listen in Portionen aufbauen, damit nichts ruckelt.

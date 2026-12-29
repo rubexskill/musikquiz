@@ -1,5 +1,6 @@
 // Macht die App offline startbar. Zwischenspeicher tragen den Namen „jahrgang-…“, weil sich alle
 // GitHub-Pages-Seiten eines Kontos denselben Speicher teilen: fremde Einträge bleiben unberührt.
+// So hieß die App bis Version 4. Der Name bleibt, damit alte Zwischenspeicher aufgeräumt werden.
 importScripts('version.js');
 const CACHE = `jahrgang-v${self.APP_VERSION}`;
 const FILES = ['./', 'version.js', 'manifest.webmanifest', 'css/app.css', 'css/cards.css', 'css/play.css', 'fonts/jost.woff2', 'fonts/jost-ext.woff2', 'fonts/jost-italic.woff2', 'icons/icon-180.png', 'icons/icon-192.png',

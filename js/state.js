@@ -52,8 +52,11 @@ const upgrade = async (sets) => {
   for (const s of sets) await (s.lists.length ? db.put('sets', s) : db.del('sets', s.id));
 };
 const note = (id, list) => db.put('meta', { id, list });
-const pickOf = (set) => ({ lists: [...set.lists], balance: set.balance, from: set.from, to: set.to, set: set.id });
-const freshSel = () => ({ lists: [], balance: 100, from: 1900, to: ALWAYS, set: null });
+// „even“: Ausgleich zwischen den Playlists, 0 = nach Songanzahl, 100 = alle gleich oft. Fehlt er (bis Version 4), gilt der Standard.
+const EVEN = 85;
+export const evenOf = (sel) => sel.even ?? EVEN;
+const pickOf = (set) => ({ lists: [...set.lists], balance: set.balance, even: evenOf(set), from: set.from, to: set.to, set: set.id });
+const freshSel = () => ({ lists: [], balance: 100, even: EVEN, from: 1900, to: ALWAYS, set: null });
 export const lastYear = (sel) => Math.min(new Date().getFullYear(), sel.to);
 
 // ---- Auswahl: welche Playlists dran sind und wie gemischt wird ----
@@ -61,7 +64,7 @@ const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 export const saveSel = () => {
   local.set('sel', S.sel);
   const set = S.sets.find((s) => s.id === S.sel.set);
-  if (set) { Object.assign(set, { balance: S.sel.balance, from: S.sel.from, to: S.sel.to }); db.put('sets', set); }
+  if (set) { Object.assign(set, { balance: S.sel.balance, even: S.sel.even, from: S.sel.from, to: S.sel.to }); db.put('sets', set); }
   emit('sel');
 };
 export const choose = (ids) => {
@@ -90,14 +93,30 @@ export const deleteSet = (set) => { S.sets = S.sets.filter((s) => s !== set); if
 
 // ---- Bibliothek ----
 export const keepList = async (p, { select = true } = {}) => {
-  for (const t of p.tracks) S.tracks.set(t.id, t);
-  await db.putAll('tracks', p.tracks);
+  const all = [...p.tracks, ...(p.off ?? [])];
+  for (const t of all) { const alt = S.tracks.get(t.id)?.alt; if (alt && !t.alt) t.alt = alt; S.tracks.set(t.id, t); }
+  await db.putAll('tracks', all);
   const old = S.lists.find((l) => l.id === p.id);
-  const entry = { id: p.id, name: p.name, own: old?.own ?? '', img: p.img, seen: Date.now(), url: p.url, total: p.total, skipped: p.skipped, ids: p.tracks.map((t) => t.id), at: old?.at ?? Date.now(), read: Date.now() };
+  const entry = { id: p.id, name: p.name, own: old?.own ?? '', img: p.img, seen: Date.now(), url: p.url, total: p.total, skipped: p.skipped, ids: p.tracks.map((t) => t.id), off: (p.off ?? []).map((t) => t.id), at: old?.at ?? Date.now(), read: Date.now(), checked: Date.now() };
   if (old) S.lists[S.lists.indexOf(old)] = entry; else S.lists.push(entry);
   await db.put('lists', entry); pools.clear();
   if (select && !S.sel.lists.includes(p.id)) choose([...S.sel.lists, p.id]); else emit('sel');
   return entry;
+};
+// „off“ sind Songs einer Playlist, die Spotify im Land des Kontos nicht abspielt. Sie bleiben gemerkt, kommen aber nicht dran.
+export const setOff = async (l, bad, change = {}) => {
+  const all = [...l.ids, ...(l.off ?? [])], off = all.filter((id) => bad.has(id));
+  const news = off.filter((id) => !(l.off ?? []).includes(id)).length, back = off.length !== (l.off ?? []).length + news;
+  Object.assign(l, change); if (news || back) { l.off = off; l.ids = all.filter((id) => !bad.has(id)); pools.clear(); emit('lists'); }
+  await db.put('lists', l); return news;
+};
+// Beim Abspielen gemerkt: Der Song läuft hier nicht.
+export const markOff = (id) => Promise.all(S.lists.filter((l) => l.ids.includes(id)).map((l) => setOff(l, new Set([...(l.off ?? []), id]))));
+// Spotify spielt den Song unter einer anderen Nummer: merken, dann passt der Vergleich ab jetzt sofort.
+export const learn = (song, id) => {
+  if (!id || id === song.id || song.alt?.includes(id)) return;
+  song.alt = [...(song.alt ?? []), id]; const t = S.tracks.get(song.id);
+  if (t) { t.alt = song.alt; db.put('tracks', t); }
 };
 export const editList = (l, change, what = 'sel') => { Object.assign(l, change); emit(what); return db.put('lists', l); };
 export const dropList = async (l) => {
@@ -112,7 +131,7 @@ const pools = new Map();
 export const songsOf = (sel) => {
   if (!sel) return [];
   const key = [...sel.lists].sort().join();
-  if (!pools.has(key)) { if (pools.size > 6) pools.clear(); pools.set(key, dedupe(chosen(sel).flatMap((l) => l.ids.map((id) => S.tracks.get(id)).filter(Boolean)))); }
+  if (!pools.has(key)) { if (pools.size > 6) pools.clear(); pools.set(key, dedupe(chosen(sel).flatMap((l) => l.ids.map((id) => S.tracks.get(id)).filter(Boolean).map((t) => ({ ...t, in: [l.id] }))))); }
   return pools.get(key);
 };
 export const exclude = (k, out) => { if (out) S.excluded.add(k); else S.excluded.delete(k); emit('sel'); return note('excluded', [...S.excluded]); };
@@ -207,7 +226,7 @@ export const saveRound = (r = S.round) => { S.round = r; if (r) local.set('round
 // Songs, die jetzt gezogen werden dürfen.
 export const candidates = (sel, { unchecked = false, mode = 'year' } = {}) => {
   const old = new Set(S.played[mode]);
-  const all = songsOf(sel).filter((s) => !S.excluded.has(s.k)).map((s) => ({ k: s.k, song: s, ...yearOf(s) }));
+  const all = songsOf(sel).filter((s) => !S.excluded.has(s.k)).map((s) => ({ ...yearOf(s), k: s.k, in: s.in, song: s }));
   const fits = all.filter((e) => (e.known || unchecked) && !(e.none && mode === 'year') && e.year >= sel.from && e.year <= sel.to);
   return { fits, fresh: fits.filter((e) => !old.has(e.k)), open: all.filter((e) => !e.known).length };
 };

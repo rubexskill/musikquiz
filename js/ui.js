@@ -91,13 +91,33 @@ export const sheet = (title, content, { onClose, label, cls = '' } = {}) => {
   closeSheet = close;
   return close;
 };
-export const closeSheets = () => closeSheet?.();
+export const closeSheets = () => { closeViewer?.(); closeSheet?.(); };
+
+// ---- Ein Bild im Vollbild, über allem anderen ----
+let closeViewer = null;
+export const viewer = (src, big, label) => {
+  closeViewer?.();
+  const from = document.activeElement, pic = h('img', { src, alt: label, width: 640, height: 640, draggable: 'false' }), born = Date.now();
+  const close = () => {
+    if (closeViewer !== close) return; closeViewer = null;
+    // Beim Ausblenden fängt das Bild noch alle Tipps ab: Unter dem X liegt sonst „Runde verlassen“.
+    el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); setTimeout(() => el.remove(), 380);
+    document.removeEventListener('keydown', key, true); if (from?.isConnected) from.focus?.({ preventScroll: true });
+  };
+  const key = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); } else if (e.key === 'Tab') e.preventDefault(); };
+  const x = iconButton('close', 'Schließen', close);
+  const el = h('div', { class: 'viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': label, onclick: (e) => { if (e.target === el && Date.now() - born > 400) close(); } }, pic, x);
+  document.getElementById('layer').append(el); document.addEventListener('keydown', key, true);
+  el.offsetHeight; el.classList.add('on'); x.focus({ preventScroll: true }); closeViewer = close;
+  // Erst das kleine Bild, das schon da ist. Das scharfe kommt, sobald es geladen ist.
+  if (big && big !== src) { const sharp = new Image(); sharp.src = big; sharp.decode().then(() => { pic.src = big; }, () => {}); }
+};
 
 export const confirmSheet = (title, text, yes, onYes, cls = '') => sheet(title, (close) => [h('p', {}, text), h('div', { class: 'stack' }, button(yes, () => { close(); onYes(); }, cls), button('Abbrechen', close, 'quiet'))]);
 
 export const errorCard = (e, actions = {}) => {
-  const x = explain(e), act = actions[x.action] ?? actions.retry;
-  return h('div', { class: 'errcard', role: 'alert' }, h('strong', {}, x.title), h('p', {}, x.text), act && x.label && button(x.label, act, 'small'));
+  const x = explain(e), own = actions[x.action], act = own ?? actions.retry;
+  return h('div', { class: 'errcard', role: 'alert' }, h('strong', {}, x.title), h('p', {}, x.text), act && x.label && button(own ? x.label : 'Nochmal versuchen', act, 'small'));
 };
 
 // Nichts darf hängen bleiben: Nach „ms“ meldet sich jede Ladeanzeige mit einem Ausweg.

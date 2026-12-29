@@ -1,5 +1,5 @@
 {
-  "name": "jahrgang",
+  "name": "music",
   "private": true,
   "type": "module",
   "description": "Nur für die Tests. Die App selbst braucht weder npm noch einen Build-Schritt.",

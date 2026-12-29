@@ -7,7 +7,9 @@ import { addTo, allowed, createPlaylist, login, me, myPlaylists, removeFrom, sig
 
 const NAME = 'Music', FRESH = 30 * 60000, MANY = 3000;
 const keep = (x) => { S.hearts = x ? { id: 'hearts', ...x } : null; emit('hearts'); return x ? db.put('meta', S.hearts) : db.del('meta', 'hearts'); };
-export const liked = (song) => !!S.hearts?.ids.includes(song.id);
+// Unter welcher Nummer liegt der Song in „Music“? Dieselbe Aufnahme kann dort eine andere Nummer haben als in der gespielten Playlist.
+const found = (p, song) => [song.id, ...(song.alt ?? []), p?.codes?.[song.isrc]].find((id) => id && p?.ids.includes(id));
+export const liked = (song) => !!found(S.hearts, song);
 
 // Die Playlist suchen: eigene, mit genau diesem Namen. Gibt null zurück, wenn es sie noch nicht gibt.
 const locate = async () => {
@@ -23,30 +25,29 @@ export const loadHearts = () => (loading ??= (async () => {
   if (!signedIn() || Date.now() - (S.hearts?.at ?? 0) < FRESH) return;
   const p = await locate();
   if (!p) return keep(null);
-  const ids = (p.total ?? 0) > MANY ? S.hearts?.ids ?? [] : await trackIds(p.id);
-  await keep({ list: p.id, isPublic: !!p.isPublic, ids, at: Date.now() });
+  await keep({ list: p.id, isPublic: !!p.isPublic, ...((p.total ?? 0) > MANY ? { ids: S.hearts?.ids ?? [], codes: S.hearts?.codes } : await trackIds(p.id)), at: Date.now() });
 })().catch(() => {}).finally(() => { loading = null; }));
 
 const askFirst = (song, scope) => sheet('Songs merken', (close) => [
-  h('p', {}, `Das Herz legt Songs in eure Spotify-Playlist „${NAME}“. Gibt es sie noch nicht, legt Jahrgang sie an.`),
+  h('p', {}, `Das Herz legt Songs in eure Spotify-Playlist „${NAME}“. Gibt es sie noch nicht, legt die App sie an.`),
   h('p', { class: 'dimtext' }, 'Dafür braucht die App einmal eine zusätzliche Erlaubnis von Spotify: Playlists ändern. Sie ändert nur diese eine Playlist. Danach geht es hier an derselben Stelle weiter.'),
   h('div', { class: 'stack' }, button('Erlauben', () => { local.set('pendingHeart', { id: song.id, uri: song.uri }); close(); login([scope]); }, 'main'), button('Lieber nicht', close, 'quiet'))]);
 
 const put = async (song, want) => {
   await loading;
   let p = S.hearts?.list ? S.hearts : null;
-  if (!p) { const found = await locate(); if (found) { await keep({ list: found.id, isPublic: !!found.isPublic, ids: (found.total ?? 0) > MANY ? [] : await trackIds(found.id), at: Date.now() }); p = S.hearts; } }
+  if (!p) { const it = await locate(); if (it) { await keep({ list: it.id, isPublic: !!it.isPublic, ...((it.total ?? 0) > MANY ? { ids: [] } : await trackIds(it.id)), at: Date.now() }); p = S.hearts; } }
   const scope = scopeFor(p);
   if (!allowed(scope)) return 'ask';
-  if (!p) { await keep({ list: await createPlaylist(NAME, 'Gemerkt beim Raten mit Jahrgang'), isPublic: false, ids: [], at: Date.now() }); p = S.hearts; }
-  if (want === p.ids.includes(song.id)) return 'ok';
-  try { await (want ? addTo : removeFrom)(p.list, song.uri); }
+  if (!p) { await keep({ list: await createPlaylist(NAME, 'Gemerkt beim Songs-Raten'), isPublic: false, ids: [], at: Date.now() }); p = S.hearts; }
+  const there = found(p, song); if (want === !!there) return 'ok';
+  try { await (want ? addTo(p.list, song.uri) : removeFrom(p.list, `spotify:track:${there}`)); }
   catch (e) {
     if (e.code === 'missing') { await keep(null); return put(song, want); } // Playlist wurde in Spotify gelöscht
     if (e.code === 'restricted') { const other = !p.isPublic; if (!allowed(scopeFor({ isPublic: other }))) { await keep({ ...p, isPublic: other }); return 'ask'; } }
     throw e;
   }
-  await keep({ ...S.hearts, ids: want ? [...S.hearts.ids, song.id] : S.hearts.ids.filter((x) => x !== song.id) });
+  await keep({ ...S.hearts, ids: want ? [...S.hearts.ids, song.id] : S.hearts.ids.filter((x) => x !== there) });
   return 'ok';
 };
 

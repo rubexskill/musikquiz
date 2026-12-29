@@ -1,6 +1,6 @@
 // Blatt zu einer Karte (von der Schnur, aus Rückblick oder Verlauf) und das Blatt zum Korrigieren des Jahres.
 import { fixYear, yearOf } from './state.js';
-import { button, errorCard, h, icon, iconButton, put, sheet, tick, toast } from './ui.js';
+import { button, errorCard, h, icon, iconButton, put, sheet, tick, toast, viewer } from './ui.js';
 import { card } from './card.js';
 import { splitTitle } from './text.js';
 import { createDeck, mainDeck } from './deck.js';
@@ -27,7 +27,15 @@ export const yearSheet = (song, onDone) => {
 };
 
 const blankCover = () => h('span', { class: 'nocover cov' }, icon('notes', 26));
-export const cover = (song) => (song.img ? h('img', { src: song.img, alt: '', width: 640, height: 640, decoding: 'async', class: 'cov', onerror: (e) => e.target.replaceWith(blankCover()) }) : blankCover());
+// Spotify hat jedes Cover auch größer. Ältere Einträge kennen nur die Adresse des kleinen, daraus lässt sich die andere ableiten.
+const bigCover = (song) => (song.big && song.big !== song.img ? song.big : song.img.replace('ab67616d00001e02', 'ab67616d0000b273'));
+// Das Cover verrät den Song und steht deshalb nur hinter dem Aufdecken. Antippen zeigt es im Vollbild.
+export const cover = (song) => {
+  if (!song.img) return blankCover();
+  const { base } = splitTitle(song.title), el = h('button', { type: 'button', class: 'zoom', 'aria-label': 'Cover groß zeigen', onclick: () => viewer(song.img, bigCover(song), `Cover: ${base}, ${song.artists[0]}`) },
+    h('img', { src: song.img, alt: '', width: 640, height: 640, decoding: 'async', class: 'cov', onerror: () => el.replaceWith(blankCover()) }));
+  return el;
+};
 
 // „note“ ist eine kurze Zeile, zum Beispiel „3 Jahre daneben“. „from“ die Stelle, an der ihr den Song gehört habt.
 export const songSheet = (song, { note, from = 0, onYear } = {}) => {

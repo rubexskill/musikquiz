@@ -1,5 +1,6 @@
 // Speicher: kleine Dinge sofort in localStorage, große Listen in IndexedDB.
 // Alle Namen beginnen mit „jahrgang“, weil sich alle GitHub-Pages-Seiten eines Kontos den Speicher teilen.
+// So hieß die App bis Version 4. Der Name bleibt hier stehen, sonst wären Playlists, Serie und Anmeldung weg.
 const PRE = 'jahrgang.';
 const ram = new Map();
 
