@@ -44,6 +44,18 @@ test('Lyrics laufen mit: richtige Zeile, folgt dem Spulen, Zeile antippen spring
   await tap(page, 'Text früher'); await expect(page.locator('.ly-lag')).toContainText('+0,5 s'); await tap(page, 'Pause'); await page.waitForTimeout(300); const still = await line(); await page.waitForTimeout(4500); expect(await line(), 'in der Pause steht der Text').toBe(still);
   expect(world.lyricCalls[0].url).toContain('/api/get?'); expect(world.lyricCalls[0].client).toMatch(/^[\w-]+\/[\d.]+$/); expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Probezeile'); expect(JSON.stringify(await store(page, 'tracks')), 'Lyrics werden nie gespeichert').not.toContain('Probezeile'); expect(s.n).toBeGreaterThanOrEqual(0);
 });
+test('Lyrics stehen fest: nur auf und ab, und nach ein paar Sekunden von selbst zurück zur aktuellen Zeile', async ({ page, world }) => {
+  await open(page, world); await tap(page, 'Aufdecken'); await expect(page.locator('.play.hung .lyrics')).toBeVisible(); await page.locator('.ly-line.now').waitFor();
+  const box = page.locator('.ly-scroll'), off = () => page.evaluate(() => { const b = document.querySelector('.ly-scroll').getBoundingClientRect(), n = document.querySelector('.ly-line.now').getBoundingClientRect(); return Math.round(Math.abs(n.top + n.height / 2 - b.top - b.height * 0.38)); });
+  // Seitlich bewegt sich nichts, auch nicht durch die etwas größere aktuelle Zeile.
+  const side = await box.evaluate((e) => { e.scrollLeft = 80; const c = getComputedStyle(e); return { left: e.scrollLeft, over: e.scrollWidth - e.clientWidth, x: c.overflowX, bounce: c.overscrollBehaviorY, touch: [...new Set([e, ...e.querySelectorAll('*')].map((k) => getComputedStyle(k).touchAction))] }; });
+  expect(side).toEqual({ left: 0, over: 0, x: 'hidden', bounce: 'none', touch: ['pan-y'] }); expect(await page.evaluate(() => { scrollTo(40, 40); return [scrollX, scrollY, document.querySelector('.play').getBoundingClientRect().left]; })).toEqual([0, 0, 0]);
+  const drag = (what, by) => box.evaluate((e, [t, d]) => { if (t) e.dispatchEvent(new Event(t, { bubbles: true })); e.scrollTop += d; }, [what, by]);
+  await expect.poll(off).toBeLessThan(12); await drag('touchstart', 700); await page.waitForTimeout(4800); expect(await off(), 'solange der Finger liegt, bleibt der Text dort').toBeGreaterThan(200);
+  await drag('touchend', 0); await page.waitForTimeout(1500); expect(await off(), 'erst eine kurze Pause').toBeGreaterThan(200); await expect.poll(off, { timeout: 5000 }).toBeLessThan(12);
+  // Auch in der Pause findet er zurück, und mehrmals schnell hintereinander stört nicht.
+  await tap(page, 'Pause'); for (let i = 0; i < 4; i++) { await drag('touchstart', -200); await drag('touchend', 0); } expect(await off()).toBeGreaterThan(100); await expect.poll(off, { timeout: 7000 }).toBeLessThan(12);
+});
 for (const [kind, text] of [['plain', 'ohne Mitlaufen'], ['none', 'Keine Lyrics gefunden'], ['instrumental', 'Instrumental']]) test(`Lyrics: ${kind}`, async ({ page, world }) => {
   world.lyrics.all = kind; await open(page, world); await tap(page, 'Aufdecken'); await expect(page.locator('.play.hung .lyrics')).toContainText(text); if (kind === 'plain') { await expect(page.locator('.ly-line').first()).toBeVisible(); await expect(page.locator('.ly-line.now')).toHaveCount(0); } await tap(page, 'Weiter'); await expect(page.locator('.play:not(.open)')).toBeVisible(); await expect(page.locator('.ly-list')).toBeEmpty();
 });

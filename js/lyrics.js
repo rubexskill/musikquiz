@@ -49,15 +49,17 @@ export const findLyrics = async (song) => {
   seen.set(song.id, out); return out;
 };
 
-// Ansicht: aktuelle Zeile hell, Rest leise. Wer selbst scrollt, hat ein paar Sekunden Ruhe vor dem Mitlaufen.
+// Ansicht: aktuelle Zeile hell, Rest leise. Sie läuft von selbst mit. Von Hand geht nur auf und ab, und ein paar
+// Sekunden nach dem Loslassen gleitet sie von selbst zur aktuellen Zeile zurück.
+const REST = 3500;
 export const lyricsView = ({ where, isPlaying, seek }) => {
   const list = h('div', { class: 'ly-list' }), box = h('div', { class: 'ly-scroll', tabindex: '0' }, list), foot = h('div', { class: 'ly-foot' });
   const el = h('section', { class: 'lyrics', 'aria-label': 'Lyrics' }, box, foot);
-  let lines = null, rows = [], now = -2, timer = 0, free = 0, song = null, gone = false;
+  let lines = null, rows = [], now = -2, timer = 0, home = 0, held = false, byHand = false, song = null, gone = false;
   const lag = () => pref('lag');
   const message = (...kids) => { lines = null; rows = []; el.classList.add('still'); put(list, h('div', { class: 'ly-note' }, kids)); put(foot); };
   const center = (smooth) => {
-    const row = rows[Math.max(0, now)]; if (!row || Date.now() < free) return;
+    const row = rows[Math.max(0, now)]; if (!row || byHand) return;
     box.scrollTo({ top: row.offsetTop - box.clientHeight * 0.38 + row.offsetHeight / 2, behavior: smooth ? 'smooth' : 'instant' });
   };
   const follow = (smooth = true) => {
@@ -66,11 +68,17 @@ export const lyricsView = ({ where, isPlaying, seek }) => {
     if (i !== now) { now = i; rows.forEach((r, n) => { r.classList.toggle('now', n === i); r.classList.toggle('past', n < i); }); center(smooth); }
     if (isPlaying()) timer = setTimeout(follow, Math.max(60, Math.min(1000, (lines[i + 1]?.t ?? Infinity) - t)));
   };
-  for (const ev of ['touchstart', 'wheel', 'pointerdown']) box.addEventListener(ev, () => { free = Date.now() + 4000; }, { passive: true });
+  // Solange der Finger liegt oder der Schwung noch läuft, passiert nichts. Danach zählt die kurze Pause.
+  const letGo = () => { byHand = held = false; clearTimeout(home); };
+  const rest = () => { clearTimeout(home); if (byHand && !held) home = setTimeout(() => { letGo(); center(true); }, REST); };
+  for (const ev of ['touchstart', 'pointerdown', 'wheel']) box.addEventListener(ev, () => { if (!lines) return; byHand = true; held = ev !== 'wheel'; rest(); }, { passive: true });
+  for (const ev of ['touchend', 'touchcancel', 'pointerup']) addEventListener(ev, onUp, { passive: true });
+  function onUp(e) { if (held && !e.touches?.length) { held = false; rest(); } }
+  box.addEventListener('scroll', () => { if (box.scrollLeft) box.scrollLeft = 0; rest(); }, { passive: true });
   const shift = h('b'), paintLag = () => { shift.textContent = `${lag() > 0 ? '+' : lag() < 0 ? '−' : ''}${Math.abs(lag() / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1 })} s`; };
   const move = (d) => { setPref('lag', Math.max(-5000, Math.min(5000, lag() + d))); paintLag(); follow(false); };
   const load = async (s) => {
-    song = s; now = -2; free = 0; clearTimeout(timer); message(h('p', {}, 'Lyrics werden geladen …'));
+    song = s; now = -2; letGo(); clearTimeout(timer); message(h('p', {}, 'Lyrics werden geladen …'));
     let r; try { r = await findLyrics(s); } catch { r = { kind: 'error' }; }
     if (song !== s || gone) return;
     if (r.kind === 'none') return message(h('p', {}, 'Keine Lyrics gefunden'));
@@ -78,11 +86,11 @@ export const lyricsView = ({ where, isPlaying, seek }) => {
     if (r.kind === 'error') return message(h('p', {}, 'Lyrics sind gerade nicht erreichbar'), button('Nochmal versuchen', () => load(s), 'small quiet'));
     el.classList.toggle('still', r.kind === 'plain'); box.scrollTop = 0;
     if (r.kind === 'plain') { lines = null; rows = []; put(list, r.text.split(/\r?\n/).map((l) => h('p', { class: l.trim() ? 'ly-line' : 'ly-gap' }, l))); return put(foot, h('span', {}, 'Lyrics: LRCLIB, ohne Mitlaufen')); }
-    lines = r.lines; rows = lines.map((l) => h('button', { type: 'button', class: 'ly-line', onclick: () => { free = 0; seek(Math.max(0, l.t - lag())); setTimeout(() => follow(), 30); } }, l.text || '♪'));
+    lines = r.lines; rows = lines.map((l) => h('button', { type: 'button', class: 'ly-line', onclick: () => { letGo(); seek(Math.max(0, l.t - lag())); setTimeout(() => follow(), 30); } }, l.text || '♪'));
     put(list, rows); paintLag();
     put(foot, h('span', {}, 'Lyrics: LRCLIB'), h('span', { class: 'ly-lag' }, iconButton('minus', 'Text später', () => move(-500)), shift, iconButton('plus', 'Text früher', () => move(500))));
     follow(false);
   };
   const ro = new ResizeObserver(() => requestAnimationFrame(() => center(false))); ro.observe(box);
-  return { el, load, follow, clear: () => { song = null; clearTimeout(timer); lines = null; put(list); put(foot); }, stop: () => { gone = true; clearTimeout(timer); ro.disconnect(); } };
+  return { el, load, follow, clear: () => { song = null; letGo(); clearTimeout(timer); lines = null; put(list); put(foot); }, stop: () => { gone = true; letGo(); clearTimeout(timer); ro.disconnect(); for (const ev of ['touchend', 'touchcancel', 'pointerup']) removeEventListener(ev, onUp); } };
 };

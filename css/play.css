@@ -3,6 +3,8 @@
 .rope-cord { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .cord { fill: none; stroke: #cdb98d; stroke-width: 2.5; stroke-linecap: round; opacity: .85; } .span { fill: none; stroke: var(--lamp); stroke-width: 5; stroke-linecap: round; }
 .rope-scroll { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; } .rope-scroll::-webkit-scrollbar { display: none; }
+/* Im Rückblick scrollt auch die Seite: senkrecht wischen geht dort auch auf der Schnur. */
+.recap .rope-scroll { touch-action: pan-x pan-y; overscroll-behavior-y: auto; }
 .rope-strip { position: relative; height: 100%; min-width: 100%; }
 .peg { position: absolute; left: 0; top: 0; width: var(--s); padding-top: 7px; transform-origin: 50% 0; will-change: transform; }
 .pin { position: absolute; z-index: 1; left: 50%; top: -8px; width: calc(var(--s) * .055); height: calc(9px + var(--s) * .085); margin-left: calc(var(--s) * -.029); border-radius: 3px; background: linear-gradient(90deg, #e8cd97, #c7a368); box-shadow: 0 2px 4px #0006; } .pin::after { content: ""; position: absolute; left: 0; right: 0; top: 44%; height: 2px; background: #0003; }
@@ -79,9 +81,10 @@
 
 /* ---- Lyrics ---- */
 .lyrics { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; padding: 0 var(--side); }
-.ly-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 82%, transparent); } .ly-scroll::-webkit-scrollbar { display: none; } .ly-scroll:focus { outline: none; }
-.ly-list { position: relative; display: grid; justify-items: start; gap: .5em; padding: 34% 0 60%; font-size: 26px; font-weight: 500; line-height: 1.22; } .still .ly-list { padding: 12% 0 24%; gap: .22em; font-size: 21px; font-weight: 400; line-height: 1.35; }
-.ly-line { text-align: left; color: #f1f1e9; opacity: .42; transform-origin: 0 50%; transition: opacity .35s, transform .35s var(--ease); overflow-wrap: anywhere; } .ly-line.past { opacity: .24; } .ly-line.now { opacity: 1; transform: scale(1.035); } .still .ly-line { opacity: .9; } .ly-gap { height: .7em; }
+/* Nur auf und ab, und nie über das Ende hinaus: sonst lässt sich die Ansicht mit dem Finger herumschieben. */
+.ly-scroll { overflow-x: hidden; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 82%, transparent); } .ly-scroll::-webkit-scrollbar { display: none; } .ly-scroll:focus { outline: none; }
+.ly-scroll, .ly-scroll * { touch-action: pan-y; } .ly-list { position: relative; min-width: 0; max-width: 100%; overflow-x: clip; display: grid; justify-items: start; gap: .5em; padding: 34% 0 60%; font-size: 26px; font-weight: 500; line-height: 1.22; } .still .ly-list { padding: 12% 0 24%; gap: .22em; font-size: 21px; font-weight: 400; line-height: 1.35; }
+.ly-line { text-align: left; color: #f1f1e9; opacity: .42; transform-origin: 0 50%; max-width: 96%; transition: opacity .35s, transform .35s var(--ease); overflow-wrap: anywhere; } .ly-line.past { opacity: .24; } .ly-line.now { opacity: 1; transform: scale(1.035); } .still .ly-line { opacity: .9; } .ly-gap { height: .7em; }
 .ly-note { justify-self: center; display: grid; justify-items: center; gap: 14px; color: var(--dim); font-size: 20px; text-align: center; padding-top: 10%; }
 .ly-foot { display: flex; justify-content: space-between; align-items: center; min-height: 34px; color: #8ba09b; font-size: 14px; } .ly-foot:empty { min-height: 0; } .ly-lag { display: flex; align-items: center; } .ly-lag b { font-weight: 400; min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; } .ly-lag .ib { width: 44px; height: 40px; } .ly-lag .icon { width: 18px; height: 18px; }
 
