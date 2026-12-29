@@ -52,7 +52,8 @@ export const findLyrics = async (song) => {
 // Ansicht: aktuelle Zeile hell, Rest leise. Sie läuft von selbst mit. Von Hand geht nur auf und ab, und ein paar
 // Sekunden nach dem Loslassen gleitet sie von selbst zur aktuellen Zeile zurück.
 const REST = 3500;
-export const lyricsView = ({ where, isPlaying, seek }) => {
+// „onKind“ meldet, was gerade zu sehen ist: load, synced, plain, none, instrumental, error oder nichts.
+export const lyricsView = ({ where, isPlaying, seek, onKind = () => {} }) => {
   const list = h('div', { class: 'ly-list' }), box = h('div', { class: 'ly-scroll', tabindex: '0' }, list), foot = h('div', { class: 'ly-foot' });
   const el = h('section', { class: 'lyrics', 'aria-label': 'Lyrics' }, box, foot);
   let lines = null, rows = [], now = -2, timer = 0, home = 0, held = false, byHand = false, song = null, gone = false;
@@ -77,12 +78,14 @@ export const lyricsView = ({ where, isPlaying, seek }) => {
   box.addEventListener('scroll', () => { if (box.scrollLeft) box.scrollLeft = 0; rest(); }, { passive: true });
   const shift = h('b'), paintLag = () => { shift.textContent = `${lag() > 0 ? '+' : lag() < 0 ? '−' : ''}${Math.abs(lag() / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1 })} s`; };
   const move = (d) => { setPref('lag', Math.max(-5000, Math.min(5000, lag() + d))); paintLag(); follow(false); };
-  const load = async (s) => {
-    song = s; now = -2; letGo(); clearTimeout(timer); message(h('p', {}, 'Lyrics werden geladen …'));
+  // „hold“: So lange dreht sich noch die Karte um. Der Text wird erst danach aufgebaut, sonst ruckelt es.
+  const load = async (s, hold = 0) => {
+    const free = Date.now() + hold; song = s; now = -2; letGo(); clearTimeout(timer); message(h('p', {}, 'Lyrics werden geladen …')); onKind('load');
     const search = findLyrics(s); let r;
     try { r = await withLimit(search, 14000, new Error('Lyrics')); }
     catch { r = { kind: 'error' }; search.then(() => { if (song === s && !gone && el.classList.contains('still') && !lines) load(s); }, () => {}); } // kommt der Text doch noch, wird er gezeigt
-    if (song !== s || gone) return;
+    if (free > Date.now()) await new Promise((ok) => setTimeout(ok, free - Date.now()));
+    if (song !== s || gone) return; onKind(r.kind);
     if (r.kind === 'none') return message(h('p', {}, 'Keine Lyrics gefunden'));
     if (r.kind === 'instrumental') return message(h('p', {}, 'Instrumental, hier singt niemand'));
     if (r.kind === 'error') return message(h('p', {}, 'Lyrics sind gerade nicht erreichbar'), button('Nochmal versuchen', () => load(s), 'small quiet'));
@@ -94,5 +97,5 @@ export const lyricsView = ({ where, isPlaying, seek }) => {
     follow(false);
   };
   const ro = new ResizeObserver(() => requestAnimationFrame(() => center(false))); ro.observe(box);
-  return { el, load, follow, clear: () => { song = null; letGo(); clearTimeout(timer); lines = null; put(list); put(foot); }, stop: () => { gone = true; letGo(); clearTimeout(timer); ro.disconnect(); for (const ev of ['touchend', 'touchcancel', 'pointerup']) removeEventListener(ev, onUp); } };
+  return { el, load, follow, clear: () => { song = null; letGo(); clearTimeout(timer); lines = null; put(list); put(foot); onKind(''); }, stop: () => { gone = true; letGo(); clearTimeout(timer); ro.disconnect(); for (const ev of ['touchend', 'touchcancel', 'pointerup']) removeEventListener(ev, onUp); } };
 };

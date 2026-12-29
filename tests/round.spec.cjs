@@ -75,7 +75,7 @@ test('Rückblick als Bild sichern', async ({ page, world }) => {
 });
 test('Jahr beim Aufdecken korrigieren: gilt sofort, für die Serie und für immer', async ({ page, world }) => {
   sure(world); await ready(page, world); await begin(page); const s = await current(page); await guess(page, s.orig - 3 >= 1950 ? s.orig - 3 : s.orig + 3); await reveal(page); await expect(streak(page)).toHaveText('0');
-  await page.locator('.fix').first().tap(); for (let i = 0; i < 1; i++) await tap(page, s.orig - 3 >= 1950 ? 'Ein Jahr früher' : 'Ein Jahr später'); await tap(page, 'Speichern');
+  await page.locator('.fix:visible, .pen:visible').first().tap(); for (let i = 0; i < 1; i++) await tap(page, s.orig - 3 >= 1950 ? 'Ein Jahr früher' : 'Ein Jahr später'); await tap(page, 'Speichern');
   const now = s.orig - 3 >= 1950 ? s.orig - 1 : s.orig + 1; await expect(page.locator('.behind .c-year')).toHaveText(String(now)); await expect(page.locator('.verdict b')).toHaveText('2 Jahre daneben'); await expect(streak(page)).toHaveText('1');
   await page.reload(); await expect(page.locator('.peg .c-year')).toHaveText(String(now)); expect((await store(page, 'fixes'))[0].year).toBe(now);
 });

@@ -1,19 +1,41 @@
 # Jahrgang: Fortschritt
 
-Stand: 29. Dezember 2026, **Version 3**. Deine vier Fehler aus Version 2 sind bearbeitet, dazu alles, was ich beim strengen Testen selbst gefunden habe. Getestet ist mit nachgebautem Spotify und nachgebauten Lyrics in WebKit. **Nicht getestet:** echtes iPad, echtes Spotify-Konto, AirPlay und Sonos. Dafür ist die Prüfliste da.
+Stand: 29. Dezember 2026, **Version 4**. Neu: Die Lyrics laufen jetzt auch im Modus „Jahr raten“ mit. Getestet ist mit nachgebautem Spotify und nachgebauten Lyrics in WebKit. **Nicht getestet:** echtes iPad, echtes Spotify-Konto, AirPlay und Sonos. Dafür ist die Prüfliste da.
 
 > **Vorab, bitte lesen:** Spotifys Regeln für Entwickler verbieten Spiele, wörtlich „Do not create a game, including trivia quizzes“. Sie verbieten auch, Spotify-Inhalte mit **Songtexten** anderer Dienste zu verbinden. Beides gilt auch privat. Technisch funktioniert es trotzdem. Spotify kann deine Developer-App aber jederzeit sperren. Ob du das möchtest, entscheidest du.
 
 ![So sieht es aus](docs/design/2-fertig.jpg)
 
-## Deine vier Punkte
+## Neu in Version 4: Lyrics bei „Jahr raten“
+
+- **Wann:** Sobald die aufgedeckte Karte zur Schnur geflogen ist, blendet der Text ein. Mit „Weiter“ oder „Überspringen“ ist er weg.
+- **Wie:** Genau wie bei „Titel & Künstler“: aktuelle Zeile hell, läuft von selbst mit, von Hand nur hoch und runter, nach 3,5 Sekunden zurück zur aktuellen Zeile. Tippt ihr eine Zeile an, springt der Song dorthin. Die Verzögerung mit − und + gilt für beide Modi gemeinsam.
+- **Wo auf dem iPad:** An der Stelle der Platte, also unter der Schnur. Quer steht rechts daneben das Ergebnis, hoch steht es darunter.
+- **Wo auf dem iPhone:** Hochkant unter der Schnur. Quer neben der Karte, auf kleinen iPhones darunter.
+- **Ohne mitlaufenden Text** steht der normale Text da. Gibt es gar keinen, steht dort nur klein „Keine Lyrics gefunden“, und auf dem iPad bleibt die Platte zu sehen.
+- **Abschalten:** Einstellungen, „Abspielen“, „Lyrics bei Jahr raten“. Steht es auf „Aus“, sieht alles aus wie in Version 3, und es wird kein Text geladen.
+
+**Was sich dafür ändern musste** (nur solange die Lyrics an sind):
+
+- Auf iPhone und iPad mini sind die Karten an der Schnur etwas kleiner, sonst wäre kein Platz für den Text.
+- Auf dem iPhone hochkant und in schmalen Fenstern steht statt „Jahr ändern“ ein kleiner Stift neben dem Ergebnis. „In Spotify“ findest du dort, wenn du die Karte antippst. Ist ein Jahr unsicher, bleibt der Hinweis ausgeschrieben.
+- Auf sehr kleinen iPhones (Größe SE) sind nur zwei bis drei Zeilen Text zu sehen, und lange Titel werden unter der Karte auf eine Zeile gekürzt.
+
+**Beim Testen gefunden und behoben**
+
+- Auf dem iPad quer schob ein langer Text die Schnur zusammen und die Leiste aus dem Bild.
+- Auf dem kleinen iPhone rutschte „Aufdecken“ bei sehr langem Titel und allen Hinweisen unter den Rand.
+- „Jahr ändern“ fehlte auf dem iPhone zuerst ganz, daher jetzt der Stift.
+- Der Text wurde mitten im Umdrehen der Karte aufgebaut. Jetzt wartet er, bis sie umgedreht ist.
+
+## Version 3: deine vier Punkte
 
 1. **Grauer Schleier oben:** Den legt iPadOS ab Version 26 selbst über den oberen Rand von Home-Bildschirm-Apps. Apple beschreibt das nirgends, und **bei mir lässt er sich nicht nachstellen.** Ich habe das eingebaut, was laut mehreren Berichten hilft: eine Fläche in genau der Hintergrundfarbe ganz oben. Ob der Schleier weg ist, zeigt nur dein iPad (Prüfliste, Punkt 2).
 2. **Versionsnummer:** Sie steht jetzt ganz sichtbar unter den drei Knöpfen, mit Abstand zum Home-Balken.
 3. **Lyrics:** Sie stehen fest. Von Hand geht nur hoch und runter, nach 3,5 Sekunden springt die Ansicht zur aktuellen Zeile zurück.
 4. **Haken am Anfang:** Es gab mehrere Ursachen. Kam der Ton spät, startete der Song zweimal. Schrift und Cover wurden erst beim ersten Aufdecken geladen. Und solange die Jahre luden, wurden die Hinweis-Knöpfe jede Sekunde neu gebaut. Jetzt lädt die App alles auf der Startseite vor und zeichnet das Aufdecken einmal unsichtbar.
 
-## Selbst gefunden und behoben
+## Version 3: selbst gefunden und behoben
 
 **Tippen und Bedienen**
 
@@ -59,23 +81,34 @@ Stand: 29. Dezember 2026, **Version 3**. Deine vier Fehler aus Version 2 sind be
 
 ## Bitte auf dem iPad prüfen
 
-**So kommt Version 3 aufs iPad:** Jahrgang mit Internet öffnen und kurz auf der Startseite lassen. **Lösch die App dabei nicht**, sonst sind Anmeldung, Playlists und Bestwert weg.
+**So kommt Version 4 aufs iPad:** Jahrgang mit Internet öffnen und kurz auf der Startseite lassen. **Lösch die App dabei nicht**, sonst sind Anmeldung, Playlists und Bestwert weg.
 
-1. **Update:** Steht unten „Version 3“, vollständig und mit Abstand zum Home-Balken? Sind Playlists, Sets und Bestwert noch da?
-2. **Schleier:** Läuft der Hintergrund oben nahtlos weiter, auch über dem Anfang der Schnur? **Falls nicht:** Jahrgang in Safari öffnen und ein zweites Mal „Zum Home-Bildschirm“ hinzufügen. iPadOS liest eine der Einstellungen nur beim Hinzufügen. Das neue Symbol hat einen eigenen Speicher, du musst dich dort neu anmelden. Lösch das alte erst, wenn das neue besser ist, und sag mir, welche iPadOS-Version du hast.
-3. **Erste Runde:** Jahrgang und Spotify ganz schließen. Jahrgang öffnen und sofort eine Runde starten. Läuft das erste Abspielen und Aufdecken glatt?
-4. **Flug an die Schnur:** Fliegt die Karte ohne Ruck los, auch bei der zehnten Karte?
-5. **Lyrics:** Seitlich ziehen: Bleibt alles stehen? Hoch und runter wischen und loslassen: Kommt nach ein paar Sekunden die aktuelle Zeile zurück?
-6. **Doppelt tippen:** Zweimal schnell auf „Aufdecken“, dann auf „Weiter“. Geht es jedes Mal nur einen Schritt?
-7. **App-Wechsel:** Mitten im Song und mitten im Aufdecken zu Spotify und zurück. Geht es richtig weiter?
-8. **App beenden:** Mitten in der Runde wegwischen und neu öffnen. Ist die Runde noch da? Ist in Spotify „Wiederholen“ aus, wenn du sie beendest?
-9. **AirPlay:** In Spotify einen Lautsprecher über AirPlay wählen. Startet jeder Song nur einmal, und klappen Pause und Spulen?
-10. **Sonos direkt:** Dasselbe mit dem Lautsprecher aus Spotifys Geräteliste. Falls Spotify das sperrt, sagt es die App.
-11. **Schlechtes Netz:** Flugmodus an, „Weiter“ tippen, Flugmodus aus. Geht es von selbst weiter?
-12. **Große Playlist:** Eine mit 500 oder mehr Songs hinzufügen. Bleibt alles flott?
-13. **Split View:** Jahrgang neben eine andere App legen und die Größe ändern. Ist alles lesbar?
-14. **Rückblick:** „Als Bild sichern“. Landet das Bild in Fotos?
-15. **iPhone:** Eine kurze Runde, hoch und quer.
+**Neu in Version 4**
+
+1. **Update:** Steht unten „Version 4“? Sind Playlists, Sets und Bestwert noch da?
+2. **Mitlaufen:** Runde „Jahr raten“ starten, aufdecken. Blendet der Text ein, wenn die Karte hängt, und passt die helle Zeile zur Musik? Falls nicht: mit − oder + verschieben.
+3. **Platz:** iPad quer und hoch: Siehst du Schnur, Karte, Text und Ergebnis gleichzeitig, und ist der Text vom Sofa aus lesbar?
+4. **Von Hand:** Hoch und runter wischen, loslassen. Kommt nach ein paar Sekunden die aktuelle Zeile zurück? Bleibt seitlich alles stehen?
+5. **Springen:** 15 Sekunden vor und zurück, dann eine Zeile antippen. Folgt der Text jedes Mal?
+6. **Weiter:** Ist der Text beim nächsten Song sofort weg, und verrät nichts den neuen Song?
+7. **Ohne Text:** Einen Song ohne Lyrics oder ein Instrumentalstück aufdecken. Steht dort ruhig, dass es keinen Text gibt?
+8. **Aus:** Einstellungen, „Lyrics bei Jahr raten“ auf „Aus“. Sieht das Aufdecken aus wie vorher?
+9. **iPhone:** Eine kurze Runde, hoch und quer. Ist der Text groß genug, und sind dir die Karten an der Schnur noch groß genug?
+
+**Noch offen aus Version 3**
+
+10. **Schleier:** Läuft der Hintergrund oben nahtlos weiter, auch über dem Anfang der Schnur? **Falls nicht:** Jahrgang in Safari öffnen und ein zweites Mal „Zum Home-Bildschirm“ hinzufügen. iPadOS liest eine der Einstellungen nur beim Hinzufügen. Das neue Symbol hat einen eigenen Speicher, du musst dich dort neu anmelden. Lösch das alte erst, wenn das neue besser ist, und sag mir, welche iPadOS-Version du hast.
+11. **Erste Runde:** Jahrgang und Spotify ganz schließen. Jahrgang öffnen und sofort eine Runde starten. Läuft das erste Abspielen und Aufdecken glatt?
+12. **Flug an die Schnur:** Fliegt die Karte ohne Ruck los, auch bei der zehnten Karte?
+13. **Doppelt tippen:** Zweimal schnell auf „Aufdecken“, dann auf „Weiter“. Geht es jedes Mal nur einen Schritt?
+14. **App-Wechsel:** Mitten im Song und mitten im Aufdecken zu Spotify und zurück. Geht es richtig weiter?
+15. **App beenden:** Mitten in der Runde wegwischen und neu öffnen. Ist die Runde noch da? Ist in Spotify „Wiederholen“ aus, wenn du sie beendest?
+16. **AirPlay:** In Spotify einen Lautsprecher über AirPlay wählen. Startet jeder Song nur einmal, und klappen Pause und Spulen?
+17. **Sonos direkt:** Dasselbe mit dem Lautsprecher aus Spotifys Geräteliste. Falls Spotify das sperrt, sagt es die App.
+18. **Schlechtes Netz:** Flugmodus an, „Weiter“ tippen, Flugmodus aus. Geht es von selbst weiter?
+19. **Große Playlist:** Eine mit 500 oder mehr Songs hinzufügen. Bleibt alles flott?
+20. **Split View:** Jahrgang neben eine andere App legen und die Größe ändern. Ist alles lesbar?
+21. **Rückblick:** „Als Bild sichern“. Landet das Bild in Fotos?
 
 ## Anleitung
 
@@ -178,12 +211,11 @@ So geht die App vor: ISRC bei MusicBrainz nachschlagen, dann nach früheren Aufn
 ## Was getestet ist
 
 - **29 Regel-Tests:** Titel, Doppelte, Jahre, Serie, Links, Geräte, Hinweise, falsche Antworten, Lyrics-Zeilen, Farben mit Kontrast, Mischen.
-- **143 Tests in WebKit** (dem Browser hinter Safari) als Home-Bildschirm-App. Neu dabei: Doppeltipps, abgebrochene Vorgänge, langsames und hängendes Netz, 650 Songs, fehlende Jahre und Cover, sehr lange Namen.
-- **Zufallstipper:** rund 2000 zufällige Aktionen in 8 Bildschirmgrößen und beiden Modi. Kein Fehler, keine Sackgasse, die Anzeige passte immer zu Spotify.
-- **Alle Server gleichzeitig hängend:** Jede Ladeanzeige endete von selbst, die langsamste nach etwa 20 Sekunden.
-- **12 Bildschirmgrößen mit je 27 Bildern**, einzeln durchgesehen: iPad quer und hoch, iPad mini, Split View in drei Breiten, iPhones hoch und quer.
-- **Umstieg von Version 2:** Version 2 mit einer angefangenen Runde gestartet, dann Version 3 bereitgestellt. Die App wechselte nach 1,5 Sekunden von selbst, Runde, Playlists und Verlauf waren noch da.
-- **Flug an die Schnur:** im Mittel 16 bis 17 ms je Bild (60 fps), längstes Bild 38 ms statt 78 ms. Auf etwa ein Viertel der Rechenleistung gebremst: längstes Bild 97 ms statt 188 ms. **Ganz glatt ist es gebremst nicht**, dort dauern Bilder im Schnitt 43 bis 69 ms. Gemessen ohne Grafikchip, das ist langsamer als dein iPad. Wie es sich dort anfühlt, zeigt erst dein Test.
+- **164 Tests in WebKit** (dem Browser hinter Safari) als Home-Bildschirm-App, davon 21 neu für die Lyrics bei „Jahr raten“: Mitlaufen, Spulen, Pause, Verzögerung, Scrollen von Hand, kein Text, Dienst nicht erreichbar, Abschalten, Neuöffnen, Jahr ändern. In 12 Bildschirmgrößen wird nachgemessen, dass Schnur, Karte, Text, Leiste und Ergebnis getrennt liegen.
+- **Bilder von Version 4** einzeln durchgesehen: iPad quer und hoch, iPad mini, Split View, iPhones hoch und quer, jeweils vor dem Aufdecken, aufgedeckt, im Flug und mit Text.
+- **Umstieg von Version 3:** Version 3 mit einer angefangenen Runde gestartet, dann Version 4 bereitgestellt. Die App wechselte nach 1,5 Sekunden von selbst, Runde, Playlists und Verlauf waren noch da.
+- **Flug an die Schnur mit Lyrics:** im Mittel 16 bis 17 ms je Bild (60 fps), in 12 Flügen war das längste Bild 44 ms, sonst höchstens 27 ms. Auf etwa ein Viertel der Rechenleistung gebremst meist 83 bis 154 ms, einmal 328 ms beim allerersten Flug. Ohne Lyrics war es gebremst ähnlich (90 bis 97 ms). Gemessen ohne Grafikchip, das ist langsamer als dein iPad. Wie es sich dort anfühlt, zeigt erst dein Test.
+- **Aus Version 3, nicht wiederholt:** rund 2000 zufällige Aktionen in 8 Größen und beiden Modi ohne Fehler, und alle Server gleichzeitig hängend: Jede Ladeanzeige endete nach spätestens etwa 20 Sekunden.
 
 ## Entscheidungen
 
@@ -194,6 +226,7 @@ So geht die App vor: ISRC bei MusicBrainz nachschlagen, dann nach früheren Aufn
 - **Falsche Antworten** kommen aus derselben Playlist und möglichst aus einer ähnlichen Zeit. Hat sie weniger als 4 Songs, hilft die übrige Auswahl aus.
 - **Das Herz fragt nur eine Erlaubnis zusätzlich an:** private Playlists ändern, oder öffentliche, falls dein „Music“ öffentlich ist. Es fasst nur diese eine Playlist an.
 - **MusicBrainz und LRCLIB bekommen nur** ISRC, Titel, Künstler, Album und Länge. Der Browser schickt dabei automatisch die Adresse der App mit, also `rubexskill.github.io`. In Version 1 stand hier „ohne deinen Namen“, das war nicht ganz richtig: Dein GitHub-Name steckt in der Adresse.
+- **Lyrics bei „Jahr raten“ ersetzen die Platte,** nicht die Karte: Die Platte ist nach dem Aufdecken nur noch Schmuck, die Karte an der Schnur nicht.
 - **Token** liegen verschlüsselt auf dem Gerät. „Alle Daten löschen“ entfernt alles.
 
 ## Für spätere Änderungen

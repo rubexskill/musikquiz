@@ -73,7 +73,7 @@ screen('play', () => {
     queueMicrotask(() => go(some ? 'recap' : 'home', null, { replace: true })); return null;
   }
   if (!round.cur && (round.done || isOver(round))) { queueMicrotask(() => go('recap', null, { replace: true })); return null; }
-  const years = round.mode !== 'title', wanted = asks(round), choose = !years && round.how === 'choice';
+  const years = round.mode !== 'title', wanted = asks(round), choose = !years && round.how === 'choice', sings = years && pref('yearLyrics');
   checkYears(sel); loadHearts();
 
   let song = round.cur ? findSong(round.cur.k, round.cur.id) : null;
@@ -101,7 +101,7 @@ screen('play', () => {
   const ask = h('section', { class: 'panel ask' }, hints, clues, years ? h('div', { class: 'pick' }, number, wheel.el) : question, !choose && button('Aufdecken', () => reveal(), 'main'));
   const answer = h('section', { class: 'panel answer' });
   const deck = createDeck({ isMain: true, save: () => saveSoon(), onSkip: () => (round.phase === 'reveal' ? next() : skip()), onFail: (e) => fail(e), onState: (on1, text, fresh) => {
-    el.classList.toggle('playing', on1); status.textContent = text; lyrics?.follow();
+    el.classList.toggle('playing', on1); said = text; say(); lyrics?.follow();
     const c = round.cur;
     if (c && round.phase === 'play' && pref('timer')) {
       if (!on1 && text === 'Pause' && c.until) { c.left = Math.max(1000, c.until - Date.now()); c.until = 0; }
@@ -109,9 +109,14 @@ screen('play', () => {
     }
     arm();
   } });
-  const line = years ? cardLine({ onTap: (it) => openCard(it), onLost: () => settle(false) }) : null;
-  const lyrics = years ? null : lyricsView({ where: () => deck.where(), isPlaying: () => deck.playing, seek: (ms) => { deck.seekTo(ms); if (!deck.playing) deck.toggle(); } });
-  const el = h('div', { class: `play ${years ? 'm-year' : 'm-title'} ${choose ? 'choose' : ''}` },
+  const line = years ? cardLine({ onTap: (it) => openCard(it), onLost: () => settle(false), snug: sings }) : null;
+  // Bei „Jahr raten“ stehen die Lyrics unter der Schnur, auf dem iPad an der Stelle der Platte. Gibt es keinen Text, bleibt dort
+  // die Platte, und die Zeile darunter sagt es leise.
+  const QUIET = { load: 'Lyrics werden geladen …', none: 'Keine Lyrics gefunden', instrumental: 'Instrumental, hier singt niemand' };
+  let said = '', quiet = ''; const say = () => { status.textContent = said || (el.classList.contains('hung') ? quiet : ''); };
+  const lyrics = !years || sings ? lyricsView({ where: () => deck.where(), isPlaying: () => deck.playing, seek: (ms) => { deck.seekTo(ms); if (!deck.playing) deck.toggle(); },
+    onKind: (kind) => { if (!sings) return; quiet = QUIET[kind] ?? ''; el.classList.toggle('words', !!kind && !QUIET[kind]); say(); } }) : null;
+  const el = h('div', { class: `play ${years ? 'm-year' : 'm-title'} ${choose ? 'choose' : ''} ${sings ? 'sing' : ''}` },
     h('header', { class: 'bar' }, iconButton('close', 'Runde verlassen', () => leaveSheet()), count, streak),
     line?.el, stage, lyrics?.el, deck.el, notice, h('div', { class: 'panels' }, ask, answer));
 
@@ -240,7 +245,7 @@ screen('play', () => {
       line.guess(c.guess != null && c.guess !== y ? { guess: c.guess, id: song.id } : null);
       if (fly) line.add(cards(), song.id, box?.width ? box : null); else line.set(cards(), song.id);
     }
-    el.classList.add('hung', 'rest'); if (!fly) el.classList.add('flown');
+    el.classList.add('hung', 'rest'); if (!fly) el.classList.add('flown'); say();
   };
   const openCard = (it) => songSheet(it.song, { note: resultOf(it.item, it.year), from: it.item.from ?? 0, onYear: () => { if (years) line.update(cards(), song?.id); if (round.phase === 'reveal') { paintAnswer(); paintStreak(); } } });
   const next = () => {
@@ -322,7 +327,8 @@ screen('play', () => {
     const fix = () => yearSheet(song, () => { if (el.classList.contains('hung')) line.update(cards(), song.id); else if (el.classList.contains('rest')) prepare(); line.guess(c.guess != null && c.guess !== yearOf(song).year ? { guess: c.guess, id: song.id } : null); paintAnswer(); paintStreak(); });
     const d = diffOf(c.guess, y.year);
     put(answer,
-      years && h('div', { class: `verdict ${d === 0 ? 'exact' : ''}` }, h('b', {}, verdict(d)), c.guess != null && d !== 0 && h('span', {}, `Euer Tipp: ${c.guess}`)),
+      years && h('div', { class: `verdict ${d === 0 ? 'exact' : ''}` }, h('b', {}, verdict(d)), c.guess != null && d !== 0 && h('span', {}, h('span', { class: 'euer' }, 'Euer '), `Tipp: ${c.guess}`),
+        sings && y.flag !== 'unsicher' && h('button', { type: 'button', class: 'pen', 'aria-label': 'Jahr ändern', onclick: fix }, icon('pen', 18))), // nur auf schmalen Bildschirmen zu sehen, dort fehlt die Zeile darunter
       h('div', { class: 'song' }, cover(song), h('div', { class: 'names' }, h('h1', { class: base.length > 34 ? 'long' : '' }, base), h('p', {}, song.artists.join(', ')), extra && h('small', {}, extra)), heart(song)),
       h('div', { class: 'links' }, years && (y.flag === 'unsicher' ? h('button', { type: 'button', class: 'fix warn', onclick: fix }, icon('pen', 18), 'Jahr unsicher, stimmt es?')
         : h('button', { type: 'button', class: 'fix', onclick: fix }, icon('pen', 18), y.flag === 'abweichend' ? `Spotify zeigt ${song.shownYear}` : 'Jahr ändern')), h('a', { class: 'fix', href: song.url, target: '_blank', rel: 'noopener' }, 'In Spotify', icon('out', 16))),
@@ -338,7 +344,7 @@ screen('play', () => {
     const sides = () => { ask.inert = round.phase === 'reveal'; answer.inert = !ask.inert; };
     clearTimeout(settling); if (el.isConnected) { ask.inert = answer.inert = true; settling = setTimeout(sides, 380); } else sides();
     big.setAttribute('aria-hidden', !open);
-    if (open) { paintAnswer(); lyrics?.load(song); }
+    if (open) { paintAnswer(); lyrics?.load(song, el.isConnected && !calm() ? 740 : 0); }
     else { if (years) wheel.set(c.guess ?? middle, c.guess != null); else paintQuestion(); paintHints(); if (!el.isConnected) put(answer); else setTimeout(() => { if (round.phase === 'play') put(answer); }, 400); }
     paintStreak();
   };

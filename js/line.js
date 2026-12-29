@@ -11,7 +11,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const svgEl = (tag, cls) => { const e = document.createElementNS(NS, tag); e.setAttribute('class', cls); return e; };
 
 // items: [{ id, song, year }]
-export const cardLine = ({ onTap, onLost, max = 210, all: fitAll = false, peek = false, top: TOP = 34 } = {}) => {
+export const cardLine = ({ onTap, onLost, max = 210, all: fitAll = false, peek = false, snug = false, top: TOP = 34 } = {}) => {
   const strip = h('div', { class: 'rope-strip' }), box = h('div', { class: 'rope-scroll' }, strip);
   const svg = svgEl('svg', 'rope-cord'), cord = svgEl('path', 'cord'), span = svgEl('path', 'span'); svg.append(cord, span); svg.setAttribute('aria-hidden', 'true');
   const tip = h('span', { class: 'rope-tip', hidden: true });
@@ -27,10 +27,12 @@ export const cardLine = ({ onTap, onLost, max = 210, all: fitAll = false, peek =
 
   const height = (sx) => { const u = clamp(sx / (W || 1), 0, 1); return TOP + sag.q * 4 * u * (1 - u) + waves.reduce((y, m) => y + m.q * Math.sin(m.n * Math.PI * u), 0); };
 
+  const low = () => H < (snug ? 200 : 130); // wenig Höhe: Die Schnur hängt flacher, dafür bleiben die Karten groß. „snug“: Darunter stehen Lyrics.
   const measure = () => {
     if (peek) el.style.height = ''; W = el.clientWidth; H = el.clientHeight; el.classList.toggle('tiny', H < TOP + 76); if (!W || !H) return false;
-    s = Math.floor(clamp(H - TOP - HANG - (fitAll ? (H < 130 ? 22 : 58) : H < 130 ? 16 : 30), 52, max)); // auf der Startseite bleibt unter den Karten Luft bis zum Namen
+    s = Math.floor(clamp(H - TOP - HANG - (fitAll ? (H < 130 ? 22 : 58) : low() ? 16 : 30), 52, max)); // auf der Startseite bleibt unter den Karten Luft bis zum Namen
     if (fitAll) { const each = Math.floor((W - 2 * EDGE) / (nodes.length * 1.13)); s = Math.min(s, each >= 72 ? each : Math.floor(W / 3.44)); } // alle auf einen Blick, sonst drei ganze Karten
+    if (snug) s = Math.min(s, Math.floor(W * 0.72)); // schmale Spalte neben den Lyrics: Die Nachbarn bleiben zu sehen
     // Im Rückblick passen alle hin, oder die letzte Karte ist angeschnitten: So sieht man, dass es weitergeht.
     if (peek && nodes.length) { const room = W - EDGE, each = Math.floor((room - EDGE) / (nodes.length * 1.13)); if (each >= 140) s = Math.min(s, each); else if (nodes.length * s * 1.13 > room) s = Math.max(52, Math.floor(room / ((Math.ceil(room / (s * 1.13) - 0.5) + 0.5) * 1.13))); }
     if (peek && nodes.length) { H = Math.min(H, TOP + HANG + s + 34); el.style.height = `${H}px`; }
@@ -44,7 +46,7 @@ export const cardLine = ({ onTap, onLost, max = 210, all: fitAll = false, peek =
     wide = Math.max(W, all + 2 * EDGE); room.style.width = `${wide}px`;
     const start = (wide - all) / 2;
     nodes.forEach((c, i) => { c.to = start + i * (s + gap) + s / 2; if (snap || c.x == null) { c.x = c.to; c.v = 0; } });
-    sag.to = (8 + Math.min(n, 9) * 1.8) * (H < 130 ? 0.5 : 1); if (snap) { sag.q = sag.to; sag.v = 0; }
+    sag.to = (8 + Math.min(n, 9) * 1.8) * (low() ? 0.5 : 1); if (snap) { sag.q = sag.to; sag.v = 0; }
     placeTip(); wake();
   };
   // Wo euer Tipp auf der Schnur liegt: zwischen den Nachbarn nach Jahr.

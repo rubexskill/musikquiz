@@ -1,6 +1,6 @@
 # Jahrgang
 
-Ein ruhiges Musik-Ratespiel mit den eigenen Spotify-Playlists, für ein iPad oder iPhone und eine Runde Freunde. Ein Song läuft, alle raten gemeinsam das Erscheinungsjahr, dazu Künstler und Titel. Aufgedeckte Karten hängen nach Jahr sortiert an einer Schnur. Im zweiten Modus geht es nur um Titel und Künstler. Keine Punkte, nur eine Serie.
+Ein ruhiges Musik-Ratespiel mit den eigenen Spotify-Playlists, für ein iPad oder iPhone und eine Runde Freunde. Ein Song läuft, alle raten gemeinsam das Erscheinungsjahr, dazu Künstler und Titel. Aufgedeckte Karten hängen nach Jahr sortiert an einer Schnur, darunter laufen die Lyrics mit (abschaltbar). Im zweiten Modus geht es nur um Titel und Künstler. Keine Punkte, nur eine Serie.
 
 ![Startseite, Hinweise, Schnur, Karte, Rückblick, Bibliothek, vier Antworten und Lyrics auf dem iPad, darunter das iPhone](docs/design/2-fertig.jpg)
 

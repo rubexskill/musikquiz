@@ -9,7 +9,7 @@ export const on = (name, fn) => { bus.addEventListener(name, fn); return () => b
 
 const ALWAYS = 9999; // „bis heute“ bleibt auch im nächsten Jahr „heute“
 export const S = { lists: [], sets: [], tracks: new Map(), years: new Map(), fixes: new Map(), excluded: new Set(), played: { year: [], title: [] }, hearts: null, round: null, sel: null };
-const PREFS = { mode: 'year', ask: 'both', how: 'knew', size: 10, start: 'random', timer: 0, best: 0, streak: 0, bestT: 0, streakT: 0, hintSeen: false, lag: 0 };
+const PREFS = { mode: 'year', ask: 'both', how: 'knew', size: 10, start: 'random', timer: 0, best: 0, streak: 0, bestT: 0, streakT: 0, hintSeen: false, lag: 0, yearLyrics: true };
 export const pref = (k) => local.get('pref', {})[k] ?? PREFS[k];
 export const setPref = (k, v) => { local.set('pref', { ...local.get('pref', {}), [k]: v }); emit('pref', k); };
 // Jeder Modus hat seine eigene Serie und seinen eigenen Bestwert.
