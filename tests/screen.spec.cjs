@@ -136,7 +136,8 @@ test('Drehen mitten im Song: alles bleibt', async ({ page, world }) => {
 });
 test('Version ist sichtbar, keine Punkte, nichts von fremden Servern', async ({ page, world }) => {
   const hosts = new Set(); page.on('request', (r) => hosts.add(new URL(r.url()).host)); await ready(page, world); await expect(page.locator('.version')).toHaveText(/^Version \d+$/); await begin(page); await running(page);
-  expect([...hosts].sort()).toEqual(['127.0.0.1:4173', 'accounts.spotify.com', 'api.spotify.com', 'mosaic.scdn.co', 'musicbrainz.org']);
+  // i.scdn.co ist Spotifys Bilderserver: Das Cover wird schon vor dem Aufdecken geladen, damit es dann sofort da ist.
+  await expect.poll(() => [...hosts].sort()).toEqual(['127.0.0.1:4173', 'accounts.spotify.com', 'api.spotify.com', 'i.scdn.co', 'mosaic.scdn.co', 'musicbrainz.org']);
 });
 raw.describe('Service Worker', () => {
   raw.use({ serviceWorkers: 'allow', ...(({ safe, ...s }) => s)(SIZES.gross) });
